@@ -1,0 +1,45 @@
+{
+  "name": "PLAQUE-256",
+  "version": "0.1.0",
+  "description": "Experimental PLAQUE-256 / PLAKETTI-256 AEAD for public test vectors. Portable C99 backend.",
+  "keywords": [
+    "aead",
+    "rp2040",
+    "plaque256"
+  ],
+  "authors": [
+    {
+      "name": "Kai Plaketti",
+      "maintainer": true
+    }
+  ],
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "includeDir": "include",
+    "srcDir": "src",
+    "srcFilter": [
+      "+<plaque256.c>",
+      "+<plaque256_perm.c>",
+      "-<arch/>"
+    ]
+  },
+  "export": {
+    "include": [
+      "include",
+      "src",
+      "library.json",
+      "LICENSE",
+      "README.md",
+      "SPEC.md",
+      "benchmarks",
+      "tests",
+      "ref",
+      "vectors",
+      "examples",
+      "Makefile",
+      "CMakeLists.txt"
+    ]
+  }
+}

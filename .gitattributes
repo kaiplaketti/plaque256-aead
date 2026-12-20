@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.csv text eol=lf
+*.txt text eol=lf
+# Empty KAT values use a space after the equals sign and a blank record separator.
+vectors/*.txt whitespace=-blank-at-eol,-blank-at-eof

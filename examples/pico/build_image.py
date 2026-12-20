@@ -1,0 +1,109 @@
+"""Link the experiment 158 entry points with the public sources, without SDK code."""
+
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+from elftools.elf.elffile import ELFFile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+GOLDEN = "8a04c948aaa9e5fc8b24a437d2a09f768716e1397c069f714c35dfbd5fe31fb6"
+CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
+
+
+def build(dest, compiler):
+    dest.mkdir(exist_ok=True, parents=True)
+    elf = dest / "measured.elf"
+    flags = [
+        "-mcpu=cortex-m0plus",
+        "-mthumb",
+        "-std=c11",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-unwind-tables",
+        "-fno-asynchronous-unwind-tables",
+        "-Os",
+        "-frename-registers",
+        "-fno-tree-loop-distribute-patterns",
+        "-Iinclude",
+        "-Wl,-e,seal",
+        "-flto",
+        "-nostdlib",
+        "-Wl,-T,examples/pico/image.ld,--gc-sections,--emit-relocs,--build-id=none,-z,noexecstack",
+    ]
+    subprocess.run(
+        [
+            compiler,
+            *flags,
+            *["-Wl,-u," + name for name in CALLS],
+            "examples/pico/packet.c",
+            "src/plaque256.c",
+            "src/arch/cortex_m0/plaque256_perm.s",
+            "-lgcc",
+            "-o",
+            str(elf),
+        ],
+        check=True,
+        cwd=ROOT,
+    )
+    with elf.open("rb") as f:
+        image = ELFFile(f)
+        section = image.get_section_by_name(".image")
+        blob = section.data()
+        # Only internal PC-relative calls can be relocated by moving all bytes.
+        for rel in image.get_section_by_name(".rel.image").iter_relocations():
+            if rel["r_info_type"] != 10:  # R_ARM_THM_CALL
+                raise RuntimeError("unexpected relocation in position-independent image")
+        offsets = {
+            s.name: (s["st_value"] & ~1) - section["sh_addr"]
+            for s in image.get_section_by_name(".symtab").iter_symbols()
+        }
+    digest = hashlib.sha256(blob).hexdigest()
+    print(f"RP2040 packet image: {len(blob)} bytes, SHA-256 {digest}")
+    print(
+        "Exact experiment 158 image"
+        if digest == GOLDEN
+        else "Compiler output differs from experiment 158. Measure this build separately."
+    )
+    (dest / "measured.bin").write_bytes(blob)
+    asm = [".syntax unified", ".cpu cortex-m0plus", ".thumb"]
+    header = ["#pragma once", '#include "packet.h"', f"#define IMAGE_SIZE {len(blob)}u"]
+    for place, area in (("xip", ".text"), ("ram", ".time_critical")):
+        name = "image_" + place
+        asm.extend(
+            [
+                f'.section {area}.{name},"ax",%progbits',
+                ".balign 16",
+                name + ":",
+                f'.incbin "{(dest / "measured.bin").as_posix()}"',
+            ]
+        )
+        for fn in CALLS:
+            if not 0 <= offsets[fn] < len(blob):
+                raise ValueError(f"{fn} is outside the image")
+            label = place + "_" + fn
+            asm.extend(
+                [
+                    f".global {label}",
+                    f".type {label}, %function",
+                    f".thumb_set {label}, {name}+{offsets[fn]}",
+                ]
+            )
+            header.append(f"int {label}(packet *);")
+    # Embed the three original board packets independently of the library.
+    blocks = (ROOT / "vectors/experiment_158.txt").read_text().strip().split("\n\n")[-3:]
+    asm.extend(['.section .rodata.known,"a",%progbits', ".balign 4", ".global known", "known:"])
+    for n, block in zip((8, 64, 1024), blocks):
+        ct = bytes.fromhex(dict(line.split(" = ") for line in block.splitlines())["CT"])
+        if len(ct) != n + 16:
+            raise ValueError("unexpected board packet size")
+        for start in range(0, len(ct), 16):
+            asm.append(".byte " + ", ".join(str(x) for x in ct[start : start + 16]))
+    asm.append('.section .note.GNU-stack,"",%progbits')
+    (dest / "kernels.s").write_text("\n".join(asm) + "\n")
+    (dest / "kernels.h").write_text("\n".join(header) + "\n")
+
+
+if __name__ == "__main__":
+    build(Path(sys.argv[1]).resolve(), sys.argv[2])

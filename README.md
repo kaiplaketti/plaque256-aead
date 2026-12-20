@@ -1,0 +1,242 @@
+# PLAQUE-256
+
+**PLAKETTI-256** in Finnish · Experimental authenticated encryption with associated data (AEAD) · MIT
+
+This repository publishes the packet format and implementations measured in
+experiments 157 and 158 on Raspberry Pi Pico. It provides a C99 library, a
+Thumb-1 backend for Cortex-M0/M0+, a short Python model and reproducible
+known-answer tests.
+
+> **Research software for public test data.** The project has no established
+> security level. The number 256 identifies the key length. Use a reviewed,
+> standardized AEAD for real secrets.
+
+[Specification](SPEC.md) · [C API](include/plaque256.h) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
+
+| Key | Nonce | Detached tag | State | Rate / capacity | Permutation |
+|---:|---:|---:|---:|---:|---|
+| 256 bits | 96 bits | 128 bits | 512 bits | 256 / 256 bits | map119, 8 rounds |
+
+The duplex construction uses a Feistel-style ADD/XOR row update with data-selected
+rotations of eight de Bruijn words. The [specification](SPEC.md) defines every
+constant, the routing between rounds, byte order, padding and tag computation.
+
+## Build and test
+
+On Linux or WSL with GNU Make, GCC, ASan/UBSan and Python 3.9 or later, the
+host suite needs no third-party Python packages.
+
+```sh
+make                 # build/libplaque256.a
+make test            # Python, C99, explicit byte order and ASan/UBSan
+```
+
+The Cortex-M0 target also needs Arm GNU Toolchain and two Python packages.
+From a clean checkout, run
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r tests/requirements.txt
+make m0
+```
+
+This builds `build/m0/libplaque256.a`, executes all seven entry points in a
+Cortex-M0 emulator and checks the Thumb core against the archived 155C image.
+The separate RP2040 measurement image uses the experiment 158 entry points.
+The build prints its SHA-256 digest so changes in compiler output are visible.
+The emulator checks functionality and observed stack writes. Cycle figures
+below come from the board.
+
+### Known-answer tests
+
+| Corpus | Cases | What is checked |
+|---|---:|---|
+| [LWC-style vectors](vectors/LWC_AEAD_KAT_256_96.txt) | 1,089 | Every pair of message and AAD lengths from 0 to 32 bytes |
+| [Experiment fixtures](vectors/experiment_158.txt) | 14 | Eleven original J7-146 cases and three Pico packets through 1,024 bytes |
+| [C API tests](tests/test_aead.c) | 504 combinations | Length boundaries, four alignments, in-place operation, wiping, error handling and quotas |
+
+Run `python3 -B vectors/check.py` to check both files. Use `--write` to
+regenerate only the first file. Each group uses `Count, Key, Nonce, PT, AD, CT`.
+CT contains ciphertext followed by the 16-byte tag. LWC describes the file
+convention. These are project vectors. Public fixtures deliberately repeat
+test inputs and must never be used for traffic.
+
+## Using the library
+
+Include [plaque256.h](include/plaque256.h) and link the appropriate archive.
+The following example uses public test inputs for a single packet.
+
+```c
+#include <stdint.h>
+#include <string.h>
+#include "plaque256.h"
+
+int main(void) {
+    const uint8_t key[32] = {0}, nonce[12] = {0};
+    const uint8_t msg[] = {1, 2, 3}, ad[] = {0x42};
+    uint8_t ct[sizeof msg], pt[sizeof msg], tag[16];
+    plaque256_ctx tx, rx;
+    if (plaque256_init(&tx, key, 0) != 0) return 1;
+    int rc = plaque256_seal(&tx, nonce, ad, sizeof ad, msg, sizeof msg, ct, tag);
+    plaque256_forget(&tx);
+    if (rc != 0 || plaque256_init(&rx, key, 0) != 0) return 1;
+    rc = plaque256_open(&rx, nonce, ad, sizeof ad, ct, sizeof ct, pt, tag);
+    plaque256_forget(&rx);
+    return rc != 0 || memcmp(msg, pt, sizeof msg) != 0;
+}
+```
+
+Use a unique nonce for every encryption under the same key. The caller manages
+nonces and usage counts. Keep inputs stable throughout a call, including the
+second pass. Only exact in-place or disjoint input and output are supported.
+Check the return value before reading output.
+
+| Opening function | Extra working storage | When to use it |
+|---|---:|---|
+| `plaque256_open` | 0 | Default. Verifies first, then writes plaintext. |
+| `plaque256_open_work` | n bytes | A private scratch buffer is available. Copies to the destination after verification. |
+| `plaque256_open_private` | 0 | The destination stays exclusively private. In-place calls fall back to ordinary open. |
+| `plaque256_open_take` | n bytes retained on success | The caller takes the verified work buffer directly. Returns NULL on failure. |
+
+**Buffer ownership matters.** Private, work and take can write tentative plaintext
+before verification. Exclude all other readers, including DMA, interrupts and
+other cores, from that storage until success. On authentication failure the
+library clears the destination, including in-place ciphertext. See
+[API behavior](SPEC.md#4-api-behavior) for the full contract.
+
+The header supplies `j7_*` source aliases and a `j7.h` forwarding header.
+Define `PLAQUE256_NO_J7` to disable those aliases. Recompile existing callers.
+Private output always requires an explicit function call.
+
+## RP2040 results
+
+These are the project's recorded measurements on a Raspberry Pi Pico at
+125 MHz. Each row uses software only, 16 bytes of AAD, a 16-byte tag and
+64 repetitions. Tables show warm XIP minima in cycles with a two-cycle
+SysTick overhead removed. Separately available key initialization is excluded.
+Ascon and ChaCha20-Poly1305 handle the key in the packet call. The protocols,
+buffer behavior and implementation choices differ. The measurements compare
+these particular builds.
+
+### Experiment 157 · seal / open
+
+| Implementation | 8 B | 64 B | 1,024 B | Linked bytes |
+|---|---:|---:|---:|---:|
+| PLAQUE-256 155C | 5,335 / 5,436 | 7,101 / 7,384 | 36,141 / 67,857 | 2,348 |
+| Ascon-AEAD128, ascon-c ARMv6-M | 7,669 / 7,698 | 14,045 / 14,121 | 111,065 / 111,921 | 2,732 |
+| ChaCha20-Poly1305 IETF, Monocypher | 15,288 / 15,483 | 19,315 / 19,510 | 154,495 / 154,690 | 3,276 |
+| AES-256-GCM, BearSSL-based | 33,285 / 33,545 | 54,083 / 54,343 | 578,423 / 578,683 | 4,880 |
+
+[Experiment 157 CSV](benchmarks/rp2040_157.csv) includes initialization,
+SRAM placement, cold starts, stack watermarks and throughput. Ascon-AEAD128
+uses a 16-byte key and nonce. The other three use a 32-byte key and 12-byte nonce.
+
+### Experiment 158 · open
+
+| XIP function | 8 B | 64 B | 1,024 B | Stack at 1,024 B | Extra work at 1,024 B | AES cycles / cycles at 1,024 B |
+|---|---:|---:|---:|---:|---:|---:|
+| 157 open, control | 5,436 | 7,384 | 67,857 | 320 B | 0 B | 8.53× |
+| 158 open | 8,590 | 12,000 | 67,530 | 168 B | 0 B | 8.57× |
+| 158 open_work | 5,766 | 7,670 | 39,980 | 160 B | 1,024 B | 14.47× |
+| 158 open_private | 5,500 | 7,166 | 35,396 | 160 B | 0 B | 16.35× |
+| AES-256-GCM | 33,545 | 54,343 | 578,683 | 628 B | 0 B | 1.00× |
+
+[Experiment 158 CSV](benchmarks/rp2040_158.csv) contains all 24 rows. The
+private opening took 283.168 µs for 1,024 bytes, which is 35,396 warm-XIP
+cycles = 3.62 MB/s at 125 MHz with 160 B stack and 0 B extra work. Opening is
+therefore about as fast as 155C sealing at the same size (36,141 cycles =
+3.54 MB/s), and far faster than experiment 158's ordinary `open` on 1,024-byte
+packets (67,530 cycles). All three openings matched their SRAM times on warm XIP. Cold XIP took 53,897 cycles for private opening
+and 629,242 for AES-256-GCM at 1,024 bytes. Opening in experiment 158 uses a
+different library build from experiment 157. Only experiment 157 timed sealing.
+Neither trial timed the take API.
+
+Stack numbers measure the deepest observed write on a separate test stack.
+They exclude interrupt frames, caller buffers and the 40-byte PLAQUE context.
+The 4,020-byte 158 image includes the common packet adapters and three opening
+paths. The complete seven-function test ELF links 4,576 bytes with the tested
+GCC 13.2.1 build. The 155C assembly core alone uses 696 bytes and 32 stack
+bytes. The separate 155B/155C Pico comparison measured 817 cycles for 155C
+on warm XIP. The 816-cycle Cortex-M0 figure was a model estimate.
+
+Run `python3 benchmarks/check_tables.py` to compare the tables in this
+file and SPEC.md with the archived CSV records.
+
+## Raspberry Pi Pico example
+
+Use the original Pico (RP2040), Pico SDK with TinyUSB, Arm GCC, CMake and Ninja.
+Install the Python dependencies as for `make m0`. The tested SDK was 2.2.0.
+
+```sh
+export PICO_SDK_PATH=/path/to/pico-sdk
+make pico
+make check-pico
+```
+
+The output is `build/pico/pico_158.uf2`. Installing it replaces the program on
+the board. Connect while holding BOOTSEL, copy the UF2 to RPI-RP2 and open
+the USB CDC serial port. The program validates public fixtures and reports
+six XIP/SRAM variants, 18 timing rows and a final PASS or FAIL every three
+seconds. This focused example builds just the PLAQUE variants. The historical
+comparisons with other libraries are in the CSV files. The check-pico target
+checks the UF2 payload and runs one reporting loop with simulated SDK I/O
+and timer values. It produces no hardware timing results.
+
+## Other build systems
+
+```sh
+cmake -S . -B build/host -DPLAQUE256_TESTS=ON
+cmake --build build/host
+ctest --test-dir build/host --output-on-failure
+```
+
+CMake consumers can use `add_subdirectory` and link `plaque256::plaque256`.
+With an ARM bare-metal toolchain, pass `-DPLAQUE256_CORTEX_M0=ON` to select
+Thumb-1. Set `-DPLAQUE256_PORTABLE=ON` to force explicit little-endian word
+conversion on the host. [PlatformIO](library.json) selects only the two C99
+files for portability. Use `lib_deps = symlink://../plaque256-aead` in a
+neighboring project. Do not link both permutation backends together.
+
+## Final test results
+
+The two tables above preserve the original board runs. The release-candidate
+checks below were run on commit `6fa17c1bfce9f71d7908eb6f8c2804069af35a08`
+(`make test` and `make m0`). An emulated run cannot fill the physical board
+row.
+
+| Release check | Version or commit | Result | Evidence |
+|---|---|---|---|
+| Final C99, Python and KAT run | Commit `6fa17c1`, host `cc` GCC 16.2.0, Python `.venv` | PASS | Python model and C99 (native + `-DPLAQUE256_PORTABLE`) match all 1,089 LWC KAT and 14 experiment KAT vectors (1,103 total); 504 length/alignment combinations plus API checks pass in both C99 builds; both KAT files regenerate byte-identically and reject forged tags |
+| Final ASan and UBSan run | Same commit, `-O1 -fsanitize=address,undefined -fno-sanitize-recover=all` | PASS | `san_aead` (504 combinations + API) and `san_kat` (1,103 vectors, all entry points and rejection checks) completed with zero sanitizer reports |
+| Final Thumb-1 interoperability run | Same commit, `arm-none-eabi-gcc` 13.2.1, Unicorn 2.1.4 Cortex-M0 | PASS | Assembly `map119` is the exact 696-byte 155C core (32 B stack) and matches Python and C99 on all 1,103 KAT vectors through all seven API entry points, ABI checks and rejection; `library.elf` links 4,576 B Flash (`text` 4,576, `data`/`bss` 0), `measured.elf` 4,020 B |
+| Final RP2040 board run | — | Pending | Not re-run on physical hardware; recorded 125 MHz board results remain in the tables above |
+| Independent review | — | Pending | — |
+
+Flash, stack and emulator measurements from `make m0` (GCC 13.2.1 flags
+`-Os -mcpu=cortex-m0 -mthumb -ffreestanding -frename-registers
+-fno-tree-loop-distribute-patterns`, assembly core 696 B / 32 B stack):
+
+- Linked Flash: `build/m0/library.elf` = 4,576 B (`text`), `build/m0/measured.elf`
+  = 4,020 B (`data` and `bss` are 0 in both). SHA-256 of `measured.bin` is
+  `8a04c948aaa9e5fc8b24a437d2a09f768716e1397c069f714c35dfbd5fe31fb6`
+  (matches the experiment 158 golden image) and of the LWC KAT file
+  `2f2f8436c5499572bc0c460eab36553c288078bdf2be675628c0293ac141cace`.
+- Maximum stack observed by direct calls to `library.elf` (16 B AAD, 8 / 64 /
+  1,024 B messages): `seal` 136 B, `open` 144 B, `open_work` 168 B,
+  `open_private` 152 B. The `measured.elf` packet wrappers used 168 B for
+  `open` and 160 B for `open_work` / `open_private` at all three sizes.
+- Unicorn is not cycle-accurate, so `make m0` reports no hardware clock cycles.
+  Retired Thumb instructions per call (`library.elf`, 16 B AAD) for
+  seal / open / open_work / open_private: 8 B = 4,087 / 6,497 / 4,345 / 4,129;
+  64 B = 5,399 / 9,183 / 5,803 / 5,433; 1,024 B = 27,239 / 52,413 / 30,283 /
+  27,273. Board cycle figures are the recorded warm-XIP minima in the tables
+  above.
+
+The release suite checks packet compatibility, error handling and memory
+behavior. It establishes no cryptographic security level.
+
+## License
+
+[MIT](LICENSE) · Copyright © 2026 Kai Plaketti. The Pico SDK and TinyUSB
+are external build dependencies. Their notices are included under
+[examples/pico/licenses](examples/pico/licenses) for firmware distribution.

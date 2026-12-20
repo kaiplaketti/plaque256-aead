@@ -1,0 +1,346 @@
+/* SPDX-License-Identifier: MIT
+ * PLAQUE-256, experiment 158. Small-stack profile with the 155C packet format.
+ */
+#include "plaque256.h"
+#include <stddef.h>
+
+#if defined(__GNUC__) || defined(__clang__)
+#define INLINE inline __attribute__((always_inline))
+#define NOINLINE __attribute__((noinline))
+#else
+#define INLINE inline
+#define NOINLINE
+#endif
+
+#if defined(PLAQUE256_PORTABLE) || !defined(__BYTE_ORDER__) ||                                     \
+    !defined(__ORDER_LITTLE_ENDIAN__) || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__ ||              \
+    !(defined(__GNUC__) || defined(__clang__))
+#define PORTABLE_WORDS
+#endif
+
+typedef uint8_t B;
+typedef uint32_t W;
+extern void map119(W state[16]);
+static void wipe(void *ptr, W n) {
+    volatile B *b = (volatile B *)ptr;
+#if defined(__GNUC__) || defined(__clang__)
+    typedef W alias_word __attribute__((may_alias));
+    if (!((uintptr_t)b & 3u)) {
+        while (n >= 4) {
+            *(volatile alias_word *)b = 0;
+            b += 4;
+            n -= 4;
+        }
+    }
+#endif
+    while (n--)
+        *b++ = 0;
+}
+static void copy(B *dst, const B *src, W n) {
+    while (n--)
+        *dst++ = *src++;
+}
+void plaque256_forget(plaque256_ctx *c) {
+    if (c)
+        wipe(c, sizeof(*c));
+}
+
+/* s always points at the aligned W[16] state owned by generic(). */
+static INLINE void transform(B *s, B mark) {
+    s[60] ^= mark;
+#ifdef PORTABLE_WORDS
+    /* Map the wire bytes to little-endian numeric words on any host. */
+    W state[16];
+    for (unsigned j = 0; j < 16; ++j) {
+        const B *q = s + 4 * j;
+        state[j] = (W)q[0] | (W)q[1] << 8 | (W)q[2] << 16 | (W)q[3] << 24;
+    }
+    map119(state);
+    for (unsigned j = 0; j < 64; ++j)
+        s[j] = (B)(state[j / 4] >> (8 * (j % 4)));
+    wipe(state, sizeof(state));
+#else
+    map119((W *)s);
+#endif
+}
+#ifndef PORTABLE_WORDS
+/* Aligned 4-byte copies on the ARM build, without aliasing byte buffers as W*. */
+static INLINE W get4(const B *p) {
+    W x;
+    __builtin_memcpy(&x, __builtin_assume_aligned(p, 4), 4);
+    return x;
+}
+static INLINE void put4(B *p, W x) {
+    __builtin_memcpy(__builtin_assume_aligned(p, 4), &x, 4);
+}
+#endif
+int plaque256_init(plaque256_ctx *c, const B key[32], uint64_t used) {
+    if (!c || !key || used > PLAQUE256_MAX_USED)
+        return -2;
+    B *p = (B *)c->key;
+#ifndef PORTABLE_WORDS
+    if (!((uintptr_t)key & 3u)) {
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+        for (W i = 0; i < 32; i += 4)
+            put4(p + i, get4(key + i));
+    } else
+#endif
+        copy(p, key, 32);
+    c->used = used;
+    return 0;
+}
+static void inject(B *s, const B *k) {
+#ifdef PORTABLE_WORDS
+    for (W i = 0; i < 32; ++i)
+        s[i + 32] ^= k[i];
+#else
+    for (W i = 0; i < 32; i += 4)
+        put4(s + 32 + i, get4(s + 32 + i) ^ get4(k + i));
+#endif
+}
+static void count_le(B *s, W value) {
+#ifdef PORTABLE_WORDS
+    for (W i = 0; i < 4; ++i) {
+        s[i] ^= (B)value;
+        value >>= 8;
+    }
+#else
+    put4(s, get4(s) ^ value);
+#endif
+    /* The high 32 bits of the 64-bit length are zero on this one-shot API. */
+}
+static NOINLINE void seed(B *s, const B *k, const B *iv) {
+#ifdef PORTABLE_WORDS
+    static const B magic[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x76, 0x32};
+    copy(s, magic, 8);
+    for (W i = 8; i < 32; ++i)
+        s[i] = 0;
+    copy(s + 16, iv, 12);
+    copy(s + 32, k, 32);
+#else
+    put4(s, 0x3730374au);
+    put4(s + 4, 0x32762d37u);
+    put4(s + 8, 0);
+    put4(s + 12, 0);
+    put4(s + 28, 0);
+    if ((uintptr_t)iv & 3u)
+        copy(s + 16, iv, 12);
+    else
+        for (W i = 0; i < 12; i += 4)
+            put4(s + 16 + i, get4(iv + i));
+    for (W i = 0; i < 32; i += 4)
+        put4(s + 32 + i, get4(k + i));
+#endif
+}
+static INLINE void setup(B *s, const B *k, const B *iv, const B *ad, W an) {
+    seed(s, k, iv);
+    transform(s, 0x71);
+    transform(s, 0x72);
+    inject(s, k);
+    W pos = 0;
+#ifndef PORTABLE_WORDS
+    if (!((uintptr_t)ad & 3u)) {
+        while (an >= 32) {
+            for (W i = 0; i < 32; i += 4)
+                put4(s + i, get4(s + i) ^ get4(ad + i));
+            transform(s, 0x73);
+            ad += 32;
+            an -= 32;
+        }
+    }
+#endif
+    while (an--) {
+        s[pos++] ^= *ad++;
+        if (pos == 32) {
+            transform(s, 0x73);
+            pos = 0;
+        }
+    }
+    s[pos] ^= 1;
+    transform(s, 0x74);
+}
+static INLINE W body(B *s, const B *src, W len, B *dst, int dec) {
+    W pos = 0;
+#ifndef PORTABLE_WORDS
+    /* During verification the next rate bytes are ciphertext (dec=1). */
+    if (!dst) {
+        while (len >= 32) {
+            if (!((uintptr_t)src & 3u)) {
+                for (W i = 0; i < 32; i += 4)
+                    put4(s + i, get4(src + i));
+            } else
+                copy(s, src, 32);
+            transform(s, 0x75);
+            len -= 32;
+            src += 32;
+        }
+        if (len)
+            copy(s, src, len);
+        return len;
+    }
+    if (!(((uintptr_t)src | (uintptr_t)dst) & 3u)) {
+        while (len >= 32) {
+            for (W i = 0; i < 32; i += 4) {
+                W in = get4(src + i), out = get4(s + i) ^ in;
+                put4(s + i, dec ? in : out);
+                put4(dst + i, out);
+            }
+            transform(s, 0x75);
+            len -= 32;
+            src += 32;
+            dst += 32;
+        }
+    }
+#endif
+    while (len--) {
+        B in = *src++, out = s[pos] ^ in;
+        s[pos++] = dec ? in : out;
+        if (dst)
+            *dst++ = out;
+        if (pos == 32) {
+            transform(s, 0x75);
+            pos = 0;
+        }
+    }
+    return pos;
+}
+static int overlaps(const void *w, W n, const void *p, W size) {
+    uintptr_t x = (uintptr_t)w, y = (uintptr_t)p;
+    return n && size && (x < y ? y - x < n : x - y < size);
+}
+static int conflict(plaque256_ctx *c, const B *iv, const B *a, W an, const B *s, W n, const B *t,
+                    B *work, W capacity) {
+    return capacity < n || overlaps(work, n, c, sizeof(*c)) || overlaps(work, n, iv, 12) ||
+           overlaps(work, n, a, an) || overlaps(work, n, s, n) || overlaps(work, n, t, 16);
+}
+
+/* Compare all 16 bytes, even after a mismatch. */
+static int plaque256_finish(const B *s, const B *k, B *tag, const B *expected) {
+    if (expected) {
+        W diff = 0;
+#ifndef PORTABLE_WORDS
+        if (!((uintptr_t)expected & 3u)) {
+            typedef W tag_word __attribute__((may_alias));
+            const volatile tag_word *tw = (const volatile tag_word *)expected;
+            for (W i = 0; i < 16; i += 4)
+                diff |= get4(s + 32 + i) ^ get4(k + i) ^ tw[i / 4];
+        } else
+#endif
+            for (W i = 0; i < 16; ++i)
+                diff |= (W)(s[i + 32] ^ k[i] ^ ((const volatile B *)expected)[i]);
+
+        return diff ? -1 : 0;
+    }
+#ifndef PORTABLE_WORDS
+    if (!((uintptr_t)tag & 3u)) {
+        for (W i = 0; i < 16; i += 4)
+            put4(tag + i, get4(s + 32 + i) ^ get4(k + i));
+    } else
+#endif
+        for (W i = 0; i < 16; ++i)
+            tag[i] = s[i + 32] ^ k[i];
+
+    return 0;
+}
+static NOINLINE void plaque256_copyout(B *dst, const B *scratch, W n) {
+#ifndef PORTABLE_WORDS
+    if (!(((uintptr_t)dst | (uintptr_t)scratch) & 3u)) {
+        W full = n & ~3u;
+        for (W i = 0; i < full; i += 4)
+            put4(dst + i, get4(scratch + i));
+        if (n != full)
+            copy(dst + full, scratch + full, n - full);
+        return;
+    }
+#endif
+    copy(dst, scratch, n);
+}
+static INLINE int generic(const W *key, const B *iv, const B *ad, W an, const B *src, W n, B *dst,
+                          B *tag, const B *expected, B *scratch) {
+    W buf[16];
+    B *s = (B *)buf;
+    const B *k = (const B *)key;
+    /* With no workspace the first pass only authenticates. Only a
+       successful check permits a second pass that writes plaintext.
+       Work and private use the same one-pass path with different scratch. */
+    int replay = 0, rc = 0;
+    for (;;) {
+        setup(s, k, iv, ad, an);
+        W pos = body(s, src, n, (replay || !expected) ? dst : scratch, expected != NULL);
+        if (replay)
+            break;
+        s[pos] ^= 1;
+        inject(s, k);
+        count_le(s + 32, an);
+        count_le(s + 40, n);
+        transform(s, 0x76);
+        transform(s, 0x77);
+        rc = plaque256_finish(s, k, tag, expected);
+        if (!expected || rc || scratch || !n)
+            break;
+        replay = 1;
+    }
+    if (expected && !rc && scratch && scratch != dst)
+        plaque256_copyout(dst, scratch, n);
+    if (scratch && scratch != dst)
+        wipe(scratch, n);
+    wipe(s, 64);
+    return rc;
+}
+static NOINLINE int budget_ok(const plaque256_ctx *ctx, W an, W n) {
+    /* CAP is larger than two UINT32_MAX values. The difference cannot wrap. */
+    return ctx->used <= PLAQUE256_MAX_USED - an - n;
+}
+static INLINE int process(plaque256_ctx *ctx, const B *iv, const B *ad, W an, const B *src, W n,
+                          B *dst, B *tag, const B *expected, B *scratch) {
+    if (!ctx || !iv || (!ad && an) || (!tag && !expected) || (n && (!src || !dst)))
+        return -2;
+    if (!budget_ok(ctx, an, n))
+        return -2;
+    int rc = generic(ctx->key, iv, ad, an, src, n, dst, tag, expected, scratch);
+    if (!rc)
+        ctx->used += (uint64_t)an + n;
+    else
+        wipe(dst, n);
+    return rc;
+}
+int plaque256_seal(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
+                   B t[16]) {
+    return process(c, iv, a, an, s, n, d, t, NULL, NULL);
+}
+static INLINE int open_impl(plaque256_ctx *c, const B *iv, const B *a, W an, const B *s, W n, B *d,
+                            const B *t, B *work) {
+    return process(c, iv, a, an, s, n, d, NULL, t, work);
+}
+int plaque256_open_work(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
+                        const B t[16], B *work, W capacity) {
+    if (!work) {
+        if (capacity)
+            return -2;
+        return plaque256_open(c, iv, a, an, s, n, d, t);
+    }
+    if (n && (overlaps(work, n, d, n) || conflict(c, iv, a, an, s, n, t, work, capacity)))
+        return -2;
+    return open_impl(c, iv, a, an, s, n, d, t, work);
+}
+B *plaque256_open_take(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *work,
+                       const B t[16], W capacity) {
+    if (!work || (n && conflict(c, iv, a, an, s, n, t, work, capacity)))
+        return NULL;
+    return open_impl(c, iv, a, an, s, n, work, t, work) == 0 ? work : NULL;
+}
+int plaque256_open(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
+                   const B t[16]) {
+    return open_impl(c, iv, a, an, s, n, d, t, NULL);
+}
+
+int plaque256_open_private(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n,
+                           B *d, const B t[16]) {
+    if (!s || !d || s == d || !n)
+        return plaque256_open(c, iv, a, an, s, n, d, t);
+    if (overlaps(d, n, s, n))
+        return -2;
+    return open_impl(c, iv, a, an, s, n, d, t, d);
+}
