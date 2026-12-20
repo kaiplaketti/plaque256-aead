@@ -33,12 +33,16 @@ static void wipe(void *ptr, W n) {
         }
     }
 #endif
-    while (n--)
+    while (n) {
         *b++ = 0;
+        n--;
+    }
 }
 static void copy(B *dst, const B *src, W n) {
-    while (n--)
+    while (n) {
         *dst++ = *src++;
+        n--;
+    }
 }
 void plaque256_forget(plaque256_ctx *c) {
     if (c)
@@ -206,6 +210,9 @@ static INLINE W body(B *s, const B *src, W len, B *dst, int dec) {
     }
     return pos;
 }
+/* Empty byte ranges never overlap, even at identical addresses. Open
+ * callers skip these checks for n == 0. open_take still needs a non-null
+ * work pointer so that its success result is distinguishable from failure. */
 static int overlaps(const void *w, W n, const void *p, W size) {
     uintptr_t x = (uintptr_t)w, y = (uintptr_t)p;
     return n && size && (x < y ? y - x < n : x - y < size);

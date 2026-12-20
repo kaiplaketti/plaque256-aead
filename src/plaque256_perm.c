@@ -1,6 +1,9 @@
 /* PLAQUE-256 / PLAKETTI-256, experiment 152 ADD/XOR. Portable C99, eight rounds.
- * After four rounds the row order is shifted by two. Account for
- * this in the second pass keys so no buffer rearrangement is needed. */
+ * Routing reads P(j,h) = (j+h,h+1) modulo 4. In four steps the row
+ * increments sum to 4h+6, so P^4(j,h) = (j+2,h) and P^8 is identity.
+ * Without moving the buffer, slot j starts pass two as logical row j+2.
+ * Routing commutes with this row shift. For rounds r = 4..7, use
+ * 65 + 4*r + ((j+2) % 4), starting with 83, 84, 81, 82. */
 #include <stdint.h>
 typedef uint32_t W;
 static inline W lookup(W t, W x) {

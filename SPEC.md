@@ -72,6 +72,24 @@ This Feistel-style update uses addition, rotation and XOR with an additional
 multiply for index selection. The C and assembly schedules group four rounds
 at a time. Row numbering above is logical and applies to both schedules.
 
+### Why the C implementation shifts the second pass by two rows
+
+Let P map an output position to the source position read by the routing
+step. All indices below are modulo 4. Since P(j,h) = (j+h,h+1), four
+applications restore the column and add h + (h+1) + (h+2) + (h+3) = 4h+6
+to the row. Thus **P⁴(j,h) = ((j+2) mod 4, h)** and P⁸ is the identity.
+This describes the wiring alone, excluding the row arithmetic.
+
+The C schedule leaves the words in their physical slots between passes.
+Physical row j then represents logical row (j+2) mod 4. This shift commutes
+with P, and the same row operation applies everywhere except for its row
+constant. For rounds r = 4 through 7 the constant in slot j is therefore
+`65 + 4*r + ((j+2) mod 4)`. Round 4 uses `83, 84, 81, 82`, and each
+subsequent group adds four. The second pass restores the original layout
+without a separate buffer shuffle.
+
+### Permutation test vector
+
 For a zero input block the serialized 64 output bytes are
 
 ```text
@@ -152,6 +170,8 @@ The format is independent of buffer placement and the local usage counter.
   allowed for src and dst. Partial overlap is unsupported. All other regions,
   including the context, must be disjoint. The caller must enforce this
   precondition even if a particular overlap is not checked at runtime.
+  Empty byte ranges never overlap. Use a properly aligned context object,
+  never a packed member or a pointer into unaligned byte storage.
 - The ordinary open authenticates before writing plaintext and replays
   nonempty messages after success. Work mode uses a private n-byte staging
   area and copies only on success. Its used bytes are cleared on success

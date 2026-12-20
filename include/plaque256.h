@@ -4,6 +4,7 @@
  */
 #ifndef PLAQUE256_H
 #define PLAQUE256_H
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -21,6 +22,26 @@ typedef struct {
     uint32_t key[8];
     uint64_t used;
 } plaque256_ctx;
+
+/* Negative array bounds give C99 and older C++ a compile-time ABI check. */
+typedef char plaque256_key_offset_check[(offsetof(plaque256_ctx, key) % 4 == 0) ? 1 : -1];
+typedef char plaque256_ctx_size_check[(sizeof(plaque256_ctx) == 40) ? 1 : -1];
+
+/* An aligned member offset alone cannot rule out a packed context.
+ * The word-copy fast path requires a suitably aligned base address too. */
+#if defined(__cplusplus) && __cplusplus >= 201103L
+#define PLAQUE256_CTX_ALIGN alignof(plaque256_ctx)
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#define PLAQUE256_CTX_ALIGN _Alignof(plaque256_ctx)
+#elif defined(__GNUC__) || defined(__clang__)
+#define PLAQUE256_CTX_ALIGN __alignof__(plaque256_ctx)
+#elif defined(_MSC_VER)
+#define PLAQUE256_CTX_ALIGN __alignof(plaque256_ctx)
+#endif
+#ifdef PLAQUE256_CTX_ALIGN
+typedef char plaque256_ctx_alignment_check[(PLAQUE256_CTX_ALIGN % 4 == 0) ? 1 : -1];
+#undef PLAQUE256_CTX_ALIGN
+#endif
 
 /* Use separate contexts for sending and receiving. The caller manages nonce
  * uniqueness, persists the byte counter and never shares an active context. */
