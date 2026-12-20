@@ -12,8 +12,8 @@ from elftools.elf.elffile import ELFFile
 import unicorn as u
 from unicorn import arm_const as a
 
-elf = ELFFile(io.BytesIO((D / "pico_158.elf").read_bytes()))
-uf = (D / "pico_158.uf2").read_bytes()
+elf = ELFFile(io.BytesIO((D / "pico_160.elf").read_bytes()))
+uf = (D / "pico_160.uf2").read_bytes()
 assert len(uf) % 512 == 0
 flash = 0x10000000
 ram = 0x20000000
@@ -32,7 +32,7 @@ for i in range(len(uf) // 512):
     )
     assert struct.unpack_from("<I", page, 508)[0] == 0xAB16F30
     image.extend(page[32:288])
-raw = (D / "pico_158.bin").read_bytes()
+raw = (D / "pico_160.bin").read_bytes()
 assert image[: len(raw)] == raw and 0 <= len(image) - len(raw) < 256
 cpu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
 cpu.ctl_set_cpu_model(a.UC_CPU_ARM_CORTEX_M0)
@@ -109,7 +109,7 @@ def mock(machine, pc, size, func):
         serial.append(render(fmt))
         if fmt.startswith("VERIFY"):
             output.append(("verify", string(r(1)), string(r(2))))
-        if fmt.startswith("158 RESULT"):
+        if fmt.startswith("160 RESULT"):
             output.append(("end", string(r(1))))
         if fmt.startswith("%-11s"):
             output.append(("row", string(r(1)), r(2)))

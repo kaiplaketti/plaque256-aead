@@ -12,7 +12,7 @@ HDR := include/plaque256.h include/j7.h
 ASM := src/arch/cortex_m0/plaque256_perm.s
 M0 := build/m0
 M0FLAGS := $(INC) $(WARN) -Os -mcpu=cortex-m0 -mthumb -ffreestanding \
-           -frename-registers -fno-tree-loop-distribute-patterns
+           -frename-registers -fno-tree-loop-distribute-patterns -fno-move-loop-invariants
 SAN := -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined \
        -fno-sanitize-recover=all -fno-pie -no-pie
 LWC := vectors/LWC_AEAD_KAT_256_96.txt
@@ -54,10 +54,12 @@ sanitize: build/san_aead build/san_kat
 test: check-python normal portable sanitize
 
 $(M0)/plaque256.o: src/plaque256.c $(HDR) | $(M0)
-	$(ARM_CC) $(M0FLAGS) -c $< -o $@
+	$(ARM_CC) $(M0FLAGS) -DPLAQUE256_THUMB_TAKE -c $< -o $@
 $(M0)/perm.o: $(ASM) | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
-$(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o
+$(M0)/take.o: src/arch/cortex_m0/plaque256_take.s | $(M0)
+	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
+$(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o $(M0)/take.o
 	rm -f $@
 	$(ARM_PREFIX)ar rcs $@ $^
 $(M0)/library.elf: $(M0)/libplaque256.a examples/pico/image.ld
