@@ -9,4 +9,7 @@ __pycache__/
 *.elf
 *.uf2
 *.su
+/cryptanalysis/koe159_verify
+/cryptanalysis/koe159_overnight
+cryptanalysis/*.log
 .DS_Store

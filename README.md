@@ -11,7 +11,7 @@ known-answer tests.
 > security level. The number 256 identifies the key length. Use a reviewed,
 > standardized AEAD for real secrets.
 
-[Specification](SPEC.md) · [C API](include/plaque256.h) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
+[Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
 
 | Key | Nonce | Detached tag | State | Rate / capacity | Permutation |
 |---:|---:|---:|---:|---:|---|
@@ -247,10 +247,17 @@ behavior. It establishes no cryptographic security level.
 
 ## Future work and cryptanalysis
 
-PLAQUE-256 v0.1.0 is released in its original eight-round form for independent
+PLAQUE-256 `v0.1.0` is released in its original eight-round form for independent
 cryptanalysis. Whether the findings support the design or reveal its limits,
-they will guide development of v0.2 and later releases. A possible v0.2+
-profile would use 12 rounds in three four-round passes (4+4+4). Its adoption
+they will guide development of `v0.2.0` and later releases.
+
+The [Experiment 159 cryptanalysis report](CRYPTANALYSIS.md) and
+reproducible OpenMP test suite in `cryptanalysis/` record cube-summation,
+differential/parity and wordwise boomerang measurements of the eight-round
+`map119` core. In those tests the six-round boomerang signal attenuates to
+the random noise floor at round seven. This narrow two-round margin informs
+the planned `v0.2.0` 12-round (`4+4+4`) profile. These self-tests do not
+replace independent security review. Adoption of the proposed profile
 depends on the review findings.
 
 ## License
