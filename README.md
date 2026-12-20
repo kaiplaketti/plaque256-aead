@@ -11,7 +11,7 @@ known-answer tests.
 > security level. The number 256 identifies the key length. Use a reviewed,
 > standardized AEAD for real secrets.
 
-[Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
+[Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Paper (PDF)](paper/plaque256_v0.1.0.pdf) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
 
 | Key | Nonce | Detached tag | State | Rate / capacity | Permutation |
 |---:|---:|---:|---:|---:|---|
