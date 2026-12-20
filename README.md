@@ -235,6 +235,13 @@ Flash, stack and emulator measurements from `make m0` (GCC 13.2.1 flags
 The release suite checks packet compatibility, error handling and memory
 behavior. It establishes no cryptographic security level.
 
+## Future work and cryptanalysis
+
+PLAQUE-256 v0.1.0 is released in its original eight-round form for independent
+cryptanalysis. Whether the findings support the design or reveal its limits,
+they will guide development from v0.2 onward. If the results warrant it, we
+will evaluate a 12-round variant using three four-round passes (4+4+4).
+
 ## License
 
 [MIT](LICENSE) · Copyright © 2026 Kai Plaketti. The Pico SDK and TinyUSB
