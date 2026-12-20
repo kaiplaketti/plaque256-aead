@@ -12,4 +12,10 @@ __pycache__/
 /cryptanalysis/koe159_verify
 /cryptanalysis/koe159_overnight
 cryptanalysis/*.log
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
 .DS_Store

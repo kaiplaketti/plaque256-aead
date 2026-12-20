@@ -1,0 +1,350 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\usepackage{xspace}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={PLAQUE-256: A Table-Free 512-Bit Sponge/Duplex AEAD for Constrained ARMv6-M Microcontrollers},pdfauthor={Kai Plaketti},pdfsubject={PLAQUE-256 v0.1.0}}
+
+\newcommand{\map}{\texttt{map119}\xspace}
+\newcommand{\cDB}{C_{\mathrm{dB}}}
+\newcommand{\xor}{\oplus}
+\newcommand{\ROR}{\operatorname{ROR}_{32}}
+\newcommand{\LE}{\operatorname{LE}}
+\newcommand{\hex}[1]{\texttt{0x#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\lpath}[1]{\nolinkurl{#1}}
+
+\title{\textbf{PLAQUE-256: A Table-Free 512-Bit Sponge/Duplex AEAD\\for Constrained ARMv6-M Microcontrollers}}
+\author{Kai Plaketti\\
+\small Independent Cryptography Researcher, Oulu, Finland\\
+\small \url{https://github.com/kaiplaketti/plaque256-aead}}
+\date{December 2026 (Version 0.1.0)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \textbf{PLAQUE-256} (\textit{PLAKETTI-256}), an experimental authenticated encryption with associated data (AEAD) scheme for ARMv6-M microcontrollers. The scheme uses a 512-bit state, a 256-bit key, a 96-bit nonce and a 128-bit tag. Its eight-round permutation, \map, combines 32-bit addition and XOR with multiplication and data-dependent rotations of fixed de Bruijn words. The implementation uses no data-indexed lookup tables. On a Raspberry Pi Pico running at 125~MHz with a warm execute-in-place (XIP) cache, the Thumb-1 permutation took 817 cycles and used 696~bytes of flash and 32~bytes of stack. For 1,024-byte messages with 16~bytes of associated data, sealing reached 3.54~MB/s. Opening reached 1.90~MB/s with verification before output and 3.62~MB/s with a private destination buffer. Alongside the specification, a C99 implementation, and 1,103 known-answer test vectors, we report initial algebraic, differential, parity, and word-level Boomerang cryptanalysis (Experiment~159), motivating a 12-round ($4+4+4$) profile for future revisions.
+
+\medskip
+\noindent\textbf{Keywords:} Lightweight cryptography, AEAD, duplex, ARMv6-M, RP2040.
+\end{abstract}
+
+\section{Introduction}
+On Cortex-M0 and Cortex-M0+ processors, many Thumb instructions operate only on the eight low registers (\code{r0}--\code{r7})~\cite{armv6m}. A 512-bit state occupies sixteen 32-bit words. Its implementation must therefore balance register use, memory traffic and code size.
+
+PLAQUE-256 (\code{v0.1.0}) addresses these constraints using a 512-bit Duplex sponge (256-bit rate, 256-bit capacity) driven by an 8-round permutation (\map). This paper specifies the construction, reports hardware measurements from Experiments~157--158, and summarizes preliminary cryptanalytic findings from Experiment~159.
+
+\medskip
+\noindent\textbf{Research status and responsible use.} PLAQUE-256 \code{v0.1.0} is experimental research software intended for public test data and open cryptanalytic review. It has no established security level or independent security audit. The results reported here are the author's own statistical and algebraic measurements; they do not constitute a production security claim. Standardized, reviewed AEAD schemes should be used for real secrets.
+
+\section{Related Work}
+The sponge and duplex constructions~\cite{bertoni2007sponge,bertoni2011duplex} provide a framework for processing inputs in blocks. In authenticated encryption with associated data~\cite{rogaway2002aead}, a packet can include a public header that is authenticated along with the encrypted payload.
+
+Ascon and Xoodyak were finalists in the NIST Lightweight Cryptography process~\cite{finalists}. NIST standardized Ascon-AEAD128 in SP~800-232~\cite{ascon}. Ascon uses a 320-bit permutation, while Xoodyak uses the 384-bit Xoodoo permutation~\cite{xoodyak}. Gimli also operates on 384 bits arranged in 32-bit words~\cite{gimli}.
+
+ChaCha20~\cite{chacha2008,rfc8439}, SPECK~\cite{speck} and SPARX~\cite{sparx} illustrate different uses of addition, rotation and XOR (ARX). PLAQUE-256 also uses multiplication to select a rotation of a fixed de Bruijn word~\cite{debruijn1946}. Here, \emph{table-free} means that the round number selects the constant and the data select the rotation. No data value indexes a memory table.
+
+\section{Specification}
+\label{sec:spec}
+PLAQUE-256 accepts a 256-bit key $K$, a 96-bit public nonce $N$ (unique per encryption under $K$), associated data $A$ of byte length $\ell_A$, and plaintext $M$ of byte length $\ell_M$, producing ciphertext $C$ of length $\ell_M$ and a detached 128-bit tag $T$. Byte indices start at zero, slices $S[u:v]$ exclude index $v$, and $\|$ denotes concatenation. $\LE_b(x)$ encodes $x$ in $b/8$ bytes, least significant byte first. The symbol $\xor$ denotes bitwise XOR. All word sums and products are reduced modulo $2^{32}$.
+
+\subsection{State Layout and Constants}
+The 512-bit state $S$ is read as sixteen little-endian 32-bit words arranged in a $4 \times 4$ matrix $X[j,h]$ for $j,h \in \{0,1,2,3\}$:
+\[
+S\big[4(4j+h) : 4(4j+h)+4\big] = \LE_{32}\big(X[j,h]\big).
+\]
+The first 32 bytes ($j \in \{0,1\}$) form the rate, and the last 32 bytes ($j \in \{2,3\}$) form the capacity. Round $r \in \{0,\dots,7\}$ uses one of eight 32-bit cyclic binary de Bruijn words of order five~\cite{debruijn1946}:
+\[
+\begin{aligned}
+\cDB = [&\hex{077cb531},\ \hex{fb98b520},\ \hex{a360ae4f},\ \hex{65a9f710},\\
+       &\hex{98f95da0},\ \hex{72df5310},\ \hex{ef89aca0},\ \hex{05193adf}],
+\end{aligned}
+\]
+together with the Weyl multiplier $\varphi = \hex{9e3779b9}$. For a 32-bit word $x$, let $\ROR(t,i)$ denote a right rotation of $t$ by $i$ bits. Define
+\[
+m = (\varphi \cdot x) \bmod 2^{32}, \qquad i = \lfloor m / 2^{27} \rfloor \in \{0,\dots,31\}, \qquad L(r,x) = \ROR\big(\cDB[r],\, i\big).
+\]
+We verified computationally that every word in $\cDB$ has Hamming weight 16 and that its 32 cyclic 5-bit windows $\{\ROR(\cDB[r],i) \gg 27\}_{i=0}^{31}$ are pairwise distinct ($32/32$ unique windows per word). All eight constants therefore satisfy the exact definition of a balanced cyclic binary de Bruijn sequence of order five.
+
+\subsection{The 8-Round Permutation \map}
+Each round $r$ applies the following sequential row update to every row $j \in \{0,1,2,3\}$, starting from $(a,b,c,d)=X[j,0..3]$ and writing $(a,b,c,d) \gets (a',b',c',d')$:
+\begin{align}
+a' &= a \xor d \xor (65 + 4r + j), \\
+b' &= (b + L(r,a')) \bmod 2^{32}, \\
+c' &= c \xor b', \\
+d' &= d \xor L(r,c').
+\end{align}
+Let $Y[j,0..3] = (a',b',c',d')$ be the intermediate row output. After all four rows are updated, a simultaneous inter-round routing step permutes the sixteen words:
+\[
+X_{\mathrm{next}}[j,h] = Y\big[(j+h) \bmod 4,\ (h+1) \bmod 4\big].
+\]
+The routing permutation $P(j,h) = ((j+h)\bmod 4,\, h+1\bmod 4)$ satisfies $P^4(j,h) = ((j+2)\bmod 4,\, h)$ and $P^8 = \mathrm{id}$. After round 7 ($r=7$), the final matrix is serialized back to 64 bytes in the same little-endian order. The construction avoids S-boxes, lookup tables, and secret-dependent memory accesses.
+
+\subsection{Duplex Processing and Domain Separation}
+Define $\mathrm{step}(d)$ to XOR the domain byte $d$ into byte $S[60]$ and replace the full state with $S \gets \map(S)$ (eight rounds). Let $\mathrm{zeros}(k)$ denote $k$ zero bytes. Initialization loads the state as
+\[
+S \gets \mathrm{ASCII}(\text{"J7077-v2"}) \,\|\, \mathrm{zeros}(8) \,\|\, N \,\|\, \mathrm{zeros}(4) \,\|\, K,
+\]
+executes $\mathrm{step}(\hex{71})$, $\mathrm{step}(\hex{72})$, and XORs the key into the capacity: $S[32:64] \gets S[32:64] \xor K$.
+
+During AAD absorption, initialize the rate offset $p \gets 0$. For each byte $u \in A$, compute $S[p] \gets S[p] \xor u$ and $p \gets p + 1$; whenever $p = 32$, execute $\mathrm{step}(\hex{73})$ and reset $p \gets 0$. After the $\ell_A$ bytes, always apply the padding rule $S[p] \gets S[p] \xor \hex{01}$ (including when $\ell_A = 0$ or $32 \mid \ell_A$), execute $\mathrm{step}(\hex{74})$, and reset $p \gets 0$.
+
+For each message byte $j$ in increasing order, first read $u \gets S[p]$. Sealing computes $C[j] \gets u \xor M[j]$, and opening computes $M[j] \gets u \xor C[j]$. Both operations then set $S[p] \gets C[j]$ and increment $p$. Whenever $p=32$, execute $\mathrm{step}(\hex{75})$ and reset $p \gets 0$. An empty message skips this loop.
+
+Finalization applies $S[p] \gets S[p] \xor \hex{01}$, $S[32:64] \gets S[32:64] \xor K$, $S[32:40] \gets S[32:40] \xor \LE_{64}(\ell_A)$, and $S[40:48] \gets S[40:48] \xor \LE_{64}(\ell_M)$, then executes $\mathrm{step}(\hex{76})$ and $\mathrm{step}(\hex{77})$. The 128-bit tag is
+\[
+T = S[32:48] \xor K[0:16].
+\]
+Sealing a packet therefore requires $5 + \lfloor \ell_A/32 \rfloor + \lfloor \ell_M/32 \rfloor$ calls to \map. Table~\ref{tab:domains} summarizes the domain markers.
+
+\begin{table}[ht]
+\centering
+\caption{Duplex domain markers and permutation counts.}
+\label{tab:domains}
+\small
+\begin{tabular}{llr}
+\toprule
+\textbf{Stage} & \textbf{Domain byte $d$} & \textbf{\map calls} \\
+\midrule
+Initialization & \hex{71}, \hex{72} & 2 \\
+AAD full 32-byte blocks & \hex{73} & $\lfloor \ell_A/32 \rfloor$ \\
+AAD final padding & \hex{74} & 1 \\
+Message full 32-byte blocks & \hex{75} & $\lfloor \ell_M/32 \rfloor$ \\
+Finalization & \hex{76}, \hex{77} & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Opening Modes and Two-Pass Verification}
+The packet format is independent of buffer placement. To avoid writing unauthenticated plaintext into shared memory, the API provides four opening modes:
+\begin{itemize}
+    \item \code{plaque256\_open}: authenticates in a first pass without writing plaintext, then replays nonempty messages to produce output only after tag verification succeeds. It requires no caller-supplied workspace.
+    \item \code{plaque256\_open\_work}: decrypts tentatively into a caller-supplied private $\ell_M$-byte scratch buffer and copies to the destination only on success; the used scratch bytes are wiped after success or authentication failure. Passing \code{NULL} with zero capacity selects ordinary opening.
+    \item \code{plaque256\_open\_private}: writes tentative plaintext directly into an exclusive destination buffer (falling back to two-pass \code{open} for exact in-place operation).
+    \item \code{plaque256\_open\_take}: retains and returns the verified private work buffer on success, or returns \code{NULL} on failure, rejecting insufficient capacity and overlap with ciphertext. The buffer must be non-null even for an empty message.
+\end{itemize}
+The integer-returning seal and open functions reject partial input/output overlap with return code $-2$ before writing output. Authentication failure clears $\ell_M$ destination bytes, including in-place ciphertext.
+
+\subsection{Implementation Security Considerations}
+\begin{itemize}
+    \item \textbf{Constant-time tag verification:} The opening functions compare all 16 tag bytes without early exit before returning an error code, avoiding mismatch-position timing leakage.
+    \item \textbf{State and key zeroization:} Both the internal 64-byte permutation state and any private scratch workspace are wiped on success or authentication failure. In addition, \code{plaque256\_forget} clears the key context.
+    \item \textbf{Nonce-respecting requirement:} Every nonce must be unique for a given key. Reusing a nonce under the same key reuses the initial rate stream and exposes the XOR difference of the plaintexts and ciphertexts.
+    \item \textbf{Platform timing model:} The RP2040's Cortex-M0+ core executes \code{MULS} in a constant one cycle. Some other ARMv6-M parts use a 32-cycle iterative multiplier; although this multiplier is also constant-time, it substantially increases the cycle cost of the rotation-index computation.
+\end{itemize}
+
+\section{RP2040 Hardware Benchmarks (Experiments 157--158)}
+\label{sec:bench}
+We measured packet operations on a Raspberry Pi Pico (RP2040, 125~MHz)~\cite{rp2040}. Each case used separate aligned buffers, 16~bytes of associated data and a 16-byte tag. Table~\ref{tab:rp2040} reports the minimum of 64 warm-XIP runs after subtracting two cycles of SysTick overhead. For a cycle count $c$, the payload throughput in decimal MB/s is $125 \times 1{,}024/c$.
+
+Experiment~157 used GCC 13.2.1 with \code{-O2} and \code{-flto}. The comparison implementations were the ARMv6-M port of \code{ascon-c}~\cite{asconc}, Monocypher's IETF ChaCha20-Poly1305~\cite{monocypher,rfc8439} and a BearSSL-based AES-256-GCM implementation~\cite{aesgcm,bearssl}. Separate key initialization took 87 cycles for PLAQUE-256 and 30,167 cycles for AES-256-GCM. The packet timings exclude these calls. Ascon and ChaCha20-Poly1305 handle the key within each packet call. Ascon uses a 16-byte key and nonce. The other schemes use a 32-byte key and a 12-byte nonce.
+
+\begin{table}[htbp]
+\centering
+\caption{RP2040 packet measurements with warm XIP, 1,024-byte payloads and 16-byte headers. Flash refers to the linked image for each build.}
+\label{tab:rp2040}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+Implementation & Operation & Cycles & MB/s & Flash (B) & Stack (B) \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Experiment 157}}\\
+PLAQUE-256 & Seal & 36,141 & 3.54 & 2,348 & 248 \\
+Ascon-AEAD128 & Seal & 111,065 & 1.15 & 2,732 & 172 \\
+ChaCha20-Poly1305 & Seal & 154,495 & 0.83 & 3,276 & 692 \\
+AES-256-GCM & Seal & 578,423 & 0.22 & 4,880 & 612 \\
+\addlinespace
+PLAQUE-256 & Open & 67,857 & 1.89 & 2,348 & 320 \\
+Ascon-AEAD128 & Open & 111,921 & 1.14 & 2,732 & 172 \\
+ChaCha20-Poly1305 & Open & 154,690 & 0.83 & 3,276 & 716 \\
+AES-256-GCM & Open & 578,683 & 0.22 & 4,880 & 628 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Experiment 158}}\\
+PLAQUE-256 & Open & 67,530 & 1.90 & 4,020 & 168 \\
+PLAQUE-256 & Open, scratch & 39,980 & 3.20 & 4,020 & 160 \\
+PLAQUE-256 & Open, private & 35,396 & 3.62 & 4,020 & 160 \\
+\bottomrule
+\end{tabular*}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}
+\footnotesize\textbf{Initialization and footprint note:} Adding the separately measured Experiment~157 key setup gives $87 + 36{,}141 = 36{,}228$ cycles for PLAQUE-256 sealing and $30{,}167 + 578{,}423 = 608{,}590$ cycles for AES-256-GCM, making comparison with the per-packet key setup in Ascon and ChaCha20-Poly1305 transparent. Memory spans three tiers: the permutation core (696~B Flash, 32~B stack), the packet benchmark images (2,348--4,020~B Flash), and the full seven-function library (4,576~B Flash at commit \code{6fa17c1}).
+\end{minipage}
+\end{table}
+
+Experiment~158 compared three opening modes in a single image. Ordinary opening verifies the tag before writing plaintext. The scratch mode needs an additional 1,024-byte buffer. The private mode writes tentative plaintext directly to an exclusive destination. Stack watermarks exclude caller buffers, key contexts and interrupt frames. The repository records both experiments in \lpath{benchmarks/rp2040_157.csv} and \lpath{benchmarks/rp2040_158.csv}.
+
+A separate comparison of builds 155B and 155C measured 817 warm-XIP cycles for one call to the 155C permutation. The Thumb-1 core occupies 696~bytes and uses 32~bytes of stack.
+\paragraph{Build provenance.}
+The original seven-function test image at commit \code{6fa17c1} occupied 4,576~bytes. The board measurements in Table~\ref{tab:rp2040} predate the additional buffer overlap checks. Rebuilding commit \code{7233b1b} with Arm GCC 13.2.1 and the repository's \code{make m0} target produced a 4,692-byte full library image and a 4,148-byte packet benchmark image. The updated build has no corresponding hardware timings in this study.
+
+\paragraph{Implementation checks.}
+The test suite includes 1,089 known-answer vectors in the LWC file and 14 from Experiment~158. We ran \code{make test} and \code{make m0} on commit \code{7233b1b}. The Python model, C99 implementations and emulated Thumb-1 implementation agreed on all 1,103 cases. The host tests also covered 504 combinations of message length and buffer alignment.
+
+\section{Preliminary Cryptanalysis (Experiment 159)}
+\label{sec:cryptanalysis}
+To evaluate diffusion and structural resistance on reduced-round and full 8-round \map, we ran reproducible OpenMP test harnesses in the \lpath{cryptanalysis/} directory (\lpath{koe159_verify.c} and \lpath{koe159_overnight.c}). The full methodology and complete tables are documented in \lpath{CRYPTANALYSIS.md}.
+
+\subsection{Algebraic Degree: Cube Summation Tests}
+Cube attacks~\cite{dinur2009cube} sum a black-box polynomial over all $2^d$ assignments of a $d$-dimensional input cube. For a random 512-bit base state, we XOR the outputs over all $2^d$ assignments and record how many of 16 cubes per round count yield an all-zero 64-byte sum, which bounds the cube's algebraic degree strictly below $d$. At $d=24$, rounds $r=1$ and $r=2$ produced $16/16$ zero sums, whereas $r \ge 3$ produced $0/16$. Extending to $d=28$ ($2^{28}$ evaluations per cube) for every $r \in \{5,6,7,8\}$ yielded $0/16$ zero sums across all tested 28-dimensional cubes (no zero-sum cube distinguisher up to dimension 28 was observed in this sample).
+
+\subsection{Differential and Parity Diffusion}
+We injected the exact additive inverse step $\varphi^{-1} = \hex{144cbc89}$ (satisfying $\varphi \cdot \varphi^{-1} \equiv 1 \pmod{2^{32}}$) into input word $w_0$ across $N = 500 \times 10^6$ pairs and measured the maximum absolute bias $\max |p - 0.5|$ across all 512 output bits and across 32 alternating output-parity masks ($\hex{55555555}$ and $\hex{AAAAAAAA}$ per word). The $4.5\sigma$ decision threshold is $4.5 / (2\sqrt{N}) = 0.000101$.
+
+\begin{table}[ht]
+\centering
+\caption{Differential bit and parity biases at $N = 5 \times 10^8$ pairs (threshold $0.000101$).}
+\label{tab:lattice}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+\textbf{Rounds} & \textbf{Max bit bias} & \textbf{Bits over} & \textbf{Max \code{par55}} & \textbf{Max \code{parAA}} & \textbf{Parities over} \\
+\midrule
+5 & 0.000431 & 25 / 512 & 0.000993 & 0.000996 & 4 / 32 \\
+6 & 0.000089 & 0 / 512 & 0.000036 & 0.000049 & 0 / 32 \\
+7 & 0.000065 & 0 / 512 & 0.000045 & 0.000049 & 0 / 32 \\
+8 & 0.000079 & 0 / 512 & 0.000048 & 0.000064 & 0 / 32 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:lattice}, residual bias remains at $r=5$ but disappears below the $4.5\sigma$ threshold from $r=6$ onward. An extended $2 \times 10^9$-pair run (threshold $0.0000503$) across four input differences likewise recorded $0/512$ bits above threshold for $r \in \{6,7,8\}$ (worst bias $0.0000470$).
+
+\subsection{Word-Level Boomerang Analysis}
+We test a word-level variant of the Boomerang attack~\cite{wagner1999boomerang}. A pair differing in the MSB of $w_0$ ($\hex{80000000}$) is encrypted for $r$ rounds, the MSB of $w_0$ is flipped, and the pair is decrypted for $r$ rounds using the exact inverse permutation. A hit at $w_0$ requires the returned difference to equal $\hex{80000000}$; at words $w_1,\dots,w_{15}$ a hit is a zero 32-bit difference. Each 32-bit state word ($w_0, \dots, w_{15}$) matches a fixed value with probability $2^{-32}$ under a uniform random permutation, so the expected hit count per 32-bit state word is $N / 2^{32} = 0.2328$ (3.725 across all 16 words) at $N = 10^9$.
+
+\begin{table}[ht]
+\centering
+\caption{Wordwise Boomerang hit counts at $N = 10^9$ pairs (expected $0.2328$ per 32-bit state word).}
+\label{tab:boomerang}
+\small
+\begin{tabularx}{\linewidth}{r >{\raggedright\arraybackslash}X r r}
+\toprule
+\textbf{Config.} & \textbf{Nonzero word counts} & \textbf{Total} & \textbf{Max / word} \\
+\midrule
+$r = 6$ & $w_{11}=31{,}261{,}685$, $w_9=180{,}346$, $w_3=8{,}436$, $w_8=1{,}648$, $w_{13}=1{,}531$ & 31,454,248 & 31,261,685 \\
+$r = 7$ & $w_{15}=3$, $w_9=2$, $w_0=w_3=w_{11}=w_{12}=1$ & 9 & 3 \\
+$r = 8$ & $w_{10}=2$, $w_7=w_{11}=w_{12}=w_{15}=1$ & 6 & 2 \\
+Random & $w_3=1$, $w_4=1$ & 2 & 1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:boomerang} shows a pronounced structural return at $r=6$ (including smaller residuals in $w_0=28$, $w_5=302$, $w_{10}=92$, and other words), which collapses to the random noise floor at $r=7$ and is indistinguishable from the independent random control at $r=8$. A $2 \times 10^9$-pair confirmation run observed 46 hits in $w_0$ and 62,929,529 across $w_1..w_{15}$ at $r=6$, versus 0 and 20 at $r=7$ and 1 and 7 at $r=8$.
+
+\section{Conclusion and Roadmap to v0.2.0}
+PLAQUE-256 \code{v0.1.0} uses a 696-byte Thumb-1 core. In Experiment~158, opening 1,024-byte packets on the RP2040 reached 1.90~MB/s with verification before output and 3.62~MB/s with a private destination. The updated full library occupies 4,692~bytes and passed all 1,103 known-answer tests. However, the six-round word-level Boomerang distinguisher leaves a narrow two-round margin on the 8-round baseline, and statistical diffusion tests cannot exclude other cryptanalytic approaches. The interaction between the row-local ARX update and the linear routing cycle ($P^4(j,h) = ((j+2)\bmod 4,\, h)$, $P^8 = \mathrm{id}$) helps explain how differences propagate through the reduced-round boomerang trail. Together with the observed two-round margin, this structural behavior guides the planned \code{v0.2.0} profile, which expands \map to 12 rounds in three four-round passes ($4+4+4$), alongside optimized RISC-V (RV32) and ARM Cortex-M4 backends. Independent cryptanalysis of the public repository is welcome.
+
+\begin{thebibliography}{99}
+\small
+
+\bibitem{bertoni2007sponge}
+G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche.
+\newblock Sponge functions.
+\newblock \emph{ECRYPT Hash Workshop}, 2007.
+
+\bibitem{bertoni2011duplex}
+G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche.
+\newblock Duplexing the sponge: Single-pass authenticated encryption and other applications.
+\newblock In \emph{SAC 2011}, LNCS 7118, pp. 320--337. Springer, 2011.
+
+\bibitem{rogaway2002aead}
+P. Rogaway.
+\newblock Authenticated-encryption with associated-data.
+\newblock In \emph{ACM CCS 2002}, pp. 98--107, 2002.
+
+\bibitem{debruijn1946}
+N. G. de Bruijn.
+\newblock A combinatorial problem.
+\newblock \emph{Indagationes Mathematicae}, 8:461--467, 1946.
+
+\bibitem{finalists}
+National Institute of Standards and Technology.
+\newblock Lightweight cryptography finalists.
+\newblock \url{https://csrc.nist.gov/projects/lightweight-cryptography/finalists}.
+
+\bibitem{ascon}
+National Institute of Standards and Technology.
+\newblock Ascon-based lightweight cryptography standards for constrained devices.
+\newblock NIST SP 800-232, 2025. \url{https://doi.org/10.6028/NIST.SP.800-232}.
+
+\bibitem{asconc}
+Ascon team.
+\newblock Reference and optimized implementations of Ascon.
+\newblock \url{https://github.com/ascon/ascon-c}.
+
+\bibitem{xoodyak}
+J. Daemen, S. Hoffert, M. Peeters, G. Van Assche and R. Van Keer.
+\newblock Xoodyak, a lightweight cryptographic scheme.
+\newblock \emph{IACR Transactions on Symmetric Cryptology}, 2020(S1), pp. 60--87.
+\newblock \url{https://doi.org/10.13154/tosc.v2020.iS1.60-87}.
+
+\bibitem{gimli}
+D. J. Bernstein, S. Kölbl, S. Lucks, P. M. C. Massolino, F. Mendel, K. Nawaz, T. Schneider, P. Schwabe, F.-X. Standaert, Y. Todo, and B. Viguier.
+\newblock Gimli: A cross-platform permutation.
+\newblock \emph{CHES 2017}. \url{https://www.iacr.org/archive/ches2017/10529207/10529207.pdf}.
+
+\bibitem{chacha2008}
+D. J. Bernstein.
+\newblock ChaCha, a variant of Salsa20.
+\newblock \emph{Workshop Record of SASC 2008}, 2008.
+
+\bibitem{rfc8439}
+Y. Nir and A. Langley.
+\newblock ChaCha20 and Poly1305 for IETF protocols.
+\newblock \emph{IETF RFC 8439}, 2018.
+
+\bibitem{monocypher}
+L. Vaillant.
+\newblock Monocypher: An easy-to-use cryptographic library in C.
+\newblock \url{https://monocypher.org/}.
+
+\bibitem{speck}
+R. Beaulieu, D. Shors, J. Smith, S. Treatman-Clark, B. Weeks, and L. Wingers.
+\newblock The SIMON and SPECK families of lightweight block ciphers.
+\newblock \emph{Cryptology ePrint Archive}, Report 2013/404, 2013.
+
+\bibitem{sparx}
+D. Dinu, L. Perrin, A. Udovenko, V. Velichkov, J. Großschädl, and A. Biryukov.
+\newblock Design strategies for ARX with provable bounds: SPARX and LAX.
+\newblock In \emph{ASIACRYPT 2016}, LNCS 10031, pp. 484--513. Springer, 2016.
+
+\bibitem{aesgcm}
+M. Dworkin.
+\newblock Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC.
+\newblock NIST SP 800-38D, 2007. \url{https://doi.org/10.6028/NIST.SP.800-38D}.
+
+\bibitem{bearssl}
+T. Pornin.
+\newblock BearSSL: A smaller SSL/TLS library for embedded systems.
+\newblock \url{https://bearssl.org/}.
+
+\bibitem{armv6m}
+ARM Limited.
+\newblock \emph{ARMv6-M Architecture Reference Manual} (ARM DDI 0419), 2010.
+
+\bibitem{rp2040}
+Raspberry Pi Ltd.
+\newblock \emph{RP2040 Datasheet}, 2021.
+
+\bibitem{wagner1999boomerang}
+D. Wagner.
+\newblock The boomerang attack.
+\newblock In \emph{FSE 1999}, LNCS 1636, pp. 156--170. Springer, 1999.
+
+\bibitem{dinur2009cube}
+I. Dinur and A. Shamir.
+\newblock Cube attacks on tweakable black box polynomials.
+\newblock In \emph{EUROCRYPT 2009}, LNCS 5479, pp. 278--299. Springer, 2009.
+
+\end{thebibliography}
+
+\end{document}
