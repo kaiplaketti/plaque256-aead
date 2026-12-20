@@ -103,7 +103,51 @@ static void exercise(unsigned n, unsigned an, unsigned offset) {
     CHECK(filled(&enc, sizeof enc, 0) && filled(&dec, sizeof dec, 0));
 }
 
+static void test_overlap(void) {
+    static const int shifts[] = {1, 8, -8};
+    enum { N = 32 };
+    byte key[32] = {0}, iv[12] = {0}, ad[16] = {0}, tag[16], work[N];
+    byte buf[N + 16], before[sizeof buf], original_tag[16];
+    byte *src = buf + 8;
+    plaque256_ctx ctx;
+    CHECK(plaque256_init(&ctx, key, 0) == 0);
+    memset(buf, 0x5a, sizeof buf);
+    memset(work, 0xa5, sizeof work);
+    CHECK(plaque256_seal(&ctx, iv, ad, sizeof ad, src, N, src, tag) == 0);
+    memcpy(before, buf, sizeof buf);
+    memcpy(original_tag, tag, sizeof tag);
+    uint64_t used = ctx.used;
+
+    for (size_t i = 0; i < sizeof shifts / sizeof shifts[0]; ++i) {
+        byte *dst = src + shifts[i];
+        CHECK(plaque256_seal(&ctx, iv, ad, sizeof ad, src, N, dst, tag) == -2);
+        CHECK(plaque256_open(&ctx, iv, ad, sizeof ad, src, N, dst, tag) == -2);
+        CHECK(plaque256_open_private(&ctx, iv, ad, sizeof ad, src, N, dst, tag) == -2);
+        CHECK(plaque256_open_work(&ctx, iv, ad, sizeof ad, src, N, dst, tag, work, N) == -2);
+        CHECK(plaque256_open_take(&ctx, iv, ad, sizeof ad, src, N, dst, tag, N) == NULL);
+        CHECK(!memcmp(buf, before, sizeof buf) && !memcmp(tag, original_tag, sizeof tag));
+        CHECK(ctx.used == used && filled(work, sizeof work, 0xa5));
+    }
+
+    /* Even the in-place fallback must protect metadata from writes. */
+    byte *reserved[] = {iv, ad, tag, (byte *)&ctx};
+    for (size_t i = 0; i < sizeof reserved / sizeof reserved[0]; ++i) {
+        byte *dst = reserved[i];
+        CHECK(plaque256_open_private(&ctx, iv, ad, sizeof ad, src, 8, dst, tag) == -2);
+        CHECK(plaque256_open_private(&ctx, iv, ad, sizeof ad, dst, 8, dst, tag) == -2);
+    }
+    CHECK(ctx.used == used && !memcmp(tag, original_tag, sizeof tag));
+    CHECK(plaque256_open(&ctx, iv, ad, sizeof ad, src, N, src, tag) == 0);
+    CHECK(filled(src, N, 0x5a));
+    /* Touching endpoints are disjoint. */
+    iv[0] = 1;
+    CHECK(plaque256_seal(&ctx, iv, ad, sizeof ad, src, 16, src + 16, tag) == 0);
+    CHECK(plaque256_open(&ctx, iv, ad, sizeof ad, src + 16, 16, src, tag) == 0);
+    plaque256_forget(&ctx);
+}
+
 int main(void) {
+    test_overlap();
     static const unsigned lens[] = {0,  1,  7,  8,   15,  16,  31,  32,  33,
                                     63, 64, 65, 127, 128, 255, 256, 257, 1024};
     static const unsigned ads[] = {0, 1, 31, 32, 33, 64, 65};

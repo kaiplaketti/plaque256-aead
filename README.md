@@ -88,7 +88,10 @@ int main(void) {
 
 Use a unique nonce for every encryption under the same key. The caller manages
 nonces and usage counts. Keep inputs stable throughout a call, including the
-second pass. Only exact in-place or disjoint input and output are supported.
+second pass. Seal and open accept exact in-place or disjoint input and output.
+Partial overlap returns `-2` before any output is written. Private open also
+rejects destinations overlapping the context, nonce, AAD or tag. The pointer
+API `open_take` returns NULL for invalid storage.
 Check the return value before reading output.
 
 | Opening function | Extra working storage | When to use it |
@@ -154,7 +157,7 @@ Neither trial timed the take API.
 Stack numbers measure the deepest observed write on a separate test stack.
 They exclude interrupt frames, caller buffers and the 40-byte PLAQUE context.
 The 4,020-byte 158 image includes the common packet adapters and three opening
-paths. The complete seven-function test ELF links 4,576 bytes with the tested
+paths. The original seven-function test ELF linked 4,576 bytes with the tested
 GCC 13.2.1 build. The 155C assembly core alone uses 696 bytes and 32 stack
 bytes. The separate 155B/155C Pico comparison measured 817 cycles for 155C
 on warm XIP. The 816-cycle Cortex-M0 figure was a model estimate.
@@ -196,6 +199,13 @@ Thumb-1. Set `-DPLAQUE256_PORTABLE=ON` to force explicit little-endian word
 conversion on the host. [PlatformIO](library.json) selects only the two C99
 files for portability. Use `lib_deps = symlink://../plaque256-aead` in a
 neighboring project. Do not link both permutation backends together.
+
+## Buffer validation update
+
+With the overlap checks and Arm GCC 13.2.1, the full library test ELF uses
+4,692 bytes and the packet benchmark uses 4,148 bytes. Emulated stack writes
+for open, work and private remain 168, 160 and 160 bytes respectively.
+The board timings above predate this change. A new board run is pending.
 
 ## Final test results
 
@@ -239,8 +249,9 @@ behavior. It establishes no cryptographic security level.
 
 PLAQUE-256 v0.1.0 is released in its original eight-round form for independent
 cryptanalysis. Whether the findings support the design or reveal its limits,
-they will guide development from v0.2 onward. If the results warrant it, we
-will evaluate a 12-round variant using three four-round passes (4+4+4).
+they will guide development of v0.2 and later releases. A possible v0.2+
+profile would use 12 rounds in three four-round passes (4+4+4). Its adoption
+depends on the review findings.
 
 ## License
 

@@ -88,6 +88,12 @@ constant. For rounds r = 4 through 7 the constant in slot j is therefore
 subsequent group adds four. The second pass restores the original layout
 without a separate buffer shuffle.
 
+The 155C Thumb-1 schedule compensates for P⁴ in the stores. Each word's
+last write in a four-round pass targets the opposite half of the 16-word
+state (row j moves to (j+2) mod 4). This cancels the two-row shift, so
+the second pass can add 16 to each first-pass row constant. The C99
+schedule instead shifts the row constants as shown above.
+
 ### Permutation test vector
 
 For a zero input block the serialized 64 output bytes are
@@ -167,7 +173,11 @@ The format is independent of buffer placement and the local usage counter.
   A failed call does not increment the count. The budget is an implementation
   limit. It does not quantify security or manage nonces or replay.
 - Keep the inputs stable throughout a call. Exact in-place operation is
-  allowed for src and dst. Partial overlap is unsupported. All other regions,
+  allowed for src and dst. Seal, open, open_work and open_private reject
+  partial overlap with −2 before writing output or updating the byte count.
+  Private open also checks dst against the context, nonce, AAD and tag,
+  including on the in-place fallback. Take rejects any source overlap
+  with its work buffer and returns NULL. All other regions,
   including the context, must be disjoint. The caller must enforce this
   precondition even if a particular overlap is not checked at runtime.
   Empty byte ranges never overlap. Use a properly aligned context object,
@@ -245,7 +255,9 @@ use the same packet format. Their exposed functions and buffer policies differ.
 
 ## Appendix B. Final release record
 
-Recorded from `make test` and `make m0` on the final source revision. The
+The following record describes commit `6fa17c1` before the overlap checks.
+See [the buffer validation update](README.md#buffer-validation-update) for
+the revised build sizes. The
 historical board tables in Appendix A are unchanged. The emulator checks
 instructions and stack watermarks, not clock cycles; physical board cycles
 remain those recorded in Appendix A.

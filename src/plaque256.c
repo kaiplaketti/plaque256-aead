@@ -217,10 +217,14 @@ static int overlaps(const void *w, W n, const void *p, W size) {
     uintptr_t x = (uintptr_t)w, y = (uintptr_t)p;
     return n && size && (x < y ? y - x < n : x - y < size);
 }
-static int conflict(plaque256_ctx *c, const B *iv, const B *a, W an, const B *s, W n, const B *t,
-                    B *work, W capacity) {
-    return capacity < n || overlaps(work, n, c, sizeof(*c)) || overlaps(work, n, iv, 12) ||
-           overlaps(work, n, a, an) || overlaps(work, n, s, n) || overlaps(work, n, t, 16);
+static int conflict(const plaque256_ctx *c, const B *iv, const B *a, W an, const B *t,
+                    const B *dst, W n) {
+    return overlaps(dst, n, c, sizeof(*c)) || overlaps(dst, n, iv, 12) ||
+           overlaps(dst, n, a, an) || overlaps(dst, n, t, 16);
+}
+static int work_conflict(const plaque256_ctx *c, const B *iv, const B *a, W an, const B *s, W n,
+                         const B *t, const B *work, W capacity) {
+    return capacity < n || overlaps(work, n, s, n) || conflict(c, iv, a, an, t, work, n);
 }
 
 /* Compare all 16 bytes, even after a mismatch. */
@@ -304,6 +308,8 @@ static INLINE int process(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
                           B *dst, B *tag, const B *expected, B *scratch) {
     if (!ctx || !iv || (!ad && an) || (!tag && !expected) || (n && (!src || !dst)))
         return -2;
+    if (n && src != dst && overlaps(dst, n, src, n))
+        return -2;
     if (!budget_ok(ctx, an, n))
         return -2;
     int rc = generic(ctx->key, iv, ad, an, src, n, dst, tag, expected, scratch);
@@ -328,13 +334,13 @@ int plaque256_open_work(plaque256_ctx *c, const B iv[12], const B *a, W an, cons
             return -2;
         return plaque256_open(c, iv, a, an, s, n, d, t);
     }
-    if (n && (overlaps(work, n, d, n) || conflict(c, iv, a, an, s, n, t, work, capacity)))
+    if (n && (overlaps(work, n, d, n) || work_conflict(c, iv, a, an, s, n, t, work, capacity)))
         return -2;
     return open_impl(c, iv, a, an, s, n, d, t, work);
 }
 B *plaque256_open_take(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *work,
                        const B t[16], W capacity) {
-    if (!work || (n && conflict(c, iv, a, an, s, n, t, work, capacity)))
+    if (!work || (n && work_conflict(c, iv, a, an, s, n, t, work, capacity)))
         return NULL;
     return open_impl(c, iv, a, an, s, n, work, t, work) == 0 ? work : NULL;
 }
@@ -345,9 +351,9 @@ int plaque256_open(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *
 
 int plaque256_open_private(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n,
                            B *d, const B t[16]) {
+    if (n && d && conflict(c, iv, a, an, t, d, n))
+        return -2;
     if (!s || !d || s == d || !n)
         return plaque256_open(c, iv, a, an, s, n, d, t);
-    if (overlaps(d, n, s, n))
-        return -2;
     return open_impl(c, iv, a, an, s, n, d, t, d);
 }
