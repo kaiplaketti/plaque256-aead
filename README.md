@@ -176,10 +176,10 @@ make pico
 make check-pico
 ```
 
-The output is `build/pico/pico_158.uf2`. Installing it replaces the program on
+The output is `build/pico/pico_160.uf2`. Installing it replaces the program on
 the board. Connect while holding BOOTSEL, copy the UF2 to RPI-RP2 and open
 the USB CDC serial port. The program validates public fixtures and reports
-six XIP/SRAM variants, 18 timing rows and a final PASS or FAIL every three
+six XIP/SRAM variants, 24 timing rows and a final PASS or FAIL every three
 seconds. This focused example builds just the PLAQUE variants. The historical
 comparisons with other libraries are in the CSV files. The check-pico target
 checks the UF2 payload and runs one reporting loop with simulated SDK I/O
@@ -202,10 +202,40 @@ neighboring project. Do not link both permutation backends together.
 
 ## Buffer validation update
 
-With the overlap checks and Arm GCC 13.2.1, the full library test ELF uses
+At commit `8baf70f` with Arm GCC 13.2.1, the full library test ELF used
 4,692 bytes and the packet benchmark uses 4,148 bytes. Emulated stack writes
 for open, work and private remain 168, 160 and 160 bytes respectively.
 The board timings above predate this change. A new board run is pending.
+
+### Experiment 160
+
+An empty message still authenticates the header and tag. Work and private
+now handle it directly without nesting an ordinary open. The Thumb take
+adapter uses a 16-byte frame. The full ARM library links 4,032 bytes and
+the packet image links 4,000 bytes. The SDK and USB harness are separate.
+
+With 16 bytes of AAD, emulated XIP and SRAM packet stack watermarks were
+168 / 160 / 160 bytes for open / work / private at 0, 8, 64 and 1,024 bytes.
+For empty work without scratch and empty private this saves 112 bytes.
+Nonempty private in-place and work without scratch still delegate to open
+and can exceed this budget. The cycle model predicts 0.06–3.68% savings
+over experiment 159 in the 16 packet cases. Board timings are pending.
+
+### Experiment 159
+
+The revised build shares the AAD absorption code and processes four words
+per iteration on the aligned message path. Take reuses private opening with
+additional capacity and alias checks. The eight-round core is unchanged.
+Both the seven-function test ELF and the separate packet benchmark link
+4,064 bytes with the Makefile and Arm GCC 13.2.1. The UF2 also contains
+the Pico SDK, USB serial support and the benchmark harness.
+
+For 8, 64 and 1,024 bytes with 16-byte AAD, the packet wrappers still use
+168 / 160 / 160 stack bytes for open / work / private. These are measurements
+of specific paths. Empty packets using the fallback reached 272 bytes in
+both builds. A Cortex-M0 zero-wait model predicts 0.81–5.46% fewer cycles
+across the twelve seal and opening cases compared with `8baf70f`. Actual
+RP2040 timings for experiment 159 are pending.
 
 ## Final test results
 

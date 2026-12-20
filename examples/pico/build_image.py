@@ -1,4 +1,4 @@
-"""Link the experiment 158 entry points with the public sources, without SDK code."""
+"""Link the experiment 160 entry points with the public sources, without SDK code."""
 
 import hashlib
 from pathlib import Path
@@ -8,7 +8,7 @@ from elftools.elf.elffile import ELFFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GOLDEN = "8a04c948aaa9e5fc8b24a437d2a09f768716e1397c069f714c35dfbd5fe31fb6"
+GOLDEN = "221fe82f5e7cf9e2aa7a85830ac59e6ec25752f6e954db9ee3ba8a53d1e7a2c9"
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
@@ -25,6 +25,7 @@ def build(dest, compiler):
         "-fno-asynchronous-unwind-tables",
         "-Os",
         "-frename-registers",
+        "-fno-move-loop-invariants",
         "-fno-tree-loop-distribute-patterns",
         "-Iinclude",
         "-Wl,-e,seal",
@@ -62,9 +63,9 @@ def build(dest, compiler):
     digest = hashlib.sha256(blob).hexdigest()
     print(f"RP2040 packet image: {len(blob)} bytes, SHA-256 {digest}")
     print(
-        "Exact experiment 158 image"
+        "Exact experiment 160 image"
         if digest == GOLDEN
-        else "Compiler output differs from experiment 158. Measure this build separately."
+        else "Compiler output differs from experiment 160. Measure this build separately."
     )
     (dest / "measured.bin").write_bytes(blob)
     asm = [".syntax unified", ".cpu cortex-m0plus", ".thumb"]
@@ -94,6 +95,9 @@ def build(dest, compiler):
     # Embed the three original board packets independently of the library.
     blocks = (ROOT / "vectors/experiment_158.txt").read_text().strip().split("\n\n")[-3:]
     asm.extend(['.section .rodata.known,"a",%progbits', ".balign 4", ".global known", "known:"])
+    # Empty message with the same public key, nonce and 16-byte AAD.
+    empty = bytes.fromhex("649819a70f82e998214fb470c5adddc5")
+    asm.append(".byte " + ", ".join(str(x) for x in empty))
     for n, block in zip((8, 64, 1024), blocks):
         ct = bytes.fromhex(dict(line.split(" = ") for line in block.splitlines())["CT"])
         if len(ct) != n + 16:

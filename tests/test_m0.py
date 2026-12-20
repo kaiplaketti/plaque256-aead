@@ -111,6 +111,31 @@ def full_api(b):
     print("M0 Thumb: 1103 KAT, all seven API functions, rejection, ABI PASS")
 
 
+def empty_packet(b):
+    k, iv, pt, ad, ct, tag = list(records(LEGACY))[-3]
+    b.inputs(k, iv, pt, ad)
+    assert b.call("plaque256_init", CTX, KEY) == 0
+    base = (CTX, IV, AD, len(ad))
+    assert b.call("plaque256_seal", *base, 0, 0, 0, TAG) == 0
+    assert b.read(TAG, 16).hex() == "649819a70f82e998214fb470c5adddc5"
+    for bad in (False, True):
+        if bad:
+            b.write(TAG, b"X")
+        for method, dst, extra in (("open", 0, ()), ("open_work", 0, (0, 0)),
+                                   ("open_private", 0, ()), ("open_take", WORK, (0,))):
+            for fill in (0xA5, 0x5A):
+                rc = b.call("plaque256_" + method, *base, 0, 0, dst, TAG, *extra, fill=fill)
+                expected = (0 if bad else WORK) if method == "open_take" else (0xffffffff if bad else 0)
+                assert rc == expected, (method, rc)
+                assert b.watermark(fill) <= 168, (method, b.watermark(fill))
+    b.write(CT, ct)
+    b.write(TAG, tag)
+    for dst, cap in ((WORK, len(pt)-1), (CT, len(pt)), (CT+1, len(pt)), (0, len(pt))):
+        assert b.call("plaque256_open_take", *base, CT, len(pt), dst, TAG, cap) == 0
+        assert b.read(CT, len(ct)) == ct
+    print("Empty packet success/rejection <=168 B and take argument checks PASS")
+
+
 def measured(b):
     for k, iv, pt, ad, ct, tag in list(records(LEGACY))[-3:]:
         n = len(pt)
@@ -163,4 +188,5 @@ if __name__ == "__main__":
     board = Board(OUT / "library.elf")
     permutation(board)
     full_api(board)
+    empty_packet(board)
     measured(Board(OUT / "measured.elf"))

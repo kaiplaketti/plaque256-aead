@@ -1,4 +1,4 @@
-/* Experiment 158. Fixed public packets only. USB CDC, RP2040. */
+/* Experiment 160. Fixed public packets only. USB CDC, RP2040. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -29,7 +29,7 @@ static const implementation algs[] = {
     {"RAM-private", IMAGE_SIZE, 40, 0, 1, ram_init, ram_seal, ram_open_private}};
 extern const uint8_t known[];
 extern int probe(action, packet *, void *);
-static const unsigned lengths[] = {8, 64, 1024};
+static const unsigned lengths[] = {0, 8, 64, 1024};
 static uint8_t ALIGNED key[32], ALIGNED iv[16], ALIGNED aad[16];
 /* No other core, interrupt handler, USB or DMA has access to the private
    output or temporary plaintext. Do not publish a buffer before success. */
@@ -97,11 +97,11 @@ static packet request(const implementation *a, unsigned n, int decrypt) {
                     mac,
                     16,
                     n,
-                    a->workspace ? work : NULL,
+                    a->workspace && n ? work : NULL,
                     a->workspace ? n : 0};
 }
 static const uint8_t *expected(unsigned j) {
-    static const unsigned offsets[] = {0, 24, 104};
+    static const unsigned offsets[] = {0, 16, 40, 120};
     return known + offsets[j];
 }
 static int all(const uint8_t *p, unsigned n, uint8_t v) {
@@ -138,7 +138,33 @@ static int stack_probe(action f, packet *p, result *r) {
     return 1;
 }
 
+/* Exercise the actual embedded seal and open paths outside timing. */
+static int verify_overlap(const implementation *a) {
+    const int shifts[] = {1, 8, -8};
+    for (unsigned i = 0; i < COUNT(shifts); ++i) {
+        packet p = request(a, 32, 1);
+        reset_buffers();
+        p.src = out + 8;
+        p.dst = out + 8 + shifts[i];
+        if (a->init(&p) || a->seal(&p) != -2 || a->open_msg(&p) != -2 ||
+            !all(out, sizeof out, 0xa5) || !all(work, sizeof work, 0xa5))
+            return 0;
+    }
+    if (a->open_msg == xip_open_private || a->open_msg == ram_open_private) {
+        packet p = request(a, 8, 1);
+        uint8_t *reserved[] = {ctx, iv, aad, mac};
+        for (unsigned i = 0; i < COUNT(reserved); ++i) {
+            p.dst = reserved[i];
+            if (a->init(&p) || a->open_msg(&p) != -2)
+                return 0;
+        }
+    }
+    return 1;
+}
+
 static int verify_one(const implementation *a, unsigned i) {
+    if (!verify_overlap(a))
+        return 0;
     for (unsigned j = 0; j < COUNT(lengths); j++) {
         unsigned n = lengths[j];
         const uint8_t *v = expected(j);
@@ -161,7 +187,7 @@ static int verify_one(const implementation *a, unsigned i) {
         if (!all(out + n, 16, 0xa5) || !all(work + n, 16, 0xa5))
             return 0;
         mac[7] ^= 1;
-        if (a->workspace) {
+        if (n && a->workspace) {
             dec.capacity = n - 1;
             if (a->open_msg(&dec) != -2)
                 return 0;
@@ -172,6 +198,7 @@ static int verify_one(const implementation *a, unsigned i) {
             dec.work = work;
         }
         reset_buffers();
+        /* Exercise NULL,0 workspace on the path that previously nested two frames. */
         if (a->init(&dec) || !stack_probe(a->open_msg, &dec, &times[i][j]) || !valid_output(a, n) ||
             memcmp(cipher, v, n) || memcmp(mac, v + n, 16))
             return 0;
@@ -214,9 +241,9 @@ static void report(void) {
 static int run(void) {
     overhead = calibrate();
     printf(
-        "\r\n=== 158 | RP2040 %u Hz | software AEAD open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
+        "\r\n=== 160 | RP2040 %u Hz | software AEAD open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 155C | 158 open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 155C | 160 open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",
@@ -232,7 +259,12 @@ static int run(void) {
             return 0;
         }
     report();
-    return 1;
+    unsigned peak = 0;
+    for (unsigned i = 0; i < COUNT(algs); ++i)
+        if (times[i][0].touched > peak) peak = times[i][0].touched;
+    printf("Empty packet peak=%u B | kernel=%u B | goals %s\r\n",
+           peak, IMAGE_SIZE, peak <= 168 && IMAGE_SIZE < 4096 ? "PASS" : "FAIL");
+    return peak <= 168 && IMAGE_SIZE < 4096;
 }
 int main(void) {
     stdio_init_all();
@@ -251,7 +283,7 @@ int main(void) {
     systick_hw->csr = 5;
     for (;;) {
         int ok = run();
-        printf("158 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
+        printf("160 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
         fflush(stdout);
         sleep_ms(3000);
     }

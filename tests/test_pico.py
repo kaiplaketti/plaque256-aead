@@ -12,8 +12,8 @@ from elftools.elf.elffile import ELFFile
 import unicorn as u
 from unicorn import arm_const as a
 
-elf = ELFFile(io.BytesIO((D / "pico_158.elf").read_bytes()))
-uf = (D / "pico_158.uf2").read_bytes()
+elf = ELFFile(io.BytesIO((D / "pico_160.elf").read_bytes()))
+uf = (D / "pico_160.uf2").read_bytes()
 assert len(uf) % 512 == 0
 flash = 0x10000000
 ram = 0x20000000
@@ -32,7 +32,7 @@ for i in range(len(uf) // 512):
     )
     assert struct.unpack_from("<I", page, 508)[0] == 0xAB16F30
     image.extend(page[32:288])
-raw = (D / "pico_158.bin").read_bytes()
+raw = (D / "pico_160.bin").read_bytes()
 assert image[: len(raw)] == raw and 0 <= len(image) - len(raw) < 256
 cpu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
 cpu.ctl_set_cpu_model(a.UC_CPU_ARM_CORTEX_M0)
@@ -109,7 +109,7 @@ def mock(machine, pc, size, func):
         serial.append(render(fmt))
         if fmt.startswith("VERIFY"):
             output.append(("verify", string(r(1)), string(r(2))))
-        if fmt.startswith("158 RESULT"):
+        if fmt.startswith("160 RESULT"):
             output.append(("end", string(r(1))))
         if fmt.startswith("%-11s"):
             output.append(("row", string(r(1)), r(2)))
@@ -162,19 +162,19 @@ cpu.reg_write(a.UC_ARM_REG_SP, ram + 0x42000)
 cpu.reg_write(a.UC_ARM_REG_XPSR, 1 << 24)
 cpu.emu_start(addr("main") | 1, addr("sleep_ms"), timeout=90000000)
 assert cpu.reg_read(a.UC_ARM_REG_PC) == addr("sleep_ms")
-assert output[-1] == ("end", "PASS") and len(output) == 25, output
+assert output[-1] == ("end", "PASS") and len(output) == 31, output
 assert all(x[0] == "verify" and x[2] == "PASS" for x in output[:6])
-assert len(set(output[6:-1])) == 18
-assert ticks == 4000 + 18 * 2 * 64 * 2
+assert len(set(output[6:-1])) == 24
+assert ticks == 4000 + 24 * 2 * 64 * 2
 print(
-    "Full main loop with mocked Pico SDK I/O and counter PASS, 6 verification lines, 18 timing rows"
+    "Full main loop with mocked Pico SDK I/O and counter PASS, 6 verification lines, 24 timing rows"
 )
 for i, name in enumerate(
     ["XIP-open", "XIP-work", "XIP-private", "RAM-open", "RAM-work", "RAM-private"]
 ):
-    rows = list(struct.iter_unpack("<5I", read(addr("times") + 60 * i, 60)))
+    rows = list(struct.iter_unpack("<5I", read(addr("times") + 80 * i, 80)))
     assert all(0 < u[4] < 1024 for u in rows)
     if hashlib.sha256(payload).hexdigest() == GOLDEN:
         assert all(u[4] == (168 if i % 3 == 0 else 160) for u in rows)
 
-    print(name, "emulated stack watermark for 8 / 64 / 1024 B", *[u[4] for u in rows])
+    print(name, "emulated stack watermark for 0 / 8 / 64 / 1024 B", *[u[4] for u in rows])
