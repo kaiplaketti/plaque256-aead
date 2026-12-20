@@ -123,30 +123,69 @@ Finalization & \hex{76}, \hex{77} & 2 \\
 \end{tabular}
 \end{table}
 
-\subsection{Opening Modes and Two-Pass Verification}
-The packet format is independent of buffer placement. To avoid writing unauthenticated plaintext into shared memory, the API provides four opening modes:
-\begin{itemize}
-    \item \code{plaque256\_open}: authenticates in a first pass without writing plaintext, then replays nonempty messages to produce output only after tag verification succeeds. It requires no caller-supplied workspace.
-    \item \code{plaque256\_open\_work}: decrypts tentatively into a caller-supplied private $\ell_M$-byte scratch buffer and copies to the destination only on success; the used scratch bytes are wiped after success or authentication failure. Passing \code{NULL} with zero capacity selects ordinary opening.
-    \item \code{plaque256\_open\_private}: writes tentative plaintext directly into an exclusive destination buffer (falling back to two-pass \code{open} for exact in-place operation).
-    \item \code{plaque256\_open\_take}: retains and returns the verified private work buffer on success, or returns \code{NULL} on failure, rejecting insufficient capacity and overlap with ciphertext. The buffer must be non-null even for an empty message.
-\end{itemize}
-The integer-returning seal and open functions reject partial input/output overlap with return code $-2$ before writing output. Authentication failure clears $\ell_M$ destination bytes, including in-place ciphertext.
+\subsection{Opening Modes and Buffer Ownership}
+All four opening functions verify the same 16-byte tag. The caller must keep the inputs stable until the call returns and restrict access to any buffer that can hold tentative plaintext.
+\begin{description}
+    \item[\code{plaque256\_open}] Verifies the tag before writing plaintext. On success it replays a nonempty message and leaves the plaintext in the destination.
+    \item[\code{plaque256\_open\_private}] Writes directly to an exclusive destination, which retains the plaintext on success. Exact in-place operation falls back to ordinary opening.
+    \item[\code{plaque256\_open\_work}] Uses a separate scratch buffer, copies verified plaintext to the destination and wipes the used $\ell_M$ scratch bytes. Passing \code{NULL} with zero capacity selects ordinary opening.
+    \item[\code{plaque256\_open\_take}] Returns the verified work buffer itself. The caller must clear it after use. This buffer must be non-null even for empty messages, have sufficient capacity and be disjoint from the ciphertext.
+\end{description}
 
-\subsection{Implementation Security Considerations}
-\begin{itemize}
-    \item \textbf{Constant-time tag verification:} The opening functions compare all 16 tag bytes without early exit before returning an error code, avoiding mismatch-position timing leakage.
-    \item \textbf{State and key zeroization:} Both the internal 64-byte permutation state and any private scratch workspace are wiped on success or authentication failure. In addition, \code{plaque256\_forget} clears the key context.
-    \item \textbf{Nonce-respecting requirement:} Every nonce must be unique for a given key. Reusing a nonce under the same key reuses the initial rate stream and exposes the XOR difference of the plaintexts and ciphertexts.
-    \item \textbf{Platform timing model:} The RP2040's Cortex-M0+ core executes \code{MULS} in a constant one cycle. Some other ARMv6-M parts use a 32-cycle iterative multiplier; although this multiplier is also constant-time, it substantially increases the cycle cost of the rotation-index computation.
-\end{itemize}
+\paragraph{Cleanup and errors.}
+Every \code{seal} or opening operation that initializes the internal 64-byte state wipes it before returning. On authentication failure, the library clears the destination (including in-place ciphertext) and all used scratch or work bytes before returning $-1$ or, for \code{open\_take}, \code{NULL}. Argument checks, including rejection of partial input/output overlap, precede packet processing. A rejected call does not guarantee buffer cleanup. The key context survives packet calls. The caller must explicitly invoke \code{plaque256\_forget(\&ctx)} to clear it.
+
+\paragraph{Usage counter.}
+The C API limits cumulative usage per context to \code{PLAQUE256\_MAX\_USED} $=2^{50}-1$ bytes. Each successful seal or open adds $\ell_A+\ell_M$ bytes, regardless of the number of passes. For example, an 8-byte payload with 16 bytes of associated data consumes 24 bytes. The caller must persist the counter and supply it as \code{already\_used} to \code{plaque256\_init} when restoring the context. The integer APIs return $-2$ for invalid arguments or an exceeded quota. The pointer-returning \code{open\_take} returns \code{NULL}. The quota check precedes cryptographic processing. This implementation limit has no proven security interpretation. The caller must separately ensure nonce uniqueness for each encryption under a given key.
+
+\subsection{Timing Evidence and Limitations}
+\paragraph{C99 source.}
+For fixed lengths, buffer layout and operation, the permutation uses no key- or message-indexed memory accesses or data-dependent branches. The tag check accumulates the bitwise OR of XOR differences over all 16 bytes, using four words or sixteen bytes depending on alignment. It never stops at the first mismatch. Subsequent control flow depends on authentication success, including whether ordinary opening performs a second pass.
+
+\paragraph{Machine code.}
+The hand-written ARMv6-M Thumb-1 implementation of \map uses fixed control flow independent of the state values. We have no formal timing proof for the compiler-generated C wrappers.
+
+\paragraph{Physical measurements.}
+The RP2040 implements a single-cycle multiplier for \code{MULS}~\cite{rp2040}. For the PLAQUE-256 packet cases reported below, the warm-XIP minima and integer averages agreed at the recorded precision. These repeated measurements used fixed fixtures. They do not establish timing independence across different keys or messages.
 
 \section{RP2040 Hardware Benchmarks (Experiments 157--158)}
 \label{sec:bench}
-We measured packet operations on a Raspberry Pi Pico (RP2040, 125~MHz)~\cite{rp2040}. Each case used separate aligned buffers, 16~bytes of associated data and a 16-byte tag. Table~\ref{tab:rp2040} reports the minimum of 64 warm-XIP runs after subtracting two cycles of SysTick overhead. For a cycle count $c$, the payload throughput in decimal MB/s is $125 \times 1{,}024/c$.
+We measured packet operations on a Raspberry Pi Pico (RP2040, 125~MHz)~\cite{rp2040}. Each case used separate aligned buffers, 16~bytes of associated data and a 16-byte tag. Tables~\ref{tab:lengths} and~\ref{tab:rp2040} report the minimum of 64 warm-XIP runs after subtracting two cycles of SysTick overhead. For a payload of $n$ bytes and a cycle count $c$, throughput in decimal MB/s is $125n/c$.
 
-Experiment~157 used GCC 13.2.1 with \code{-O2} and \code{-flto}. The comparison implementations were the ARMv6-M port of \code{ascon-c}~\cite{asconc}, Monocypher's IETF ChaCha20-Poly1305~\cite{monocypher,rfc8439} and a BearSSL-based AES-256-GCM implementation~\cite{aesgcm,bearssl}. Separate key initialization took 87 cycles for PLAQUE-256 and 30,167 cycles for AES-256-GCM. The packet timings exclude these calls. Ascon and ChaCha20-Poly1305 handle the key within each packet call. Ascon uses a 16-byte key and nonce. The other schemes use a 32-byte key and a 12-byte nonce.
+Separate key initialization took 87 cycles for PLAQUE-256 and 30,167 cycles for AES-256-GCM. The packet timings exclude these calls. Ascon and ChaCha20-Poly1305 handle the key within each packet call. Ascon uses a 16-byte key and nonce. The other schemes use a 32-byte key and a 12-byte nonce.
 
+\subsection{Payload Length and Cache State}
+\begin{table}[htbp]
+\centering
+\caption{Minimum warm-XIP cycles for sealing and opening with 16 bytes of associated data. The last three rows use the same PLAQUE-256 image.}
+\label{tab:lengths}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Seal} & \multicolumn{3}{c}{Open}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Implementation & 8 B & 64 B & 1,024 B & 8 B & 64 B & 1,024 B\\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Experiment 157}}\\
+PLAQUE-256 (155C) & 5,335 & 7,101 & 36,141 & 5,436 & 7,384 & 67,857 \\
+Ascon-AEAD128 & 7,669 & 14,045 & 111,065 & 7,698 & 14,121 & 111,921 \\
+ChaCha20-Poly1305 & 15,288 & 19,315 & 154,495 & 15,483 & 19,510 & 154,690 \\
+AES-256-GCM & 33,285 & 54,083 & 578,423 & 33,545 & 54,343 & 578,683 \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Experiment 158, opening only}}\\
+Ordinary & --- & --- & --- & 8,590 & 12,000 & 67,530 \\
+Scratch & --- & --- & --- & 5,766 & 7,670 & 39,980 \\
+Private & --- & --- & --- & 5,500 & 7,166 & 35,396 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Cache state reversed the ranking for 8-byte messages in Experiment~157. With a cold XIP cache, Ascon-AEAD128 sealed a packet in 22,412 cycles and PLAQUE-256 in 23,416. With a warm cache, PLAQUE-256 took 5,335 cycles and Ascon-AEAD128 took 7,669 (Table~\ref{tab:lengths}). PLAQUE-256 also used fewer cycles at 64 and 1,024 bytes in both cache conditions.
+
+For cold runs, the harness invalidated the XIP cache before starting the timer. Fetching instructions and constants from external flash can then dominate a short call. The measurements do not isolate the effects of state size, wrapper code or code placement. A sensor sending a single packet after waking may encounter a cold cache, although these tests did not measure wake-up latency.
+
+\subsection{Throughput and Memory Use}
 \begin{table}[htbp]
 \centering
 \caption{RP2040 packet measurements with warm XIP, 1,024-byte payloads and 16-byte headers. Flash refers to the linked image for each build.}
@@ -176,18 +215,41 @@ PLAQUE-256 & Open, private & 35,396 & 3.62 & 4,020 & 160 \\
 \end{tabular*}
 \par\vspace{4pt}
 \begin{minipage}{\linewidth}
-\footnotesize\textbf{Initialization and footprint note:} Adding the separately measured Experiment~157 key setup gives $87 + 36{,}141 = 36{,}228$ cycles for PLAQUE-256 sealing and $30{,}167 + 578{,}423 = 608{,}590$ cycles for AES-256-GCM, making comparison with the per-packet key setup in Ascon and ChaCha20-Poly1305 transparent. Memory spans three tiers: the permutation core (696~B Flash, 32~B stack), the packet benchmark images (2,348--4,020~B Flash), and the full seven-function library (4,576~B Flash at commit \code{6fa17c1}).
+\footnotesize Adding the separate initialization minima to the sealing minima gives 36,228 cycles for PLAQUE-256 and 608,590 cycles for AES-256-GCM. These sums estimate the cost of a new key per packet. They are not measurements of a single combined call.
 \end{minipage}
 \end{table}
 
-Experiment~158 compared three opening modes in a single image. Ordinary opening verifies the tag before writing plaintext. The scratch mode needs an additional 1,024-byte buffer. The private mode writes tentative plaintext directly to an exclusive destination. Stack watermarks exclude caller buffers, key contexts and interrupt frames. The repository records both experiments in \lpath{benchmarks/rp2040_157.csv} and \lpath{benchmarks/rp2040_158.csv}.
+Experiment~158 compared three opening modes in a single image. Ordinary opening verifies the tag before writing plaintext. The scratch mode needs an additional 1,024-byte buffer. The private mode writes tentative plaintext directly to an exclusive destination. Stack watermarks exclude caller buffers, key contexts and interrupt frames.
 
-A separate comparison of builds 155B and 155C measured 817 warm-XIP cycles for one call to the 155C permutation. The Thumb-1 core occupies 696~bytes and uses 32~bytes of stack.
-\paragraph{Build provenance.}
-The original seven-function test image at commit \code{6fa17c1} occupied 4,576~bytes. The board measurements in Table~\ref{tab:rp2040} predate the additional buffer overlap checks. Rebuilding commit \code{7233b1b} with Arm GCC 13.2.1 and the repository's \code{make m0} target produced a 4,692-byte full library image and a 4,148-byte packet benchmark image. The updated build has no corresponding hardware timings in this study.
+The separate 155B/155C comparison measured 817 warm-XIP cycles per call to the 155C permutation (696~bytes of flash, 32~bytes of stack).
 
-\paragraph{Implementation checks.}
-The test suite includes 1,089 known-answer vectors in the LWC file and 14 from Experiment~158. We ran \code{make test} and \code{make m0} on commit \code{7233b1b}. The Python model, C99 implementations and emulated Thumb-1 implementation agreed on all 1,103 cases. The host tests also covered 504 combinations of message length and buffer alignment.
+The full seven-function test image occupied 4,576~bytes at commit \code{6fa17c1}. Both board experiments predate the additional overlap checks. With those checks, the full library and packet test images occupy 4,692 and 4,148~bytes respectively. The board timings do not cover this later build.
+
+\subsection{Reproducibility}
+\paragraph{Source and data.}
+The repository is \url{https://github.com/kaiplaketti/plaque256-aead}. Tag \code{v0.1.0} identifies commit \code{7233b1b}. The paper revision at \code{1622d91} uses the same library sources. The recorded board results are in \lpath{benchmarks/rp2040_157.csv} and \lpath{benchmarks/rp2040_158.csv}. The \lpath{vectors/} directory contains 1,089 LWC-format cases and 14 fixtures from Experiment~158.
+
+\paragraph{Board builds.}
+The hardware was a Raspberry Pi Pico (RP2040 at 125~MHz) with Pico SDK 2.2.0. Experiment~157 used Arm GCC 13.2.1 with \code{-O2 -flto}. The comparison builds used the ARMv6-M port of \code{ascon-c}~\cite{asconc}, the Monocypher IETF interface~\cite{monocypher,rfc8439} and a BearSSL-based AES-256-GCM implementation~\cite{aesgcm,bearssl}.
+
+\paragraph{Verification builds.}
+We used host GCC 13.3.0 with \code{-std=c99 -O2}. The AddressSanitizer and UndefinedBehaviorSanitizer builds used the following flags:
+\begin{verbatim}
+-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined
+-fno-sanitize-recover=all -fno-pie -no-pie
+\end{verbatim}
+The Cortex-M0 test build used \code{arm-none-eabi-gcc} 13.2.1 and Unicorn 2.1.4. Its C optimization and target flags were
+\begin{verbatim}
+-Os -mcpu=cortex-m0 -mthumb -ffreestanding
+-frename-registers -fno-tree-loop-distribute-patterns
+\end{verbatim}
+With the dependencies in \lpath{tests/requirements.txt} installed, run the following from the repository root:
+\begin{verbatim}
+make test
+make m0
+python3 benchmarks/check_tables.py
+\end{verbatim}
+The Python model, C99 implementations and emulated Thumb-1 implementation agreed on all 1,103 cases. The host tests also covered 504 length and alignment combinations. The final command checks the README and specification tables against the archived CSV files. It does not rerun the board measurements.
 
 \section{Preliminary Cryptanalysis (Experiment 159)}
 \label{sec:cryptanalysis}
@@ -244,7 +306,8 @@ Table~\ref{tab:boomerang} shows a pronounced structural return at $r=6$ (includi
 PLAQUE-256 \code{v0.1.0} uses a 696-byte Thumb-1 core. In Experiment~158, opening 1,024-byte packets on the RP2040 reached 1.90~MB/s with verification before output and 3.62~MB/s with a private destination. The updated full library occupies 4,692~bytes and passed all 1,103 known-answer tests. However, the six-round word-level Boomerang distinguisher leaves a narrow two-round margin on the 8-round baseline, and statistical diffusion tests cannot exclude other cryptanalytic approaches. The interaction between the row-local ARX update and the linear routing cycle ($P^4(j,h) = ((j+2)\bmod 4,\, h)$, $P^8 = \mathrm{id}$) helps explain how differences propagate through the reduced-round boomerang trail. Together with the observed two-round margin, this structural behavior guides the planned \code{v0.2.0} profile, which expands \map to 12 rounds in three four-round passes ($4+4+4$), alongside optimized RISC-V (RV32) and ARM Cortex-M4 backends. Independent cryptanalysis of the public repository is welcome.
 
 \begin{thebibliography}{99}
-\small
+\setlength{\itemsep}{1pt}
+\footnotesize
 
 \bibitem{bertoni2007sponge}
 G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche.
@@ -333,7 +396,8 @@ ARM Limited.
 
 \bibitem{rp2040}
 Raspberry Pi Ltd.
-\newblock \emph{RP2040 Datasheet}, 2021.
+\newblock \emph{RP2040 Datasheet}, Section~2.4.2.
+\newblock \url{https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf}.
 
 \bibitem{wagner1999boomerang}
 D. Wagner.
