@@ -30,6 +30,7 @@
 Physical benchmarks on Raspberry Pi Pico (RP2040)}
 \author{Kai Plaketti\\
 \small Independent Cryptography Researcher, Oulu, Finland\\
+\small \href{mailto:kai.plaketti@gmail.com}{\nolinkurl{kai.plaketti@gmail.com}}\\
 \small \repo}
 \date{December 2026}
 \begin{document}
@@ -259,9 +260,9 @@ to the benchmark.
 
 \paragraph{Experiment 169.}
 The four PLAQUE builds run all four operations at each multiple of
-32 bytes through 1,024 bytes. Of the 528 scheduled measurements,
-527 have complete timing records. The serial log retains the stack and
-workspace fields of the remaining row. We use no imputation.
+32 bytes through 1,024 bytes. The reported data come from one complete
+repeat run (four builds, four operations and 33 lengths). All 527 pairs
+of minima available in the initial capture matched the repeat run.
 Across the two experiments, all 48 common PLAQUE combinations agree in
 both cold and warm minima. This checks transcription and consistency
 under the two harnesses. The experiments share hardware and code.
@@ -351,14 +352,13 @@ Operation & Interval (B) & Gain (cycles) & Interval (B) & Gain (cycles)\\
 The board reported no later reversal. With warm XIP, Fast won from
 zero bytes onward. The sweep samples full blocks only. A 74-cycle
 lead at 512 bytes illustrates why these endpoints should not be used
-as universal dispatch thresholds. The serial capture contains 527
-complete rows out of 528. The eight-round Fast \work{} row at 800 bytes
-lost its timings. The board retained the crossover summary and the two
-measurements bracketing the first win.
+as universal dispatch thresholds. At 800 bytes, eight-round Fast
+\work{} took 71,948 cold cycles and 35,572 warm cycles. These values
+come directly from the repeat run.
 
 \chart{cold-crossover}{Cold XIP in Experiment 169. Positive values indicate
-a Fast win. Each series spans the 32-byte grid. A gap marks the missing
-eight-round workspace measurement at 800 bytes.}{cold}
+a Fast win. Each series includes all 33 measured lengths from 0 to
+1,024 bytes in 32-byte steps.}{cold}
 \paragraph{Why the interface matters.}
 Ordinary opening processes a nonempty payload twice. It can therefore
 recover the cost of loading a larger image at a shorter length than
@@ -461,8 +461,8 @@ Configuration & Ordinary & Work & Private\\
 \midrule
 Pico Compact, Arm GCC 13.2.1 &152&160&160\\
 Pico Fast, Arm GCC 13.2.1 &160&168&168\\
-Unicorn Compact, direct library &144&144&152\\
-Unicorn Fast, direct library &152&152&160\\
+Unicorn Compact, GCC 15.2.1 &144&144&152\\
+Unicorn Fast, GCC 15.2.1 &152&152&160\\
 \bottomrule
 \end{tabular}\\[4pt]
 Observed stack writes in bytes. Direct library calls omit the Pico adapters.
@@ -470,7 +470,8 @@ Observed stack writes in bytes. Direct library calls omit the Pico adapters.
 The additional direct \code{open\_take} entry point reached 160 bytes
 on Compact and 168 on Fast in Unicorn. The packet harness exercises
 only the three paths above. Direct-call stack measurements and board
-watermarks refer to different entry points.
+watermarks refer to different entry points. See the build comparison
+on page~\pageref{stackaudit} for the packet-image budget overrun.
 
 
 \clearpage
@@ -565,8 +566,29 @@ The directory \code{benchmarks/} contains
 \nolinkurl{rp2040_168.csv} (seven builds),
 \nolinkurl{rp2040_169.csv} (length sweep) and
 \nolinkurl{rp2040_169.txt} (serial log).
-The incomplete record carries the status \code{partial}.
+The checker requires all 528 records and all 16 crossover summaries.
 
+\subsection*{Stack budget across builds}\label{stackaudit}
+Experiment 164 (release \code{c991cb8}, Section 7.2, reproduced in
+\nolinkurl{benchmarks/EXP164_STACK.md}) reports the following peak
+stack writes in bytes under Unicorn. The two GCC columns separate
+direct library calls from packet adapters built with link-time
+optimization. The Clang column gives the reported overall peak.
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Build & GCC 15.2.1 library & GCC 15.2.1 packet & Clang 23.1.8\\
+\midrule
+Compact & 160 & 160 & 208\\
+Fast & 168 & 176 & 200\\
+\bottomrule
+\end{tabular}
+\end{center}
+For Fast, the packet \priv{} call reached 176 bytes at 8, 64 and
+1,024 bytes. This failed the 168-byte stack assertion despite passing
+the functional tests. The later Pico harness and GCC version both
+differ from this configuration. The measurements cannot attribute
+the difference to the compiler alone.
 \clearpage
 \begin{thebibliography}{99}\small
 \setlength{\itemsep}{3pt}

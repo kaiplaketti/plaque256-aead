@@ -163,9 +163,11 @@ reported no later reversal. Warm Fast won from 0 B onward.
 | `open_work` | 512 B | 672 B |
 | `open_private` | 608 B | 736 B |
 
-The [serial log](benchmarks/rp2040_169.txt) contains 527 complete rows.
-The 800 B Fast 8 `open_work` timings are missing and left blank.
-The board summary and both points bracketing each crossover are intact.
+The [repeat run](benchmarks/rp2040_169.txt) contains all **528 measurements**
+from a single Pico run. All 16 crossover checks passed. Fast 8
+`open_work` at 800 B took 71,948 cycles with cold XIP and 35,572 with
+warm XIP. The 527 complete pairs of cold and warm minima in the earlier
+capture matched the repeat run.
 
 [Experiment 168](benchmarks/rp2040_168.csv) compares seven software
 builds. At 1,024 B with warm XIP, Fast 8 used 41,701 cycles for sealing
@@ -192,7 +194,12 @@ They exclude the input, output, test harness and interrupts.
 | Fast | 6,524 B | 168 B | 3.04 MB/s | 2.03 MB/s |
 
 **Compiler sensitivity.** The 168 B maximum applies to the Arm GCC 13.2.1
-builds above. Recheck stack use after changing compiler, flags or entry point.
+Pico builds above. [Experiment 164, §7.2](benchmarks/EXP164_STACK.md)
+reports 168 B for the Fast library and **176 B for Fast packet
+`open_private`** with GCC 15.2.1 under Unicorn. The latter exceeded
+the stack budget by 8 B. Clang 23.1.8 peaks were 208 B for Compact
+and 200 B for Fast. Recheck the exact deployment image after changing
+the toolchain, flags or entry point.
 
 Run `python3 benchmarks/check_tables.py` to validate the published tables.
 Regenerate the four vector figures with `python3 benchmarks/plot_pico.py`
