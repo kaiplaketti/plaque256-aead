@@ -192,7 +192,12 @@ They exclude the input, output, test harness and interrupts.
 | Fast | 6,524 B | 168 B | 3.04 MB/s | 2.03 MB/s |
 
 **Compiler sensitivity.** The 168 B maximum applies to the Arm GCC 13.2.1
-builds above. Recheck stack use after changing compiler, flags or entry point.
+Pico builds above. [Experiment 164, §7.2](benchmarks/EXP164_STACK.md)
+reports 168 B for the Fast library and **176 B for Fast packet
+`open_private`** with GCC 15.2.1 under Unicorn. The latter exceeded
+the stack budget by 8 B. Clang 23.1.8 peaks were 208 B for Compact
+and 200 B for Fast. Recheck the exact deployment image after changing
+the toolchain, flags or entry point.
 
 Run `python3 benchmarks/check_tables.py` to validate the published tables.
 Regenerate the four vector figures with `python3 benchmarks/plot_pico.py`
