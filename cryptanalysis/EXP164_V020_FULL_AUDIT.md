@@ -190,10 +190,12 @@ watermark for their exact compiler version.
 `make test` on the audited tree passes: Python and C KAT corpora for
 both profiles (1089 records each), Wycheproof-style vectors, 504
 length/alignment AEAD combinations, portable and sanitizer builds.
-One pre-existing documentation inconsistency was observed (not
-introduced by this audit): `benchmarks/check_tables.py` reports
-157/158 RP2040 table values matching the CSVs in `README.md` and
-`SPEC.md`.
+`benchmarks/check_tables.py` also passes: the Experiment 157 and 158
+RP2040 tables in `README.md` and `SPEC.md` match both CSVs, all 96
+placement records verify, and the Experiment 168/169 data contain
+528 complete rows with 48 matched pairs and 16 crossover checks
+passing. The checker line `157/158 RP2040 tables match both CSVs`
+names those two experiments.
 
 ## 9. Conclusions
 
