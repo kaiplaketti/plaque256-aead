@@ -1,0 +1,412 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\usepackage{xspace}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={PLAQUE-256 v0.2.0 on Raspberry Pi Pico},pdfauthor={Kai Plaketti}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\rot}{\operatorname{ROR}_{32}}
+\newcommand{\xs}{\code{extra\_safe}}
+\newcommand{\vc}{\code{V2\_C}}
+\newcommand{\priv}{\code{open\_private}}
+\newcommand{\work}{\code{open\_work}}
+\newcommand{\repo}{\url{https://github.com/kaiplaketti/plaque256-aead}}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+\title{\textbf{PLAQUE-256 v0.2.0 on Raspberry Pi Pico}\\[5pt]
+\large Code size, cache state and the cost of authenticated opening}
+\author{Kai Plaketti\\
+\small Independent Cryptography Researcher, Oulu, Finland\\
+\small \repo}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We specify the two packet profiles of PLAQUE-256 v0.2.0 and measure
+authenticated opening on a 125\,MHz RP2040. For eight-byte messages and
+an exclusive destination, the eight-round Compact build took 27,888
+cycles with a cold flash cache, compared with 40,128 for Fast. A warm
+cache reversed the ranking to 10,112 and 6,119 cycles, respectively.
+At 1,024 bytes, Fast reached 3.04\,MB/s with an exclusive destination
+and 1.58\,MB/s when verifying before writing plaintext. The corresponding
+twelve-round rates were 2.03 and 1.05\,MB/s. We report all 96 combinations
+of build, profile, length, opening method and code placement, together
+with stack and workspace costs. These measurements characterize one
+implementation. Neither profile has an established security level.
+\end{abstract}
+
+\section{Introduction}
+A sensor receiver may process a single short message after a period of
+unrelated work or many consecutive messages with the same code in cache.
+Which implementation minimizes latency in each case? A second decision
+concerns storage. A receiver can defer all plaintext writes until the tag
+has been checked, stage the plaintext, or keep the destination private
+during verification. The last two choices require different ownership
+guarantees from the caller.
+
+We separate these decisions from the choice of packet profile. Compact
+and Fast implement the same bytes for a given profile. The profiles
+themselves use different initialization strings and round counts.
+The previous PLAQUE-256 (PLAKETTI-256) format is incompatible. We
+exclude its timings from the comparisons and retain its manuscript as
+a separate archive~\cite{old}.
+
+\paragraph{Scope.}
+This is an experimental authenticated encryption with associated data
+(AEAD) implementation for public test data. The number 256 denotes the
+key length. The name \xs{} identifies a profile. No security advantage
+is inferred from that name, from throughput or from agreement on test
+vectors. This paper reports implementation and interoperability results.
+
+\clearpage
+\section{Packet specification}
+Use a 32-byte key $K$, a 12-byte nonce $N$ unique per encryption under
+$K$, associated data $A$ of length $a$ and a message of length $n$.
+Lengths in the API are unsigned 32-bit byte counts. Output consists of
+$n$ ciphertext bytes and a detached 16-byte tag. Both endpoints select
+the profile externally. All indices start at zero and slices exclude the
+upper bound.
+
+\subsection{The \vc{} permutation}
+Interpret the 64-byte state $S$ as little-endian words $w_{4j+h}=X[j,h]$
+for $0\le j,h<4$. Reduce all word sums and products modulo $2^{32}$.
+Write $\rot(x,i)$ for a right rotation by $i$ bits, with zero denoting
+the identity. The multiplier is $\phi=\code{0x9e3779b9}$. The eight
+words of $T$ in index order are given below in hexadecimal.
+\begin{center}\ttfamily
+077cb531 \quad fb98b520 \quad a360ae4f \quad 65a9f710\\
+98f95da0 \quad 72df5310 \quad ef89aca0 \quad 05193adf
+\end{center}
+For each permutation call, count down $r=R-1,\ldots,0$. In row $j$ set
+\[
+ q=65+4r+j,\qquad k_{r,j}=T[r\bmod 8]+\phi q,\qquad
+ i(x)=\left\lfloor\frac{(\phi(x\oplus q))\bmod 2^{32}}{2^{27}}\right\rfloor .
+\]
+For input row $(a_0,b_0,c_0,d_0)$ the two rotations use different
+cross-coupled sums. Compute the updates in the following order:
+\begin{align*}
+ a_1 &= a_0\oplus d_0\oplus q,\\
+ L_b &= \rot(k_{r,j}+a_1+d_0,i(a_1)), & b_1 &= b_0+L_b,\\
+ c_1 &= c_0\oplus b_1,\\
+ L_d &= \rot(k_{r,j}+c_1+a_1,i(c_1)), & d_1 &= d_0\oplus L_d .
+\end{align*}
+Set $Y[j,:]=(a_1,b_1,c_1,d_1)$. After every round, including round zero,
+route simultaneously by
+$X_{\rm next}[j,h]=Y[(j+h)\bmod4,(h+1)\bmod4]$.
+Serialize the final words in the original order.
+
+\subsection{Initialization}
+Choose $(R,D)=(8,\code{J7077-v3})$ for \code{normal} or
+$(12,\code{J7077-x3})$ for \xs{}. Here $D$ contains exactly eight ASCII
+bytes. Let $Z_m$ denote $m$ zero bytes. Load
+\[
+ S=D\parallel Z_8\parallel N\parallel Z_4\parallel K .
+\]
+Apply the initialization pre-mix
+$w_k\gets w_k+\rot(w_{k+8},13)$ for $k=0,\ldots,7$ once per packet.
+Define $\mathrm{step}(d)$ to XOR byte $d$ into $S[60]$ and then permute
+$S$. With markers written in hexadecimal, apply steps \code{71} and
+\code{72}, then XOR $K$ into $S[32:64]$.
+
+\clearpage
+\subsection{Absorption, encryption and verification}
+Use the first 32 state bytes as the rate. Starting at $p=0$, XOR each
+associated-data byte into $S[p]$ and increment $p$. Whenever $p=32$,
+apply step \code{73} and reset $p$ to zero. At the end, XOR \code{01}
+into $S[p]$, apply step \code{74} and reset $p$ to zero.
+
+For each message byte, output $C_j=M_j\oplus S[p]$ on encryption or
+$M_j=C_j\oplus S[p]$ on decryption. Set $S[p]=C_j$ in both directions
+and increment $p$. At $p=32$ apply step \code{75} and reset $p$.
+XOR \code{01} into $S[p]$ after the last byte. Both padding operations
+apply even for empty inputs and exact multiples of 32 bytes.
+
+XOR $K$ into $S[32:64]$, then XOR the little-endian 64-bit encodings of
+$a$ and $n$ into $S[32:40]$ and $S[40:48]$, respectively. Apply steps
+\code{76} and \code{77}. The tag is $S[32:48]\oplus K[0:16]$.
+Opening succeeds only if all 16 tag bytes match.
+
+\section{Implementation and measurement}
+\subsection{Three opening methods}
+The verification pass needs ciphertext but can omit the plaintext XOR.
+The ordinary \code{open} therefore verifies first and replays nonempty
+messages to produce output. The Pico implementation recomputes the
+initial state on replay. The \work{} method writes tentative bytes to
+an exclusive $n$-byte workspace, copies verified output and clears the
+workspace. At $n=0$ the board passes a null workspace of size zero.
+The \priv{} method writes tentative plaintext directly to an exclusive
+destination. No reader, including DMA or another core, may observe
+tentative bytes. In-place private calls fall back to ordinary opening.
+The experiment uses disjoint aligned buffers and valid tags for timing.
+
+\subsection{Physical experiment}
+The original Raspberry Pi Pico ran at 125\,MHz with 16-byte AAD and
+16-byte tags. The two builds embed the same packet interface in flash
+for execute-in-place (XIP) and in SRAM. Each series starts with an
+untimed call. For cold runs the harness invalidates the XIP cache before
+each timed call. Warm runs omit that operation. Invalidation itself,
+context initialization and output checks are outside the timed interval.
+The experiment measures cache state, not boot or wake-up latency.
+
+We subtract the calibrated two-cycle SysTick overhead and report minima
+and integer averages over 64 calls. For minimum warm cycles $t$, the
+decimal payload rate is $125n/t$ MB/s. A zero-byte call measures fixed
+overhead. Stack probes use a separate 4\,KiB area with two filling patterns.
+The deepest observed write excludes interrupt frames and caller storage.
+The reported RAM total adds the 48-byte context, workspace and any SRAM
+code copy to this watermark. It excludes input, output and harness memory.
+
+\clearpage
+\section{Results}
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{8 B private, XIP} & \multicolumn{3}{c}{1,024 B warm XIP or SRAM}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+Build / rounds & Cold & Warm & Open & Work & Private\\
+\midrule
+Compact / 8 & 27,888 & 10,112 &132,503&73,698&68,696\\
+Fast / 8 &40,128&6,119&81,082&43,804&42,169\\
+Compact / 12 &32,328&14,352&193,559&105,074&100,072\\
+Fast / 12 &54,132&8,943&121,760&64,708&63,073\\
+\bottomrule
+\end{tabular}\\[4pt]
+Minimum cycles per successful opening. Appendix A lists all measurements.
+\end{center}
+
+\paragraph{Cache state changes the ranking.}
+For all tested lengths through 64 bytes, Compact wins each matched
+cold-XIP comparison. For 1,024 bytes Fast wins all six. With eight rounds
+and an eight-byte private packet, the cold penalty relative to warm XIP
+is 17,776 cycles for Compact and 34,009 for Fast. The larger Fast image
+is consistent with a greater instruction-fetch cost. The measurements
+do not isolate code size from layout or instruction mix. The sampled
+lengths also leave the exact crossover undetermined.
+
+\paragraph{Memory cost.}
+The Compact and Fast packet images occupy 3,932 and 6,524 bytes.
+For a 1,024-byte eight-round Fast packet, private opening saves 1,635
+warm cycles relative to work mode and removes 1,024 bytes of workspace.
+The trade-off is exclusive destination ownership. If another reader
+cannot be excluded, ordinary opening defers plaintext writes.
+Moving Fast to SRAM saves the cold XIP penalty at a cost of 6,524 bytes
+of RAM. It yields no further improvement over warm XIP in these records.
+
+\subsection{Implementation checks and portability}
+\begin{center}\small
+\begin{tabular}{@{}lrll@{}}
+\toprule
+Target & Core bytes & Verification & Cases per build\\
+\midrule
+Cortex-M0 Compact &368& Unicorn & 2,178\\
+Cortex-M0 Fast &2,564& Unicorn & 2,178\\
+Cortex-M4 &1,640& Unicorn & 2,178\\
+RV32I &6,812& QEMU & 2,178\\
+RV32IM &1,944& QEMU & 2,178\\
+RV32IM + Zbb &1,560& QEMU & 2,178\\
+\bottomrule
+\end{tabular}
+\end{center}
+These are permutation object sizes, excluding the packet interface.
+The 1,089 known-answer tests per profile cover all pairs of AAD and
+message lengths from 0 to 32. The host suite checks 504 length and
+alignment combinations, including sanitizer builds. The Python model
+also passed 20 project-specific valid and invalid cases in Wycheproof
+format. These are local fixtures, without external certification.
+
+\clearpage
+\section{Stack sensitivity and reproducibility}
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Configuration & Ordinary & Work & Private\\
+\midrule
+Pico Compact, Arm GCC 13.2.1 &152&160&160\\
+Pico Fast, Arm GCC 13.2.1 &160&168&168\\
+Unicorn Compact, direct library &144&144&152\\
+Unicorn Fast, direct library &152&152&160\\
+\bottomrule
+\end{tabular}\\[4pt]
+Observed stack writes in bytes. Direct library calls omit the Pico adapters.
+\end{center}
+The additional direct \code{open\_take} entry point reached 160 bytes
+on Compact and 168 on Fast in Unicorn. The packet harness exercises
+only the three paths above. Direct-call stack measurements and board
+watermarks refer to different entry points.
+
+The author's separate build comparison
+(\nolinkurl{EXP164_V020_AUDIT.md}, \S7.2) reports 176 bytes for Fast
+\priv{} with Arm GCC 15.2.1 and link-time optimization, and
+200--208 bytes with Clang 23.1.8. These figures are author-reported
+observations outside the 96-row data set. They illustrate why the 168-byte
+maximum observed here cannot serve as a portable stack bound.
+
+\subsection{Reproducing the experiment}
+Use the Pico fixture correction at revision \code{4e39078}~\cite{code}.
+The original v0.2.0 tag predates that correction. The firmware generator
+derives both input patterns and expected packets from the Python reference.
+Use Arm GCC 13.2.1, Pico SDK 2.2.0, GNU Make, CMake and Ninja. Set
+\code{PICO\_SDK\_PATH} and install the Python packages listed in
+\nolinkurl{tests/requirements.txt}. For example, from the project root:
+\begin{small}
+\begin{verbatim}
+make test
+make m0 m0-fast
+make pico check-pico PLAQUE256_M0_FAST=OFF PICO_PROFILE=normal
+make pico check-pico PLAQUE256_M0_FAST=ON PICO_PROFILE=extra_safe
+\end{verbatim}
+\end{small}
+Repeat with the other two flag combinations. The emulated firmware check
+uses simulated timer reads. For physical measurements load each UF2 on
+the Pico, record USB serial output and retain a complete passing run.
+The accompanying revision includes \nolinkurl{benchmarks/rp2040_v020.csv}.
+Run \code{python3 benchmarks/check\_tables.py} to check the transcription.
+
+\paragraph{Limitations.}
+One board, fixed public inputs and a single AAD length do not characterize
+all workloads. The logs contain aggregates rather than individual samples.
+They provide no distribution of latency, energy measurement or assurance
+of resistance to side channels.
+
+\begin{thebibliography}{2}\small
+\bibitem{old} K. Plaketti. \emph{PLAQUE-256}, v0.1.0, December 2026.
+Archived manuscript, \nolinkurl{paper/plaque256_v0.1.0.pdf}.
+\bibitem{code} K. Plaketti. \emph{PLAQUE-256 source and Pico firmware}.
+\href{https://github.com/kaiplaketti/plaque256-aead/tree/4e39078c53fda3498a926dbcae47cff8bdc827db}{Git revision \code{4e39078}}.
+\end{thebibliography}
+\clearpage
+\appendix
+\section{Physical RP2040 opening measurements}
+% BEGIN RP2040 V020
+
+\subsection{Compact packet image}
+Each row combines one XIP and one SRAM record. Cold and Avg are
+the XIP cold minimum and integer average in cycles. Common gives
+the warm XIP minimum and average as well as both SRAM minima and
+averages. All six values coincide at the recorded precision.
+The last two columns give total RAM for XIP and SRAM placement.
+Lengths, stack, workspace and RAM totals are bytes. Rates use the
+warm minimum. Work and private denote \work{} and \priv{}.
+\subsubsection*{\code{normal} (8 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 24,016 & 24,268 & 9,611 & 0.00 & 152 & 0 & 200 & 4,132 \\
+0 & work & 24,608 & 24,608 & 9,643 & 0.00 & 160 & 0 & 208 & 4,140 \\
+0 & private & 25,232 & 25,232 & 9,667 & 0.00 & 160 & 0 & 208 & 4,140 \\
+\addlinespace
+8 & open & 32,296 & 32,296 & 15,577 & 0.06 & 152 & 0 & 200 & 4,132 \\
+8 & work & 28,860 & 28,860 & 10,224 & 0.10 & 160 & 8 & 216 & 4,148 \\
+8 & private & 27,888 & 27,888 & 10,112 & 0.10 & 160 & 0 & 208 & 4,140 \\
+\addlinespace
+64 & open & 40,392 & 40,392 & 22,613 & 0.35 & 152 & 0 & 200 & 4,132 \\
+64 & work & 33,564 & 33,564 & 13,968 & 0.57 & 160 & 64 & 272 & 4,204 \\
+64 & private & 32,158 & 32,158 & 13,526 & 0.59 & 160 & 0 & 208 & 4,140 \\
+\addlinespace
+1,024 & open & 150,282 & 150,282 & 132,503 & 0.97 & 152 & 0 & 200 & 4,132 \\
+1,024 & work & 93,294 & 93,294 & 73,698 & 1.74 & 160 & 1,024 & 1,232 & 5,164 \\
+1,024 & private & 87,328 & 87,328 & 68,696 & 1.86 & 160 & 0 & 208 & 4,140 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+\subsubsection*{\xs{} (12 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 28,456 & 28,641 & 13,851 & 0.00 & 152 & 0 & 200 & 4,132 \\
+0 & work & 29,048 & 29,048 & 13,883 & 0.00 & 160 & 0 & 208 & 4,140 \\
+0 & private & 29,672 & 29,672 & 13,907 & 0.00 & 160 & 0 & 208 & 4,140 \\
+\addlinespace
+8 & open & 39,280 & 39,280 & 22,361 & 0.04 & 152 & 0 & 200 & 4,132 \\
+8 & work & 33,300 & 33,300 & 14,464 & 0.07 & 160 & 8 & 216 & 4,148 \\
+8 & private & 32,328 & 32,328 & 14,352 & 0.07 & 160 & 0 & 208 & 4,140 \\
+\addlinespace
+64 & open & 50,768 & 50,768 & 32,789 & 0.24 & 152 & 0 & 200 & 4,132 \\
+64 & work & 39,700 & 39,700 & 19,904 & 0.40 & 160 & 64 & 272 & 4,204 \\
+64 & private & 38,294 & 38,294 & 19,462 & 0.41 & 160 & 0 & 208 & 4,140 \\
+\addlinespace
+1,024 & open & 211,538 & 211,538 & 193,559 & 0.66 & 152 & 0 & 200 & 4,132 \\
+1,024 & work & 124,870 & 124,870 & 105,074 & 1.22 & 160 & 1,024 & 1,232 & 5,164 \\
+1,024 & private & 118,904 & 118,904 & 100,072 & 1.28 & 160 & 0 & 208 & 4,140 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+\clearpage
+\subsection{Fast packet image}
+Each row combines one XIP and one SRAM record. Cold and Avg are
+the XIP cold minimum and integer average in cycles. Common gives
+the warm XIP minimum and average as well as both SRAM minima and
+averages. All six values coincide at the recorded precision.
+The last two columns give total RAM for XIP and SRAM placement.
+Lengths, stack, workspace and RAM totals are bytes. Rates use the
+warm minimum. Work and private denote \work{} and \priv{}.
+\subsubsection*{\code{normal} (8 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 35,972 & 36,136 & 5,800 & 0.00 & 160 & 0 & 208 & 6,732 \\
+0 & work & 36,612 & 36,612 & 5,834 & 0.00 & 168 & 0 & 216 & 6,740 \\
+0 & private & 37,874 & 37,874 & 5,879 & 0.00 & 168 & 0 & 216 & 6,740 \\
+\addlinespace
+8 & open & 42,124 & 42,124 & 9,388 & 0.11 & 160 & 0 & 208 & 6,732 \\
+8 & work & 41,296 & 41,296 & 6,235 & 0.16 & 168 & 8 & 224 & 6,748 \\
+8 & private & 40,128 & 40,128 & 6,119 & 0.16 & 168 & 0 & 216 & 6,740 \\
+\addlinespace
+64 & open & 47,934 & 47,934 & 13,732 & 0.58 & 160 & 0 & 208 & 6,732 \\
+64 & work & 44,900 & 44,900 & 8,524 & 0.94 & 168 & 64 & 280 & 6,804 \\
+64 & private & 43,552 & 43,552 & 8,329 & 0.96 & 168 & 0 & 216 & 6,740 \\
+\addlinespace
+1,024 & open & 115,284 & 115,284 & 81,082 & 1.58 & 160 & 0 & 208 & 6,732 \\
+1,024 & work & 80,180 & 80,180 & 43,804 & 2.92 & 168 & 1,024 & 1,240 & 7,764 \\
+1,024 & private & 77,392 & 77,392 & 42,169 & 3.04 & 168 & 0 & 216 & 6,740 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+\subsubsection*{\xs{} (12 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 49,974 & 50,172 & 8,624 & 0.00 & 160 & 0 & 208 & 6,732 \\
+0 & work & 50,616 & 50,616 & 8,658 & 0.00 & 168 & 0 & 216 & 6,740 \\
+0 & private & 51,878 & 51,878 & 8,703 & 0.00 & 168 & 0 & 216 & 6,740 \\
+\addlinespace
+8 & open & 57,820 & 57,820 & 13,906 & 0.07 & 160 & 0 & 208 & 6,732 \\
+8 & work & 55,300 & 55,300 & 9,059 & 0.11 & 168 & 8 & 224 & 6,748 \\
+8 & private & 54,132 & 54,132 & 8,943 & 0.11 & 168 & 0 & 216 & 6,740 \\
+\addlinespace
+64 & open & 65,890 & 65,890 & 20,510 & 0.39 & 160 & 0 & 208 & 6,732 \\
+64 & work & 60,034 & 60,034 & 12,478 & 0.64 & 168 & 64 & 280 & 6,804 \\
+64 & private & 58,686 & 58,686 & 12,283 & 0.65 & 168 & 0 & 216 & 6,740 \\
+\addlinespace
+1,024 & open & 167,140 & 167,140 & 121,760 & 1.05 & 160 & 0 & 208 & 6,732 \\
+1,024 & work & 112,264 & 112,264 & 64,708 & 1.98 & 168 & 1,024 & 1,240 & 7,764 \\
+1,024 & private & 109,476 & 109,476 & 63,073 & 2.03 & 168 & 0 & 216 & 6,740 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+% END RP2040 V020
+\end{document}

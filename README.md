@@ -7,7 +7,7 @@ library, Python model and Thumb-1 builds share **2,178 known-answer vectors**.
 Both endpoints must choose the same profile. Packets from v0.1.x are
 incompatible. Rebuild callers for the 48-byte context.
 
-[Release notes](CHANGELOG.md) · [Cortex-M0 estimates](#cortex-m0-estimates) · [Archived v0.1.0 paper](paper/plaque256_v0.1.0.pdf)
+[v0.2.0 paper](paper/plaque256_v0.2.0.pdf) · [Pico measurements](#rp2040-results) · [Release notes](CHANGELOG.md) · [Cortex-M0 estimates](#cortex-m0-estimates) · [Archived v0.1.0 paper](paper/plaque256_v0.1.0.pdf)
 
 > **Research software for public test data.** The project has no established
 > security level. The number 256 identifies the key length. Use a reviewed,
@@ -141,8 +141,101 @@ See the [implementation notes](ROADMAP_v0.2.0.md) for toolchains and tests.
 
 ## RP2040 results
 
-**Archived v0.1.0 hardware measurements.** Experiments 157 and 158 used
-the earlier 155C core. Physical v0.2.0 results are pending.
+### Physical Pico measurements · v0.2.0
+
+On the original Raspberry Pi Pico, **Compact wins for cold XIP at 8 B**.
+With the normal profile and a private destination, Compact took 27,888
+cycles versus 40,128 for Fast. With a warm cache, Fast took 6,119 cycles
+versus 10,112 for Compact. At 1,024 B Fast wins even with cold XIP on
+all three paths and both profiles. Cold means a cache invalidation before
+the call. It does not include boot or wake-up time.
+
+The [96 hardware records](benchmarks/rp2040_v020.csv) cover opening at
+125 MHz with 16 B AAD, 16 B tags and 64 calls per series. The board
+subtracted two SysTick cycles per call. Key setup is excluded.
+`open` verifies before output, `work` stages plaintext in a separate
+private buffer and `private` requires exclusive access to the destination.
+The 48-byte context is included in both RAM columns. RAM totals add the
+observed stack and workspace, plus packet code for SRAM execution.
+They exclude the input, output, test harness and interrupts.
+
+| Build | Packet image | Peak stack | 1,024 B private normal | 1,024 B private extra_safe |
+|---|---:|---:|---:|---:|
+| Compact | 3,932 B | 160 B | 1.86 MB/s | 1.28 MB/s |
+| Fast | 6,524 B | 168 B | 3.04 MB/s | 2.03 MB/s |
+
+**Compiler sensitivity.** The 168 B maximum applies to the Arm GCC 13.2.1
+builds above. The author reports 176 B for Fast `open_private` with GCC
+15.2.1 and packet LTO, and 200–208 B with Clang 23.1.8
+(`EXP164_V020_AUDIT.md` §7.2). These separate observations are outside the
+board CSV. Recheck stack use after changing compiler or flags.
+
+<details>
+<summary>All opening times and RAM costs by build, profile and packet length</summary>
+
+Cold minimum and integer average are XIP cycles. The common column is the
+warm XIP minimum and average and both SRAM series' minima and averages.
+Each matches exactly in the recorded integer values. MB/s uses decimal
+megabytes and the warm minimum. Memory and packet lengths are in bytes.
+
+<!-- BEGIN RP2040 V020 -->
+| Build | Profile | B | Path | Cold min | Cold avg | Common cycles | MB/s | Stack | Work | XIP RAM | SRAM RAM |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Compact | normal | 0 | open | 24,016 | 24,268 | 9,611 | 0.00 | 152 | 0 | 200 | 4,132 |
+| Compact | normal | 0 | work | 24,608 | 24,608 | 9,643 | 0.00 | 160 | 0 | 208 | 4,140 |
+| Compact | normal | 0 | private | 25,232 | 25,232 | 9,667 | 0.00 | 160 | 0 | 208 | 4,140 |
+| Compact | normal | 8 | open | 32,296 | 32,296 | 15,577 | 0.06 | 152 | 0 | 200 | 4,132 |
+| Compact | normal | 8 | work | 28,860 | 28,860 | 10,224 | 0.10 | 160 | 8 | 216 | 4,148 |
+| Compact | normal | 8 | private | 27,888 | 27,888 | 10,112 | 0.10 | 160 | 0 | 208 | 4,140 |
+| Compact | normal | 64 | open | 40,392 | 40,392 | 22,613 | 0.35 | 152 | 0 | 200 | 4,132 |
+| Compact | normal | 64 | work | 33,564 | 33,564 | 13,968 | 0.57 | 160 | 64 | 272 | 4,204 |
+| Compact | normal | 64 | private | 32,158 | 32,158 | 13,526 | 0.59 | 160 | 0 | 208 | 4,140 |
+| Compact | normal | 1,024 | open | 150,282 | 150,282 | 132,503 | 0.97 | 152 | 0 | 200 | 4,132 |
+| Compact | normal | 1,024 | work | 93,294 | 93,294 | 73,698 | 1.74 | 160 | 1,024 | 1,232 | 5,164 |
+| Compact | normal | 1,024 | private | 87,328 | 87,328 | 68,696 | 1.86 | 160 | 0 | 208 | 4,140 |
+| Compact | extra_safe | 0 | open | 28,456 | 28,641 | 13,851 | 0.00 | 152 | 0 | 200 | 4,132 |
+| Compact | extra_safe | 0 | work | 29,048 | 29,048 | 13,883 | 0.00 | 160 | 0 | 208 | 4,140 |
+| Compact | extra_safe | 0 | private | 29,672 | 29,672 | 13,907 | 0.00 | 160 | 0 | 208 | 4,140 |
+| Compact | extra_safe | 8 | open | 39,280 | 39,280 | 22,361 | 0.04 | 152 | 0 | 200 | 4,132 |
+| Compact | extra_safe | 8 | work | 33,300 | 33,300 | 14,464 | 0.07 | 160 | 8 | 216 | 4,148 |
+| Compact | extra_safe | 8 | private | 32,328 | 32,328 | 14,352 | 0.07 | 160 | 0 | 208 | 4,140 |
+| Compact | extra_safe | 64 | open | 50,768 | 50,768 | 32,789 | 0.24 | 152 | 0 | 200 | 4,132 |
+| Compact | extra_safe | 64 | work | 39,700 | 39,700 | 19,904 | 0.40 | 160 | 64 | 272 | 4,204 |
+| Compact | extra_safe | 64 | private | 38,294 | 38,294 | 19,462 | 0.41 | 160 | 0 | 208 | 4,140 |
+| Compact | extra_safe | 1,024 | open | 211,538 | 211,538 | 193,559 | 0.66 | 152 | 0 | 200 | 4,132 |
+| Compact | extra_safe | 1,024 | work | 124,870 | 124,870 | 105,074 | 1.22 | 160 | 1,024 | 1,232 | 5,164 |
+| Compact | extra_safe | 1,024 | private | 118,904 | 118,904 | 100,072 | 1.28 | 160 | 0 | 208 | 4,140 |
+| Fast | normal | 0 | open | 35,972 | 36,136 | 5,800 | 0.00 | 160 | 0 | 208 | 6,732 |
+| Fast | normal | 0 | work | 36,612 | 36,612 | 5,834 | 0.00 | 168 | 0 | 216 | 6,740 |
+| Fast | normal | 0 | private | 37,874 | 37,874 | 5,879 | 0.00 | 168 | 0 | 216 | 6,740 |
+| Fast | normal | 8 | open | 42,124 | 42,124 | 9,388 | 0.11 | 160 | 0 | 208 | 6,732 |
+| Fast | normal | 8 | work | 41,296 | 41,296 | 6,235 | 0.16 | 168 | 8 | 224 | 6,748 |
+| Fast | normal | 8 | private | 40,128 | 40,128 | 6,119 | 0.16 | 168 | 0 | 216 | 6,740 |
+| Fast | normal | 64 | open | 47,934 | 47,934 | 13,732 | 0.58 | 160 | 0 | 208 | 6,732 |
+| Fast | normal | 64 | work | 44,900 | 44,900 | 8,524 | 0.94 | 168 | 64 | 280 | 6,804 |
+| Fast | normal | 64 | private | 43,552 | 43,552 | 8,329 | 0.96 | 168 | 0 | 216 | 6,740 |
+| Fast | normal | 1,024 | open | 115,284 | 115,284 | 81,082 | 1.58 | 160 | 0 | 208 | 6,732 |
+| Fast | normal | 1,024 | work | 80,180 | 80,180 | 43,804 | 2.92 | 168 | 1,024 | 1,240 | 7,764 |
+| Fast | normal | 1,024 | private | 77,392 | 77,392 | 42,169 | 3.04 | 168 | 0 | 216 | 6,740 |
+| Fast | extra_safe | 0 | open | 49,974 | 50,172 | 8,624 | 0.00 | 160 | 0 | 208 | 6,732 |
+| Fast | extra_safe | 0 | work | 50,616 | 50,616 | 8,658 | 0.00 | 168 | 0 | 216 | 6,740 |
+| Fast | extra_safe | 0 | private | 51,878 | 51,878 | 8,703 | 0.00 | 168 | 0 | 216 | 6,740 |
+| Fast | extra_safe | 8 | open | 57,820 | 57,820 | 13,906 | 0.07 | 160 | 0 | 208 | 6,732 |
+| Fast | extra_safe | 8 | work | 55,300 | 55,300 | 9,059 | 0.11 | 168 | 8 | 224 | 6,748 |
+| Fast | extra_safe | 8 | private | 54,132 | 54,132 | 8,943 | 0.11 | 168 | 0 | 216 | 6,740 |
+| Fast | extra_safe | 64 | open | 65,890 | 65,890 | 20,510 | 0.39 | 160 | 0 | 208 | 6,732 |
+| Fast | extra_safe | 64 | work | 60,034 | 60,034 | 12,478 | 0.64 | 168 | 64 | 280 | 6,804 |
+| Fast | extra_safe | 64 | private | 58,686 | 58,686 | 12,283 | 0.65 | 168 | 0 | 216 | 6,740 |
+| Fast | extra_safe | 1,024 | open | 167,140 | 167,140 | 121,760 | 1.05 | 160 | 0 | 208 | 6,732 |
+| Fast | extra_safe | 1,024 | work | 112,264 | 112,264 | 64,708 | 1.98 | 168 | 1,024 | 1,240 | 7,764 |
+| Fast | extra_safe | 1,024 | private | 109,476 | 109,476 | 63,073 | 2.03 | 168 | 0 | 216 | 6,740 |
+<!-- END RP2040 V020 -->
+
+</details>
+
+### Archived v0.1.0 hardware measurements
+
+Experiments 157 and 158 used the earlier 155C core.
 
 These are the project's recorded measurements on a Raspberry Pi Pico at
 125 MHz. Each row uses software only, 16 bytes of AAD, a 16-byte tag and
@@ -258,7 +351,7 @@ The following build figures are historical v0.1.x results.
 At commit `8baf70f` with Arm GCC 13.2.1, the full library test ELF used
 4,692 bytes and the packet benchmark uses 4,148 bytes. Emulated stack writes
 for open, work and private remain 168, 160 and 160 bytes respectively.
-The board timings above predate this change. A new board run is pending.
+The archived 157 and 158 timings predate this change.
 
 ### Experiment 160
 
