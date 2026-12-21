@@ -1,4 +1,4 @@
-"""Link the experiment 163 entry points with the public sources, without SDK code."""
+"""Link the experiment 164 entry points with the public sources, without SDK code."""
 
 import hashlib
 from pathlib import Path
@@ -8,7 +8,7 @@ from elftools.elf.elffile import ELFFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GOLDEN = "73bcdab11129dde9a1213385c86fe48fa857fa18332c54b2e68ff6165a626ab7"
+GOLDEN = "7d935ddd0e4fc542330844beb66705f870286a11ed1d3606a9145bfb45cc2802"
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
@@ -37,11 +37,11 @@ def build(dest, compiler, extra=None):
         [
             compiler,
             *flags,
-            *(extra if extra is not None else ["-DFAST_WIPE", "-DFAST_SEED", "-DFAST_INJECT","-DINJECT3","-DFAST_BUFFER_WIPE"]),
+            *(extra if extra is not None else ["-DFAST_WIPE", "-DFAST_SEED", "-DFAST_INJECT","-DINJECT3","-DFAST_BUFFER_WIPE","-DBLOCK_ASM","-DBLOCK_JOIN","-DBLOCK_QUAD","-DBLOCK_KEEP"]),
             *["-Wl,-u," + name for name in CALLS],
             "examples/pico/packet.c",
             "src/plaque256.c",
-            "src/arch/cortex_m0/plaque256_perm.s",
+            "src/arch/cortex_m0/plaque256_block.S",
             "src/arch/cortex_m0/plaque256_ops.S",
             "-lgcc",
             "-o",
@@ -65,9 +65,9 @@ def build(dest, compiler, extra=None):
     digest = hashlib.sha256(blob).hexdigest()
     print(f"RP2040 packet image: {len(blob)} bytes, SHA-256 {digest}")
     print(
-        "Exact experiment 163 image"
+        "Exact experiment 164 image"
         if digest == GOLDEN
-        else "Compiler output differs from experiment 163. Measure this build separately."
+        else "Compiler output differs from experiment 164. Measure this build separately."
     )
     (dest / "measured.bin").write_bytes(blob)
     asm = [".syntax unified", ".cpu cortex-m0plus", ".thumb"]

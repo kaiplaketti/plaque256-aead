@@ -9,11 +9,11 @@ The results are estimates. Use the Pico example for board measurements.
 make test m0
 python3 -B benchmarks/m0/variants.py
 python3 -B benchmarks/m0/test_ops.py
+python3 -B tests/test_blocks.py
 python3 -B benchmarks/m0/arm.py > build/metrics.csv
 ```
 
-Experiment 163 uses variant 0 as its baseline. For variants 0–7 the flag
-bits select the state wipe (1), seed (2) and key injection (4). Variants 8
-and 9 change the injection schedule to 3+3+2 words or a two-word loop.
-Variant 10 adds variable-length buffer clearing to variant 8 and is the
-default Pico build.
+Experiment 164 uses the selected experiment 163 implementation as variant 0.
+Variant 1 groups state transfers, variant 2 joins the block operation to the
+permutation and variant 3 also groups source loads. The Pico build uses
+variant 4, which keeps the first four state words in registers until use.

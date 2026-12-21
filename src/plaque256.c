@@ -203,6 +203,9 @@ static INLINE void associated(B *s, const B *ad, W an) {
     s[an] ^= 1;
 }
 #ifndef PORTABLE_WORDS
+#ifdef BLOCK_ASM
+extern void plaque_block(B *s, const B *src, B *dst, int dec);
+#else
 static INLINE void message_word(B *s, const B *src, B *dst, W i, int dec) {
     W in = get4(src + i), out = get4(s + i) ^ in;
     put4(s + i, dec ? in : out);
@@ -230,6 +233,7 @@ static NOINLINE void full_words(B *s, const B *src, B *dst, int dec) {
     }
 }
 #endif
+#endif
 static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify) {
     W pos = 0;
 #ifdef PORTABLE_WORDS
@@ -253,8 +257,14 @@ static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify) {
     }
     if (!(((uintptr_t)src | (uintptr_t)dst) & 3u)) {
         while (len >= 32) {
+#ifdef BLOCK_ASM
+            plaque_block(s, src, dst, dec);
+#else
             full_words(s, src, dst, dec);
+#endif
+#ifndef BLOCK_JOIN
             transform(s, 0x75);
+#endif
             len -= 32;
             src += 32;
             dst += 32;

@@ -1,4 +1,4 @@
-/* Experiment 163. Fixed public packets only. USB CDC, RP2040. */
+/* Experiment 164. Fixed public packets only. USB CDC, RP2040. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -265,9 +265,9 @@ static int seal_rows(void) {
 static int run(void) {
     overhead = calibrate();
     printf(
-        "\r\n=== 163 | RP2040 %u Hz | software AEAD seal/open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
+        "\r\n=== 164 | RP2040 %u Hz | software AEAD seal/open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 155C | 163 open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 155C | 164 open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",
@@ -311,7 +311,7 @@ int main(void) {
     systick_hw->csr = 5;
     for (;;) {
         int ok = run();
-        printf("163 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
+        printf("164 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
         fflush(stdout);
         sleep_ms(3000);
     }

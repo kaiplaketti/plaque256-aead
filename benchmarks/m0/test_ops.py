@@ -23,11 +23,11 @@ for off in range(4):
         b.call('plaque_wipe_buffer',p,n)
         assert b.read(p-1,n+2)==b'Z'+bytes(n)+b'Z',(n,off)
 print("PASS: seed/inject/wipe64, 528 buffer wipes, guards and ABI")
-for i in [0,10]:
+for i in [0,4]:
     m=m0.CortexM0(Path(f'build/lab/{i}/measured.elf'),'.')
     s,k,v=[m.RAM+j*4096 for j in (1,2,3)]
     for f in ['wipe','seed','inject','plaque256_finish']:
-        fn=({'wipe':'plaque_wipe64','seed':'plaque_seed','inject':'plaque_inject'}.get(f,f) if i else f)
+        fn={'wipe':'plaque_wipe64','seed':'plaque_seed','inject':'plaque_inject'}.get(f,f)
         for j,x in enumerate([64 if f=='wipe' else k,v,0],1):
             m.cpu.reg_write(ar.UC_ARM_REG_R0+j,x)
         print(i,fn,m.call(fn,s)['zero_wait_cycles_mul1'])

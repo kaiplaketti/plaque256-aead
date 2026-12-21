@@ -29,7 +29,7 @@ def measure(elf,shift):
     cycles = []
     stack = []
     for n in (0, 8, 64, 1024):
-        for fn in ("seal", "open_msg", "open_work", "open_private", "fallback", "inplace"):
+        for fn in ("seal","seal_inplace", "open_msg", "open_work", "open_private", "fallback", "inplace"):
             w = n if fn == "open_work" else 0
             m.write(
                 req,
@@ -49,13 +49,16 @@ def measure(elf,shift):
                 ),
             )
             m.call("init", req)
+            if fn=="seal_inplace":
+                m.write(dst, plain[:n] or bytes(1))
+                m.write(req+20,struct.pack("<I",dst))
             if fn=="inplace": m.write(req+20,struct.pack("<I",dst))
             m.write(out,bytes([0xa5])*1024)
-            r=m.call({"inplace":"open_private","fallback":"open_work"}.get(fn,fn),req)
+            r=m.call({"seal_inplace":"seal","inplace":"open_private","fallback":"open_work"}.get(fn,fn),req)
             assert m.cpu.reg_read(m.ar.UC_ARM_REG_R0) == 0
             if fn!="inplace": assert (m.read(dst, n) if n else b"") + m.read(tag, 16) == raw[pos : pos + n + 16]
             if fn=="inplace" and n: assert m.read(dst,n)==plain[:n]; m.write(dst,raw[pos:pos+n])
-            elif n and fn != "seal":
+            elif n and fn not in ("seal","seal_inplace"):
                 assert m.read(out, n) == plain[:n]
             print(Path(elf).parent.name,shift,n,fn,r["zero_wait_cycles_mul1"],r["zero_wait_cycles_mul32"],r["max_stack_bytes"],sep=",")
             cycles.append(r["zero_wait_cycles_mul1"])
@@ -65,5 +68,5 @@ def measure(elf,shift):
 
 
 print("variant,offset,bytes,op,cycles_mul1,cycles_mul32,stack")
-for i in range(11):
- for shift in range(4 if i in (0,7,8,10) else 1): measure(f'build/lab/{i}/measured.elf',shift)
+for i in range(5):
+ for shift in range(4): measure(f'build/lab/{i}/measured.elf',shift)
