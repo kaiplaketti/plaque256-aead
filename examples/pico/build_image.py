@@ -1,4 +1,4 @@
-"""Link the experiment 160 entry points with the public sources, without SDK code."""
+"""Link the experiment 163 entry points with the public sources, without SDK code."""
 
 import hashlib
 from pathlib import Path
@@ -8,11 +8,11 @@ from elftools.elf.elffile import ELFFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GOLDEN = "221fe82f5e7cf9e2aa7a85830ac59e6ec25752f6e954db9ee3ba8a53d1e7a2c9"
+GOLDEN = "73bcdab11129dde9a1213385c86fe48fa857fa18332c54b2e68ff6165a626ab7"
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
-def build(dest, compiler):
+def build(dest, compiler, extra=None):
     dest.mkdir(exist_ok=True, parents=True)
     elf = dest / "measured.elf"
     flags = [
@@ -37,10 +37,12 @@ def build(dest, compiler):
         [
             compiler,
             *flags,
+            *(extra if extra is not None else ["-DFAST_WIPE", "-DFAST_SEED", "-DFAST_INJECT","-DINJECT3","-DFAST_BUFFER_WIPE"]),
             *["-Wl,-u," + name for name in CALLS],
             "examples/pico/packet.c",
             "src/plaque256.c",
             "src/arch/cortex_m0/plaque256_perm.s",
+            "src/arch/cortex_m0/plaque256_ops.S",
             "-lgcc",
             "-o",
             str(elf),
@@ -63,9 +65,9 @@ def build(dest, compiler):
     digest = hashlib.sha256(blob).hexdigest()
     print(f"RP2040 packet image: {len(blob)} bytes, SHA-256 {digest}")
     print(
-        "Exact experiment 160 image"
+        "Exact experiment 163 image"
         if digest == GOLDEN
-        else "Compiler output differs from experiment 160. Measure this build separately."
+        else "Compiler output differs from experiment 163. Measure this build separately."
     )
     (dest / "measured.bin").write_bytes(blob)
     asm = [".syntax unified", ".cpu cortex-m0plus", ".thumb"]

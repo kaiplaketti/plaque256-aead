@@ -53,13 +53,16 @@ sanitize: build/san_aead build/san_kat
 	$(call run_suite,san)
 test: check-python normal portable sanitize
 
+OPSFLAGS := -DFAST_WIPE -DFAST_SEED -DFAST_INJECT -DINJECT3 -DFAST_BUFFER_WIPE
+$(M0)/ops.o: src/arch/cortex_m0/plaque256_ops.S | $(M0)
+	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(OPSFLAGS) -c $< -o $@
 $(M0)/plaque256.o: src/plaque256.c $(HDR) | $(M0)
-	$(ARM_CC) $(M0FLAGS) -DPLAQUE256_THUMB_TAKE -c $< -o $@
+	$(ARM_CC) $(M0FLAGS) -DPLAQUE256_THUMB_TAKE $(OPSFLAGS) -c $< -o $@
 $(M0)/perm.o: $(ASM) | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
 $(M0)/take.o: src/arch/cortex_m0/plaque256_take.s | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
-$(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o $(M0)/take.o
+$(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o $(M0)/take.o $(M0)/ops.o
 	rm -f $@
 	$(ARM_PREFIX)ar rcs $@ $^
 $(M0)/library.elf: $(M0)/libplaque256.a examples/pico/image.ld

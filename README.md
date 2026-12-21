@@ -176,10 +176,10 @@ make pico
 make check-pico
 ```
 
-The output is `build/pico/pico_160.uf2`. Installing it replaces the program on
+The output is `build/pico/pico_163.uf2`. Installing it replaces the program on
 the board. Connect while holding BOOTSEL, copy the UF2 to RPI-RP2 and open
 the USB CDC serial port. The program validates public fixtures and reports
-six XIP/SRAM variants, 24 timing rows and a final PASS or FAIL every three
+six XIP/SRAM variants, 32 timing rows and a final PASS or FAIL every three
 seconds. This focused example builds just the PLAQUE variants. The historical
 comparisons with other libraries are in the CSV files. The check-pico target
 checks the UF2 payload and runs one reporting loop with simulated SDK I/O

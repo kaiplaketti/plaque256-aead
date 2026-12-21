@@ -1,4 +1,4 @@
-/* Experiment 160. Fixed public packets only. USB CDC, RP2040. */
+/* Experiment 163. Fixed public packets only. USB CDC, RP2040. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -238,12 +238,36 @@ static void report(void) {
         }
     }
 }
+static int seal_rows(void) {
+    for (unsigned i = 0; i < COUNT(algs); i += 3) {
+        const implementation *a = &algs[i];
+        for (unsigned j = 0; j < COUNT(lengths); ++j) {
+            unsigned n = lengths[j];
+            packet p = request(a, n, 0);
+            result r = {0};
+            const uint8_t *v = expected(j);
+            if (a->init(&p) || !stack_probe(a->seal, &p, &r))
+                return 0;
+            for (int cold = 1; cold >= 0; --cold) {
+                memset(cipher, 0xa5, n);
+                memset(mac, 0xa5, 16);
+                if (a->init(&p) || !series(a->seal, &p, cold, cold ? &r.cold : &r.warm) ||
+                    memcmp(cipher, v, n) || memcmp(mac, v + n, 16))
+                    return 0;
+            }
+            printf("SEAL %s %u B coldMin=%u coldAvg=%u warmMin=%u warmAvg=%u stack=%u\r\n",
+                   a->in_sram ? "RAM" : "XIP", n, (unsigned)r.cold.min, (unsigned)r.cold.avg,
+                   (unsigned)r.warm.min, (unsigned)r.warm.avg, r.touched);
+        }
+    }
+    return 1;
+}
 static int run(void) {
     overhead = calibrate();
     printf(
-        "\r\n=== 160 | RP2040 %u Hz | software AEAD open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
+        "\r\n=== 163 | RP2040 %u Hz | software AEAD seal/open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 155C | 160 open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 155C | 163 open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",
@@ -260,6 +284,7 @@ static int run(void) {
         }
     report();
     /* Automatic stack cap check: no path may write below 168 B, at any size. */
+    if (!seal_rows()) return 0;
     unsigned peak = 0;
     for (unsigned i = 0; i < COUNT(algs); ++i)
         for (unsigned j = 0; j < COUNT(lengths); ++j)
@@ -286,7 +311,7 @@ int main(void) {
     systick_hw->csr = 5;
     for (;;) {
         int ok = run();
-        printf("160 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
+        printf("163 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
         fflush(stdout);
         sleep_ms(3000);
     }

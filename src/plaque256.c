@@ -21,6 +21,15 @@
 typedef uint8_t B;
 typedef uint32_t W;
 extern void map119(W state[16]);
+#if defined(FAST_WIPE) && !defined(PORTABLE_WORDS)
+extern void plaque_wipe64(void *aligned_state);
+#else
+#define plaque_wipe64(state) wipe((state), 64)
+#endif
+#if defined(FAST_BUFFER_WIPE) && !defined(PORTABLE_WORDS)
+extern void plaque_wipe_buffer(void *ptr, W n);
+#define wipe plaque_wipe_buffer
+#else
 static void wipe(void *ptr, W n) {
     volatile B *b = (volatile B *)ptr;
 #if defined(__GNUC__) || defined(__clang__)
@@ -38,6 +47,7 @@ static void wipe(void *ptr, W n) {
         n--;
     }
 }
+#endif
 static void copy(B *dst, const B *src, W n) {
     while (n) {
         *dst++ = *src++;
@@ -95,6 +105,10 @@ int plaque256_init(plaque256_ctx *c, const B key[32], uint64_t used) {
     c->used = used;
     return 0;
 }
+#if defined(FAST_INJECT) && !defined(PORTABLE_WORDS)
+extern void plaque_inject(B *s, const B *k);
+#define inject plaque_inject
+#else
 static void inject(B *s, const B *k) {
 #ifdef PORTABLE_WORDS
     for (W i = 0; i < 32; ++i)
@@ -108,6 +122,7 @@ static void inject(B *s, const B *k) {
     }
 #endif
 }
+#endif
 static void count_le(B *s, W value) {
 #ifdef PORTABLE_WORDS
     for (W i = 0; i < 4; ++i) {
@@ -119,6 +134,10 @@ static void count_le(B *s, W value) {
 #endif
     /* The high 32 bits of the 64-bit length are zero on this one-shot API. */
 }
+#if defined(FAST_SEED) && !defined(PORTABLE_WORDS)
+extern void plaque_seed(B *s, const B *k, const B *iv);
+#define seed plaque_seed
+#else
 static NOINLINE void seed(B *s, const B *k, const B *iv) {
 #ifdef PORTABLE_WORDS
     static const B magic[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x76, 0x32};
@@ -148,6 +167,7 @@ static NOINLINE void seed(B *s, const B *k, const B *iv) {
     put4(s + 60, get4(k + 28));
 #endif
 }
+#endif
 static INLINE void setup(B *s, const B *k, const B *iv) {
     seed(s, k, iv);
     transform(s, 0x71);
@@ -341,7 +361,7 @@ static INLINE int generic(const W *key, const B *iv, const B *ad, W an, const B 
         plaque256_copyout(dst, scratch, n);
     if (scratch && scratch != dst)
         wipe(scratch, n);
-    wipe(s, 64);
+    plaque_wipe64(s);
     return rc;
 }
 static NOINLINE int budget_ok(const plaque256_ctx *ctx, W an, W n) {
