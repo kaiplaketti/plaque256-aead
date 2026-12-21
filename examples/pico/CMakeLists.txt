@@ -14,13 +14,24 @@ endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 set(CORES "${CMAKE_CURRENT_BINARY_DIR}/cores")
+option(PLAQUE256_M0_FAST "Use the unrolled V2_C core" OFF)
+set(PICO_PROFILE normal CACHE STRING "PLAQUE-256 packet profile")
+if(NOT PICO_PROFILE MATCHES "^(normal|extra_safe)$")
+    message(FATAL_ERROR "PICO_PROFILE must be normal or extra_safe")
+endif()
+set(IMAGE_ARGS --profile "${PICO_PROFILE}")
+if(PLAQUE256_M0_FAST)
+    list(APPEND IMAGE_ARGS --fast)
+endif()
 add_custom_command(
     OUTPUT "${CORES}/kernels.s" "${CORES}/kernels.h"
     BYPRODUCTS "${CORES}/measured.elf" "${CORES}/measured.bin"
     COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/build_image.py"
-            "${CORES}" "${CMAKE_C_COMPILER}"
+            "${CORES}" "${CMAKE_C_COMPILER}" ${IMAGE_ARGS}
     DEPENDS build_image.py packet.c packet.h image.ld
-            "${ROOT}/vectors/experiment_158.txt"
+            "${ROOT}/ref/plaque256_ref.py"
+            "${ROOT}/src/arch/cortex_m0/plaque256_fast.inc"
+            "${ROOT}/src/arch/cortex_m0/plaque256_ops.S"
             "${ROOT}/include/plaque256.h" "${ROOT}/src/plaque256.c"
             "${ROOT}/src/plaque256_rounds.inc"
             "${ROOT}/src/plaque256_m0.S"

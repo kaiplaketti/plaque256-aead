@@ -6,8 +6,7 @@ import hashlib, io, struct, sys
 if not __debug__:
     raise SystemExit("Assertions required, omit -O")
 D = Path(sys.argv[1])
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples/pico"))
-from build_image import GOLDEN
+
 from elftools.elf.elffile import ELFFile
 import unicorn as u
 from unicorn import arm_const as a
@@ -162,6 +161,13 @@ cpu.reg_write(a.UC_ARM_REG_SP, ram + 0x42000)
 cpu.reg_write(a.UC_ARM_REG_XPSR, 1 << 24)
 cpu.emu_start(addr("main") | 1, addr("sleep_ms"), timeout=90000000)
 assert cpu.reg_read(a.UC_ARM_REG_PC) == addr("sleep_ms")
+if len(sys.argv) == 4:
+    profile, fast = sys.argv[2:]
+    mode = "Fast" if fast == "ON" else "Compact"
+    assert any(f"v0.2.0 {profile} {mode} |" in line for line in serial), serial[:3]
+    assert len(payload) <= (6580 if fast == "ON" else 4095)
+    print(profile, mode, "packet image", len(payload), "bytes")
+print(serial[-1].strip())
 assert output[-1] == ("end", "PASS") and len(output) == 31, output
 assert all(x[0] == "verify" and x[2] == "PASS" for x in output[:6])
 assert len(set(output[6:-1])) == 24
@@ -173,8 +179,5 @@ for i, name in enumerate(
     ["XIP-open", "XIP-work", "XIP-private", "RAM-open", "RAM-work", "RAM-private"]
 ):
     rows = list(struct.iter_unpack("<5I", read(addr("times") + 80 * i, 80)))
-    assert all(0 < u[4] < 1024 for u in rows)
-    if hashlib.sha256(payload).hexdigest() == GOLDEN:
-        assert all(u[4] == (168 if i % 3 == 0 else 160) for u in rows)
-
+    assert all(0 < u[4] <= 168 for u in rows), (name, rows)
     print(name, "emulated stack watermark for 0 / 8 / 64 / 1024 B", *[u[4] for u in rows])

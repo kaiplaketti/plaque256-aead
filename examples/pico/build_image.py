@@ -1,5 +1,6 @@
 """Link the experiment 160 entry points with the public sources, without SDK code."""
 
+import argparse
 import hashlib
 from pathlib import Path
 import subprocess
@@ -12,10 +13,11 @@ GOLDEN = "221fe82f5e7cf9e2aa7a85830ac59e6ec25752f6e954db9ee3ba8a53d1e7a2c9"
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
-def build(dest, compiler, fast=False):
+def build(dest, compiler, fast=False, profile="normal"):
     dest.mkdir(exist_ok=True, parents=True)
     elf = dest / "measured.elf"
     flags = [
+        *(["-DPLAQUE256_DEFAULT_ROUNDS=12"] if profile == "extra_safe" else []),
         *(["-DPLAQUE256_M0_FAST"] if fast else []),
         "-mcpu=cortex-m0plus",
         "-mthumb",
@@ -94,27 +96,48 @@ def build(dest, compiler, fast=False):
                 ]
             )
             header.append(f"int {label}(packet *);")
-    # Embed v0.2.0 normal-profile packets for the measured opening paths.
+    # One source for the board inputs, record layout and expected CT || tag.
     sys.path.insert(0, str(ROOT / "ref"))
     from plaque256_ref import seal
 
-    key = bytes(range(32))
-    nonce = bytes(range(12))
-    ad = bytes(range(16))
-    asm.extend(['.section .rodata.known,"a",%progbits', ".balign 4", ".global known", "known:"])
-    empty_ct, empty_tag = seal(key, nonce, ad, b"", "normal")
-    asm.append(".byte " + ", ".join(str(x) for x in empty_tag))
-    for n in (8, 64, 1024):
-        ct, tag = seal(key, nonce, ad, bytes(i & 255 for i in range(n)), "normal")
-        blob = ct + tag
-        if len(blob) != n + 16:
+    key = bytes((13 * i + 7) & 255 for i in range(32))
+    nonce = bytes((29 * i + 3) & 255 for i in range(12))
+    ad = bytes((7 * i + 1) & 255 for i in range(16))
+    plain = bytes((31 * i + 11) & 255 for i in range(1024))
+    lengths = (0, 8, 64, 1024)
+    packets = bytearray()
+    offsets = []
+    for n in lengths:
+        offsets.append(len(packets))
+        ct, tag = seal(key, nonce, ad, plain[:n], profile)
+        if len(ct) != n or len(tag) != 16:
             raise ValueError("unexpected board packet size")
-        for start in range(0, len(blob), 16):
-            asm.append(".byte " + ", ".join(str(x) for x in blob[start : start + 16]))
+        packets.extend(ct + tag)
+
+    def array(name, values, kind):
+        header.append(f"static const {kind} {name}[] = {{")
+        for pos in range(0, len(values), 16):
+            header.append("    " + ", ".join(map(str, values[pos:pos + 16])) + ",")
+        header.append("};")
+
+    mode = "Fast" if fast else "Compact"
+    header.append(f'#define BOARD_VARIANT "{profile} {mode}"')
+    header.append(f"#define IMAGE_LIMIT {6580 if fast else 4095}u")
+    array("lengths", lengths, "unsigned")
+    array("offsets", offsets, "unsigned")
+    for name, data in (("fixture_key", key), ("fixture_nonce", nonce),
+                       ("fixture_ad", ad), ("fixture_plain", plain), ("known", packets)):
+        array(name, data, "uint8_t")
     asm.append('.section .note.GNU-stack,"",%progbits')
     (dest / "kernels.s").write_text("\n".join(asm) + "\n")
     (dest / "kernels.h").write_text("\n".join(header) + "\n")
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]).resolve(), sys.argv[2], "--fast" in sys.argv[3:])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("dest", type=Path)
+    parser.add_argument("compiler")
+    parser.add_argument("--fast", action="store_true")
+    parser.add_argument("--profile", choices=("normal", "extra_safe"), default="normal")
+    args = parser.parse_args()
+    build(args.dest.resolve(), args.compiler, args.fast, args.profile)

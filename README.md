@@ -207,7 +207,18 @@ make pico
 make check-pico
 ```
 
-The output is `build/pico/pico_160.uf2`. Installing it replaces the program on
+The default output is `build/pico/pico_160.uf2` (Compact, normal).
+Pass the same options to both Make targets. For example, run
+`make pico check-pico PLAQUE256_M0_FAST=ON PICO_PROFILE=extra_safe`
+for the twelve-round Fast image. The build directory gains `-fast` for
+Fast and `-extra_safe` for the twelve-round profile, in that order.
+The Python model generates the four public packets at build time.
+All six opening paths must stay within 168 bytes of observed stack at
+each length. The embedded packet code must fit below 4,096 bytes for
+Compact or at most 6,580 bytes for Fast. These bounds exclude the SDK,
+the second copy of the code, test data and the benchmark harness.
+
+Installing the UF2 replaces the program on
 the board. Connect while holding BOOTSEL, copy the UF2 to RPI-RP2 and open
 the USB CDC serial port. The program validates public fixtures and reports
 six XIP/SRAM variants, 24 timing rows and a final PASS or FAIL every three

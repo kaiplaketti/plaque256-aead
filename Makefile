@@ -75,13 +75,32 @@ m0: $(M0)/library.elf measured
 	$(ARM_PREFIX)size $(M0)/library.elf $(M0)/measured.elf $(M0)/perm.o
 	$(PYTHON) -B tests/test_m0.py $(M0)
 
+# Pico SDK lookup: honor an explicit PICO_SDK_PATH, then probe common checkout
+# locations, and fail with a clear message instead of a bare CMake error.
+PICO_SDK_PATH ?= $(firstword $(wildcard $(HOME)/pico-sdk \
+  $(HOME)/.cache/koe073/pico-sdk /opt/pico-sdk /usr/local/pico-sdk))
+ifneq ($(filter pico,$(MAKECMDGOALS)),)
+ifeq ($(strip $(PICO_SDK_PATH)),)
+$(error PICO_SDK_PATH is not set and no Pico SDK checkout was found under $(HOME)/pico-sdk, $(HOME)/.cache/koe073/pico-sdk, /opt/pico-sdk or /usr/local/pico-sdk)
+endif
+endif
+
+PLAQUE256_M0_FAST ?= OFF
+PICO_PROFILE ?= normal
+PICO_DIR := build/pico$(if $(filter ON,$(PLAQUE256_M0_FAST)),-fast)$(if $(filter extra_safe,$(PICO_PROFILE)),-extra_safe)
+
+# Host CFLAGS from a Conda environment (e.g. -march=nocona) break the ARM
+# cross toolchain, so strip them from the CMake invocation.
+PICO_ENV := env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS -u CPATH -u LIBRARY_PATH
+
 pico:
-	cmake -S examples/pico -B build/pico -G Ninja -DPICO_BOARD=pico \
+	$(PICO_ENV) cmake -S examples/pico -B $(PICO_DIR) -G Ninja -DPICO_BOARD=pico -DPLAQUE256_M0_FAST=$(PLAQUE256_M0_FAST) -DPICO_PROFILE=$(PICO_PROFILE) \
+	  -DPICO_SDK_PATH="$(PICO_SDK_PATH)" \
 	  -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$$($(PYTHON) -c 'import sys; print(sys.executable)')"
-	cmake --build build/pico
+	$(PICO_ENV) cmake --build $(PICO_DIR)
 .PHONY: check-pico
 check-pico:
-	$(PYTHON) -B tests/test_pico.py build/pico
+	$(PYTHON) -B tests/test_pico.py $(PICO_DIR) $(PICO_PROFILE) $(PLAQUE256_M0_FAST)
 
 clean:
 	$(RM) -r build

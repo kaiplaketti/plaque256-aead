@@ -27,9 +27,8 @@ static const implementation algs[] = {
     {"RAM-open", IMAGE_SIZE, 48, 0, 1, ram_init, ram_seal, ram_open_msg},
     {"RAM-work", IMAGE_SIZE, 48, 1, 1, ram_init, ram_seal, ram_open_work},
     {"RAM-private", IMAGE_SIZE, 48, 0, 1, ram_init, ram_seal, ram_open_private}};
-extern const uint8_t known[];
 extern int probe(action, packet *, void *);
-static const unsigned lengths[] = {0, 8, 64, 1024};
+_Static_assert(COUNT(lengths) == COUNT(offsets), "fixture layout");
 static uint8_t ALIGNED key[32], ALIGNED iv[16], ALIGNED aad[16];
 /* No other core, interrupt handler, USB or DMA has access to the private
    output or temporary plaintext. Do not publish a buffer before success. */
@@ -101,7 +100,6 @@ static packet request(const implementation *a, unsigned n, int decrypt) {
                     a->workspace ? n : 0};
 }
 static const uint8_t *expected(unsigned j) {
-    static const unsigned offsets[] = {0, 16, 40, 120};
     return known + offsets[j];
 }
 static int all(const uint8_t *p, unsigned n, uint8_t v) {
@@ -243,7 +241,7 @@ static int run(void) {
     printf(
         "\r\n=== 160 | RP2040 %u Hz | software AEAD open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 v0.2.0 normal | open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 v0.2.0 " BOARD_VARIANT " | open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",
@@ -261,22 +259,20 @@ static int run(void) {
     report();
     unsigned peak = 0;
     for (unsigned i = 0; i < COUNT(algs); ++i)
-        if (times[i][0].touched > peak) peak = times[i][0].touched;
-    printf("Empty packet peak=%u B | kernel=%u B | goals %s\r\n",
-           peak, IMAGE_SIZE, peak <= 168 && IMAGE_SIZE < 4096 ? "PASS" : "FAIL");
-    return peak <= 168 && IMAGE_SIZE < 4096;
+        for (unsigned j = 0; j < COUNT(lengths); ++j)
+            if (times[i][j].touched > peak) peak = times[i][j].touched;
+    int ok = peak <= 168 && IMAGE_SIZE <= IMAGE_LIMIT;
+    printf("Peak stack=%u B | kernel=%u B | limit=%u B | goals %s\r\n",
+           peak, IMAGE_SIZE, IMAGE_LIMIT, ok ? "PASS" : "FAIL");
+    return ok;
 }
 int main(void) {
     stdio_init_all();
     hz = clock_get_hz(clk_sys);
-    for (unsigned i = 0; i < 32; i++)
-        key[i] = (uint8_t)(13 * i + 7);
-    for (unsigned i = 0; i < 16; i++) {
-        iv[i] = (uint8_t)(29 * i + 3);
-        aad[i] = (uint8_t)(7 * i + 1);
-    }
-    for (unsigned i = 0; i < sizeof plain; i++)
-        plain[i] = (uint8_t)(31 * i + 11);
+    memcpy(key, fixture_key, sizeof fixture_key);
+    memcpy(iv, fixture_nonce, sizeof fixture_nonce);
+    memcpy(aad, fixture_ad, sizeof fixture_ad);
+    memcpy(plain, fixture_plain, sizeof fixture_plain);
     systick_hw->csr = 0;
     systick_hw->rvr = MASK;
     systick_hw->cvr = 0;
