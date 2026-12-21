@@ -1,6 +1,7 @@
 @ SPDX-License-Identifier: MIT
 @ ARMv6-M, little endian. Only the internal state and context key are
 @ guaranteed word aligned. A caller-supplied nonce can have any alignment.
+#include "replay_names.h"
 .syntax unified
 .cpu cortex-m0
 .thumb
@@ -154,3 +155,120 @@ plaque_wipe_buffer:
 .size plaque_wipe_buffer,.-plaque_wipe_buffer
 #endif
 .section .note.GNU-stack,"",%progbits
+#if defined(SAVE_STATE) && defined(FAST_WIPE) && !defined(PLAQUE256_PORTABLE)
+@ Both targets have the same AAPCS signature. For an empty packet the
+@ private path produces no bytes and needs no replay state. Tail dispatch
+@ before the prologue avoids reserving both stack frames at once.
+.section .text.plaque256_open,"ax",%progbits
+@ NULL work and zero capacity select ordinary open before any C frame.
+@ The first eight AAPCS arguments are identical for both entry points.
+.global plaque256_open_work
+.type plaque256_open_work,%function
+.thumb_func
+plaque256_open_work:
+    push {r3}
+    ldr r3,[sp,#20]
+    cmp r3,#0
+    beq .Lnullwork
+    ldr r3,.Lwork_rel
+    b .Ldispatch
+.Lnullwork:
+    ldr r3,[sp,#24]
+    cmp r3,#0
+    pop {r3}
+    beq .Lnormal
+    movs r0,#1
+    mvns r0,r0
+    bx lr
+.size plaque256_open_work,.-plaque256_open_work
+.global plaque256_open_private
+.type plaque256_open_private,%function
+.thumb_func
+plaque256_open_private:
+    push {r2,r3}
+    ldr r2,[sp,#8]
+    ldr r3,[sp,#16]
+    cmp r2,r3
+    pop {r2,r3}
+    bne .Lprivate
+.size plaque256_open_private,.-plaque256_open_private
+.global plaque256_open
+.type plaque256_open,%function
+.thumb_func
+plaque256_open:
+.Lnormal:
+    push {r3}
+    ldr r3,[sp,#8]
+    cmp r3,#0
+    beq .Lempty
+    ldr r3,.Lsaved_rel
+    b .Ldispatch
+.Lprivate:
+    push {r3}
+.Lempty:
+    ldr r3,.Lempty_rel
+.Ldispatch:
+    add r3,pc
+    mov ip,r3
+    pop {r3}
+    bx ip
+.size plaque256_open,.-plaque256_open
+.balign 4
+.Lwork_rel: .word plaque_open_buffer - (.Ldispatch+4)
+.Lsaved_rel: .word plaque_open_saved - (.Ldispatch+4)
+.Lempty_rel: .word plaque_open_single - (.Ldispatch+4)
+#endif
+#ifdef FAST_WIPE
+@ Only disjoint ranges. Both internal snapshot pointers are word-aligned.
+.section .text.plaque256_copyout,"ax",%progbits
+.global plaque_snapshot
+.type plaque_snapshot,%function
+.thumb_func
+plaque_snapshot:
+    push {r4-r6,lr}
+    movs r6,#4
+.Lsnapshot:
+    ldmia r1!,{r2-r5}
+    stmia r0!,{r2-r5}
+    subs r6,#1
+    bne .Lsnapshot
+    pop {r4-r6,pc}
+.size plaque_snapshot,.-plaque_snapshot
+.global plaque256_copyout
+.type plaque256_copyout,%function
+.thumb_func
+plaque256_copyout:
+    mov r3,r0
+    orrs r3,r1
+    lsls r3,#30
+    bne .Lbytes_out
+    cmp r2,#16
+    blo .Lwords_out
+.Lbulk:
+    push {r4-r6}
+.Lnext16:
+    ldmia r1!,{r3-r6}
+    stmia r0!,{r3-r6}
+    subs r2,#16
+    cmp r2,#16
+    bhs .Lnext16
+    pop {r4-r6}
+.Lwords_out:
+    cmp r2,#4
+    blo .Lbytes_out
+    ldmia r1!,{r3}
+    stmia r0!,{r3}
+    subs r2,#4
+    b .Lwords_out
+.Lbytes_out:
+    cmp r2,#0
+    beq .Lcopy_done
+.Lcopy_byte:
+    subs r2,#1
+    ldrb r3,[r1,r2]
+    strb r3,[r0,r2]
+    bne .Lcopy_byte
+.Lcopy_done:
+    bx lr
+.size plaque256_copyout,.-plaque256_copyout
+#endif

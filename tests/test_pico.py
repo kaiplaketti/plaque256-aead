@@ -12,8 +12,8 @@ from elftools.elf.elffile import ELFFile
 import unicorn as u
 from unicorn import arm_const as a
 
-elf = ELFFile(io.BytesIO((D / "pico_164.elf").read_bytes()))
-uf = (D / "pico_164.uf2").read_bytes()
+elf = ELFFile(io.BytesIO((D / "pico_167.elf").read_bytes()))
+uf = (D / "pico_167.uf2").read_bytes()
 assert len(uf) % 512 == 0
 flash = 0x10000000
 ram = 0x20000000
@@ -32,7 +32,7 @@ for i in range(len(uf) // 512):
     )
     assert struct.unpack_from("<I", page, 508)[0] == 0xAB16F30
     image.extend(page[32:288])
-raw = (D / "pico_164.bin").read_bytes()
+raw = (D / "pico_167.bin").read_bytes()
 assert image[: len(raw)] == raw and 0 <= len(image) - len(raw) < 256
 cpu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
 cpu.ctl_set_cpu_model(a.UC_CPU_ARM_CORTEX_M0)
@@ -109,7 +109,7 @@ def mock(machine, pc, size, func):
         serial.append(render(fmt))
         if fmt.startswith("VERIFY"):
             output.append(("verify", string(r(1)), string(r(2))))
-        if fmt.startswith("164 RESULT"):
+        if fmt.startswith("167 RESULT"):
             output.append(("end", string(r(1))))
         if fmt.startswith(("%-11s", "SEAL %")):
             output.append(("row", string(r(1)), r(2)))
@@ -173,9 +173,9 @@ for i, name in enumerate(
     ["XIP-open", "XIP-work", "XIP-private", "RAM-open", "RAM-work", "RAM-private"]
 ):
     rows = list(struct.iter_unpack("<5I", read(addr("times") + 80 * i, 80)))
-    assert all(0 < u[4] < 1024 for u in rows)
-    assert all(u[4] <= 168 for u in rows)
+    limits = (168,) * 4
+    assert all(0 < u[4] <= limit for u, limit in zip(rows, limits))
     if hashlib.sha256(payload).hexdigest() == GOLDEN:
-        assert all(u[4] == (168 if i % 3 == 0 else 160) for u in rows)
-
+        expected = ((152, 160, 160, 160), (160, 160, 160, 160), (152,) * 4)[i % 3]
+        assert tuple(u[4] for u in rows) == expected
     print(name, "emulated stack watermark for 0 / 8 / 64 / 1024 B", *[u[4] for u in rows])

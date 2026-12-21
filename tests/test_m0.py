@@ -47,6 +47,9 @@ class Board:
             self.fn = {
                 s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
             }
+            for name, addr in list(self.fn.items()):
+                if name.startswith("plaque256_r_"):
+                    self.fn[name.replace("plaque256_r_", "plaque256_", 1)] = addr
             for section in elf.iter_sections():
                 if section["sh_flags"] & 2 and section.data_size:
                     self.write(section["sh_addr"], section.data())
@@ -105,7 +108,7 @@ def full_api(b):
             assert call("open", *base, CT + offset, n, DST + offset, TAG + offset) == 0xFFFFFFFF
             assert b.read(DST + offset, n) == bytes(n)
             call("forget", CTX)
-            assert b.read(CTX, 40) == bytes(40)
+            assert b.read(CTX, 104) == bytes(104)
             cases += 1
     assert cases == 1103
     print("M0 Thumb: 1103 KAT, all seven API functions, rejection, ABI PASS")
@@ -169,9 +172,18 @@ def measured(b):
                 assert rc == 0 and (not n or b.read(DST, n) == pt)
                 used.append(b.watermark(fill))
             sizes.append(max(used))
-        if n and hashlib.sha256((OUT / "measured.bin").read_bytes()).hexdigest() == GOLDEN:
-            assert sizes == [168, 160, 160], (n, sizes)
         assert max(sizes) <= 168, (n, sizes)
+        if hashlib.sha256((OUT / "measured.bin").read_bytes()).hexdigest() == GOLDEN:
+            assert sizes == ([160, 160, 152] if n else [152, 160, 152]), (n, sizes)
+        if n:
+            for method, dest, limit in (("open_work", DST, 168), ("open_private", CT, 168)):
+                b.write(CT, ct)
+                b.write(PACKET, struct.pack("<11I", CTX, KEY, IV, AD, CT, dest, TAG, len(ad), n, 0, 0))
+                assert b.call("init", PACKET) == 0
+                assert b.call(method, PACKET) == 0 and b.read(dest, n) == pt
+                assert b.watermark(0xA5) <= limit
+            b.write(PACKET, struct.pack("<11I", CTX, KEY, IV, AD, CT, DST, TAG, len(ad), n, 0, 1))
+            assert b.call("open_work", PACKET) == 0xfffffffe
         print(f"RP2040 image: {n} B open/work/private PASS, stack writes {sizes} B")
 
 

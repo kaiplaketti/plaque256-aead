@@ -6,7 +6,7 @@ ARM_CC := $(ARM_PREFIX)gcc
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 CFLAGS ?= -O2
 WARN := -std=c99 -Wall -Wextra -Wpedantic
-INC := -Iinclude
+INC := -DSAVE_STATE -DSHORT_REPLAY -DWORD_TAIL -Iinclude
 C_SRC := src/plaque256.c src/plaque256_perm.c
 HDR := include/plaque256.h include/j7.h
 ASM := src/arch/cortex_m0/plaque256_block.S src/arch/cortex_m0/plaque256_perm.s
@@ -53,20 +53,20 @@ sanitize: build/san_aead build/san_kat
 	$(call run_suite,san)
 test: check-python normal portable sanitize
 
-OPSFLAGS := -DFAST_WIPE -DFAST_SEED -DFAST_INJECT -DINJECT3 -DFAST_BUFFER_WIPE -DBLOCK_ASM -DBLOCK_JOIN -DBLOCK_QUAD -DBLOCK_KEEP
-$(M0)/ops.o: src/arch/cortex_m0/plaque256_ops.S | $(M0)
+OPSFLAGS := -DPLAQUE256_CTX_REPLAY -DSAVE_STATE -DSHORT_REPLAY -DWORD_TAIL -DFAST_WIPE -DFAST_SEED -DFAST_INJECT -DINJECT3 -DFAST_BUFFER_WIPE -DBLOCK_ASM -DBLOCK_JOIN -DBLOCK_QUAD -DBLOCK_KEEP
+$(M0)/ops.o: src/arch/cortex_m0/plaque256_ops.S src/arch/cortex_m0/replay_names.h | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(OPSFLAGS) -c $< -o $@
 $(M0)/plaque256.o: src/plaque256.c $(HDR) | $(M0)
 	$(ARM_CC) $(M0FLAGS) -DPLAQUE256_THUMB_TAKE $(OPSFLAGS) -c $< -o $@
 $(M0)/perm.o: $(ASM) | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(OPSFLAGS) -c $< -o $@
-$(M0)/take.o: src/arch/cortex_m0/plaque256_take.s | $(M0)
-	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
+$(M0)/take.o: src/arch/cortex_m0/plaque256_take_entry.S src/arch/cortex_m0/plaque256_take.s src/arch/cortex_m0/replay_names.h | $(M0)
+	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(OPSFLAGS) -c $< -o $@
 $(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o $(M0)/take.o $(M0)/ops.o
 	rm -f $@
 	$(ARM_PREFIX)ar rcs $@ $^
 $(M0)/library.elf: $(M0)/libplaque256.a examples/pico/image.ld
-	$(ARM_CC) $(M0FLAGS) -nostdlib -Wl,-T,examples/pico/image.ld,--build-id=none,-z,noexecstack \
+	$(ARM_CC) $(M0FLAGS) -nostdlib -Wl,-e,plaque256_r_seal,-T,examples/pico/image.ld,--build-id=none,-z,noexecstack \
 	  -Wl,--whole-archive $< -Wl,--no-whole-archive -lgcc -o $@
 measured: | $(M0)
 	$(PYTHON) -B examples/pico/build_image.py $(M0) $(ARM_CC)

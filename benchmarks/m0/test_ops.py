@@ -23,7 +23,7 @@ for off in range(4):
         b.call('plaque_wipe_buffer',p,n)
         assert b.read(p-1,n+2)==b'Z'+bytes(n)+b'Z',(n,off)
 print("PASS: seed/inject/wipe64, 528 buffer wipes, guards and ABI")
-for i in [0,4]:
+for i in [0,3]:
     m=m0.CortexM0(Path(f'build/lab/{i}/measured.elf'),'.')
     s,k,v=[m.RAM+j*4096 for j in (1,2,3)]
     for f in ['wipe','seed','inject','plaque256_finish']:

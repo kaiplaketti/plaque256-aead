@@ -68,5 +68,5 @@ def measure(elf,shift):
 
 
 print("variant,offset,bytes,op,cycles_mul1,cycles_mul32,stack")
-for i in range(5):
+for i in range(4):
  for shift in range(4): measure(f'build/lab/{i}/measured.elf',shift)

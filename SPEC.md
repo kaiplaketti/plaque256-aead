@@ -1,7 +1,7 @@
 # PLAQUE-256 / PLAKETTI-256 packet specification
 
 This document fixes the eight-round ADD/XOR packet format used by experiments
-157 and 158. The C and Thumb-1 backends implement the same map. The Python
+157, 158 and 167. The C and Thumb-1 backends implement the same map. The Python
 model is an independent executable description. All examples use public data.
 
 ## 1. Inputs and outputs
@@ -197,6 +197,37 @@ The format is independent of buffer placement and the local usage counter.
   after any error. Take returns NULL for either error. Forget clears the
   context. Reinitialize it before further use.
 
+### Context layout and ownership
+
+Both layouts start with eight 32-bit key words and a 64-bit byte counter.
+The standard context occupies 40 bytes. With `PLAQUE256_CTX_REPLAY` defined,
+16 additional 32-bit words start at byte offset 40, for a total of 104 bytes.
+Use `sizeof(plaque256_ctx)` or `PLAQUE256_CTX_BYTES` for the selected build.
+Allocate a correctly aligned object. The context is private runtime storage
+and has no wire encoding.
+
+All translation units sharing a context must use the same profile. The
+extended profile maps the public C names to distinct `plaque256_r_*` link
+symbols. Keep each active context inaccessible to other calls, DMA,
+interrupts and other cores. To obtain the documented stack savings, place
+it outside the calling task's stack. Initialization clears the extended
+replay area. `plaque256_forget` clears the entire selected context.
+
+### Verify-first replay in experiment 167
+
+For a nonempty ordinary open, save the 64-byte state immediately after
+the associated-data transform marked `0x74`. Process the ciphertext and
+check the entire tag. Only on success, use the saved state to produce
+plaintext. For message length `n > 0`, process `floor((n - 1) / 32)` full
+blocks and XOR the remaining 1–32 bytes with the current rate. No later
+block consumes that state, so this second pass omits the last rate update
+and finalization. The verification pass still performs both final transforms.
+
+Clear the saved state after success or authentication failure. An empty
+message still requires tag verification and has no plaintext replay.
+This use of the term *replay* describes a second pass over stable input.
+Network replay protection remains the caller's responsibility.
+
 ## 5. Board fixture
 
 The original 8-byte packet from experiment 158 is record 12 of
@@ -253,12 +284,12 @@ of warm minima from this run. The
 packet image with three opening paths used 4,020 bytes. The two builds
 use the same packet format. Their exposed functions and buffer policies differ.
 
-## Appendix B. Final release record
+## Appendix B. Historical release record (6fa17c1)
 
 The following record describes commit `6fa17c1` before the overlap checks.
 See [the buffer validation update](README.md#buffer-validation-update) for
-the revised build sizes. The
-historical board tables in Appendix A are unchanged. The emulator checks
+the revised build sizes and the [experiment 167 guide](benchmarks/m0/README.md)
+for the current profiles. The historical board tables in Appendix A are unchanged. The emulator checks
 instructions and stack watermarks, not clock cycles; physical board cycles
 remain those recorded in Appendix A.
 
