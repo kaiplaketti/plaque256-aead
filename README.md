@@ -14,6 +14,11 @@ builds from experiments 157 and 158.
 
 [Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Paper (PDF)](paper/plaque256_v0.1.0.pdf) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
 
+The paper records the `v0.1.0` algorithm, Experiments 157–159 and the
+original board measurements. `v0.1.1` keeps that algorithm, packet format
+and 1,103 known-answer vectors. Current Cortex-M0 flash, context and
+stack figures are in [Experiment 167](#experiment-167-private-context-profile).
+
 | Key | Nonce | Detached tag | State | Rate / capacity | Permutation |
 |---:|---:|---:|---:|---:|---|
 | 256 bits | 96 bits | 128 bits | 512 bits | 256 / 256 bits | map119, 8 rounds |
