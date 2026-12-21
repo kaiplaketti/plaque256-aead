@@ -117,3 +117,66 @@ if __name__ == "__main__":
         if actual != list(fmt()):
             raise ValueError(f"{name}: v0.2.0 table mismatch")
         print(f"{name}: 96 RP2040 records verified")
+
+def check_sweep():
+    base = load(168, ("implementation", "operation"), 103)
+    folder = ROOT / "benchmarks"
+    with (folder / "rp2040_169.csv").open(newline="", encoding="ascii") as f:
+        rows = list(csv.DictReader(f))
+    log = " ".join((folder / "rp2040_169.txt").read_text().split())
+    tex = (ROOT / "paper/plaque256_v0.2.0.tex").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    data = {}
+    shared = 0
+    for row in rows:
+        key = row["implementation"], row["operation"], int(row["bytes"])
+        if key in data:
+            raise ValueError(f"Duplicate row {key}")
+        fields = ("cold_min", "cold_avg", "warm_min", "warm_avg")
+        if key == ("Fast8", "open_work", 800):
+            if row["status"] != "partial" or any(row[k] for k in fields):
+                raise ValueError("Keep the incomplete row unfilled")
+            continue
+        if key in base:
+            shared += 1
+            if any(row[k] != base[key][k] for k in fields[::2]):
+                raise ValueError(f"Different minima at {key}")
+        raw = "{} {} {} | {} {} | {} {} | {} {}".format(
+            *key, *(row[k] for k in fields), row["stack_bytes"], row["work_bytes"])
+        if raw not in log or row["status"] != "ok":
+            raise ValueError(f"Log mismatch at {key}")
+        data[key] = row
+    if (len(rows), len(data), shared) != (528, 527, 48):
+        raise ValueError("Unexpected coverage")
+    for op in ("seal", "open", "open_work", "open_private"):
+        ends, cells = [], []
+        for r in ("8", "12"):
+            for temp in ("cold", "warm"):
+                col = temp + "_min"
+                gains = {n: int(data["Compact"+r, op, n][col]) - int(data["Fast"+r, op, n][col])
+                         for n in range(0, 1025, 32) if (r, op, n) != ("8", "open_work", 800)}
+                first = min(n for n, gain in gains.items() if gain > 0)
+                summary = f"CROSS {r}r {op} {temp} first={first} stable={first}"
+                if summary not in log or any(gains[n] <= 0 for n in gains if n >= first):
+                    raise ValueError(summary)
+                if temp == "cold":
+                    ends.append(f"{first} B")
+                    cells.extend([f"{first-32}--{first}", str(gains[first])])
+                elif first:
+                    raise ValueError("Warm crossover changed")
+        if line(f"`{op}`", *ends) not in readme or " & ".join(cells) not in tex:
+            raise ValueError(f"Crossover table mismatch for {op}")
+    for name in ("Compact8", "Fast8", "Compact12", "Fast12", "Ascon128", "ChaChaPoly", "AES256GCM"):
+        label = {"Ascon128": "Ascon-AEAD128", "ChaChaPoly": "ChaCha20-Poly1305",
+                 "AES256GCM": "AES-256-GCM"}.get(name, name.replace("8", " / 8").replace("12", " / 12"))
+        for cache in ("cold", "warm"):
+            panel = tex.split(r"\textbf{" + cache.title() + " XIP}", 1)[1].split(r"\bottomrule", 1)[0]
+            cells = [f"{int(base[name, op, n][cache + '_min']):,}"
+                     for n in (8, 64, 1024) for op in ("seal", "open")]
+            if label + " & " + " & ".join(cells) not in panel:
+                raise ValueError(f"Comparison table mismatch for {name} ({cache})")
+    print("168/169: 527 complete rows, 48 matched pairs, 16 crossover checks passed")
+
+
+if __name__ == "__main__":
+    check_sweep()

@@ -150,6 +150,33 @@ versus 10,112 for Compact. At 1,024 B Fast wins even with cold XIP on
 all three paths and both profiles. Cold means a cache invalidation before
 the call. It does not include boot or wake-up time.
 
+#### First Fast win, cold XIP
+
+[Experiment 169](benchmarks/rp2040_169.csv) sampled 0 to 1,024 B in
+32 B steps. These are the first measured wins for Fast. The board
+reported no later reversal. Warm Fast won from 0 B onward.
+
+| Operation | 8 rounds | 12 rounds |
+|---|---:|---:|
+| `seal` | 544 B | 704 B |
+| `open` | 256 B | 320 B |
+| `open_work` | 512 B | 672 B |
+| `open_private` | 608 B | 736 B |
+
+The [serial log](benchmarks/rp2040_169.txt) contains 527 complete rows.
+The 800 B Fast 8 `open_work` timings are missing and left blank.
+The board summary and both points bracketing each crossover are intact.
+
+[Experiment 168](benchmarks/rp2040_168.csv) compares seven software
+builds. At 1,024 B with warm XIP, Fast 8 used 41,701 cycles for sealing
+and 81,082 for ordinary opening. The corresponding AES-256-GCM figures
+were 578,423 and 578,683. Fast 8 took 42,169 cycles with `open_private`,
+which requires exclusive destination access until verification completes.
+See sections 6.2 and 6.3 of the [paper](paper/plaque256_v0.2.0.pdf#page=7)
+for setup costs and comparison limits.
+
+#### Code placement and opening methods
+
 The [96 hardware records](benchmarks/rp2040_v020.csv) cover opening at
 125 MHz with 16 B AAD, 16 B tags and 64 calls per series. The board
 subtracted two SysTick cycles per call. Key setup is excluded.
@@ -165,10 +192,12 @@ They exclude the input, output, test harness and interrupts.
 | Fast | 6,524 B | 168 B | 3.04 MB/s | 2.03 MB/s |
 
 **Compiler sensitivity.** The 168 B maximum applies to the Arm GCC 13.2.1
-builds above. The author reports 176 B for Fast `open_private` with GCC
-15.2.1 and packet LTO, and 200–208 B with Clang 23.1.8
-(`EXP164_V020_AUDIT.md` §7.2). These separate observations are outside the
-board CSV. Recheck stack use after changing compiler or flags.
+builds above. Recheck stack use after changing compiler, flags or entry point.
+
+Run `python3 benchmarks/check_tables.py` to validate the published tables.
+Regenerate the four vector figures with `python3 benchmarks/plot_pico.py`
+(NumPy and Matplotlib) and build the PDF with
+`tectonic paper/plaque256_v0.2.0.tex`.
 
 <details>
 <summary>All opening times and RAM costs by build, profile and packet length</summary>
@@ -343,6 +372,19 @@ permutation object alone.
 
 [PlatformIO](library.json) selects portable C99. Use
 `-DPLAQUE256_PORTABLE=ON` in CMake for explicit little-endian conversion.
+
+## SUPERCOP / eBAEAD interface
+
+Ready-to-submit wrappers for both v0.2.0 profiles live under
+[supercop/](supercop/crypto_aead): `crypto_aead/plaque256v20normal/ref`
+(8-round normal profile, domain J7077) and
+`crypto_aead/plaque256v20extrasafe/ref` (12-round countdown V2_C profile,
+domain J7077-x3). Each directory is self-contained (`api.h`, `encrypt.c` and
+pinned copies of the C99 sources) and compiles directly with
+`gcc -O3 -march=native *.c` under a standard SUPERCOP/eBAEAD driver.
+`make supercop` cross-checks both wrappers against the official
+`vectors/LWC_AEAD_KAT_256_96_v020_*.txt` files (1,089 vectors per profile)
+with ASan/UBSan, including tamper rejection.
 
 ## Buffer validation update
 

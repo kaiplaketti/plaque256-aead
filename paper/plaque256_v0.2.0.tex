@@ -4,13 +4,18 @@
 \usepackage{microtype}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{figures/}{paper/figures/}}
+\newcommand{\chart}[3]{\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth]{#1.pdf}
+\caption{#2}\label{fig:#3}\end{figure}}
 \usepackage{array}
 \usepackage{tabularx}
 \usepackage[table]{xcolor}
 \usepackage{xspace}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={PLAQUE-256 v0.2.0 on Raspberry Pi Pico},pdfauthor={Kai Plaketti}}
+\hypersetup{pdftitle={PLAQUE-256: A Dual-Profile Authenticated Encryption Construction for Resource-Constrained Microcontrollers},pdfauthor={Kai Plaketti}}
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\rot}{\operatorname{ROR}_{32}}
 \newcommand{\xs}{\code{extra\_safe}}
@@ -20,8 +25,9 @@
 \newcommand{\repo}{\url{https://github.com/kaiplaketti/plaque256-aead}}
 \setlength{\emergencystretch}{1.5em}
 \raggedbottom
-\title{\textbf{PLAQUE-256 v0.2.0 on Raspberry Pi Pico}\\[5pt]
-\large Code size, cache state and the cost of authenticated opening}
+\title{\LARGE\bfseries PLAQUE-256: A Dual-Profile Authenticated Encryption Construction for Resource-Constrained Microcontrollers\\[6pt]
+\large\normalfont v0.2.0 on ARM Cortex-M0+, Cortex-M4 and RISC-V\\
+Physical benchmarks on Raspberry Pi Pico (RP2040)}
 \author{Kai Plaketti\\
 \small Independent Cryptography Researcher, Oulu, Finland\\
 \small \repo}
@@ -30,40 +36,89 @@
 \maketitle
 \begin{abstract}
 We specify the two packet profiles of PLAQUE-256 v0.2.0 and measure
-authenticated opening on a 125\,MHz RP2040. For eight-byte messages and
+sealing and authenticated opening on a 125\,MHz RP2040. For eight-byte messages and
 an exclusive destination, the eight-round Compact build took 27,888
 cycles with a cold flash cache, compared with 40,128 for Fast. A warm
 cache reversed the ranking to 10,112 and 6,119 cycles, respectively.
 At 1,024 bytes, Fast reached 3.04\,MB/s with an exclusive destination
 and 1.58\,MB/s when verifying before writing plaintext. The corresponding
-twelve-round rates were 2.03 and 1.05\,MB/s. We report all 96 combinations
-of build, profile, length, opening method and code placement, together
-with stack and workspace costs. These measurements characterize one
-implementation. Neither profile has an established security level.
+twelve-round rates were 2.03 and 1.05\,MB/s. On a 32-byte grid with cold flash, Fast first
+outperformed Compact at 544 bytes for eight-round sealing and 704 bytes
+for twelve-round sealing. For verify-first opening the corresponding
+lengths were 256 and 320 bytes. We compare seven software builds under
+the same cache protocol. Neither profile has an established security level.
 \end{abstract}
 
-\section{Introduction}
-A sensor receiver may process a single short message after a period of
-unrelated work or many consecutive messages with the same code in cache.
-Which implementation minimizes latency in each case? A second decision
-concerns storage. A receiver can defer all plaintext writes until the tag
-has been checked, stage the plaintext, or keep the destination private
-during verification. The last two choices require different ownership
-guarantees from the caller.
+\noindent\small\textbf{Keywords}\quad authenticated encryption, embedded software,
+RP2040, flash cache, buffer ownership\normalsize
+\section{Introduction and contributions}
+A sensor may handle one message after unrelated work or a burst of
+packets with code already in cache. It may also share its destination
+with a DMA engine. How do these constraints affect the choice of
+implementation and the cost of verifying a packet before release?
 
-We separate these decisions from the choice of packet profile. Compact
-and Fast implement the same bytes for a given profile. The profiles
-themselves use different initialization strings and round counts.
-The previous PLAQUE-256 (PLAKETTI-256) format is incompatible. We
-exclude its timings from the comparisons and retain its manuscript as
-a separate archive~\cite{old}.
+Compact and Fast produce identical packets within each profile. The
+two profiles use different initialization strings and round counts.
+The previous PLAQUE-256 (PLAKETTI-256) format is incompatible~\cite{old}.
+We exclude its timings. This experimental software is for public test
+data. The number 256 denotes key length. The name \xs{} conveys no
+established security advantage.
 
-\paragraph{Scope.}
-This is an experimental authenticated encryption with associated data
-(AEAD) implementation for public test data. The number 256 denotes the
-key length. The name \xs{} identifies a profile. No security advantage
-is inferred from that name, from throughput or from agreement on test
-vectors. This paper reports implementation and interoperability results.
+\paragraph{Contributions.}
+We specify a dual-profile construction and measure two builds per profile. We
+separate three costs that a single throughput number hides.
+First, a placement study compares flash and SRAM execution at fixed
+packet sizes. Second, a 32-byte sweep locates the change in ranking
+between two code sizes for each API. Third, a common Pico harness
+compares sealing and ordinary opening across seven builds. We report
+the faster private-buffer path separately because its use depends on
+who can observe the destination during verification.
+
+\clearpage
+\section{Related work}
+\subsection{Authenticated encryption and the caller}
+Rogaway formalized authenticated encryption with associated data
+(AEAD) to cover packets in which a header must remain readable but
+must also be authenticated~\cite{rogaway2002aead}. The interface in
+RFC~5116 returns a plaintext or a failure indication on opening~\cite{rfc5116}.
+An implementation also has to decide where bytes reside while the
+tag is being checked. A receiver with an exclusive destination can use
+storage that a DMA-visible receive queue cannot safely offer. We measure
+the cost of this distinction using identical packets and a detached tag.
+
+\subsection{Permutation-based designs}
+A sponge separates the part of its state that exchanges data from the
+remaining capacity~\cite{bertoni2007sponge}. Duplexing lets successive
+calls absorb input and produce output while retaining that state
+across calls~\cite{bertoni2011duplex}. PLAQUE-256 follows this organization
+within a packet. Its 64-byte state exchanges data through a 32-byte
+rate. The two profiles change the domain string and the number of
+rounds while retaining the same byte interface.
+
+Gimli illustrates how a permutation can be organized around 32-bit
+words for multiple architectures~\cite{gimli}. Xoodyak uses a permutation
+within the Cyclist operating mode~\cite{xoodyak}. These are design
+precedents. Neither appears as a measured implementation in this study.
+The NIST lightweight cryptography competition included
+Ascon and Xoodyak among the finalists~\cite{finalists}. Our comparison
+uses Ascon-AEAD128 as specified in SP~800-232~\cite{ascon}, with the
+ARMv6-M implementation from ascon-c~\cite{asconc}.
+
+\subsection{Software comparisons on a small processor}
+ChaCha20-Poly1305 combines a stream cipher with a one-time authenticator
+under the IETF packet convention~\cite{chacha2008,rfc8439}. We use
+Monocypher's IETF interface~\cite{monocypher}. Our AES-256-GCM build
+combines BearSSL code for AES and GHASH~\cite{aesgcm,bearssl}.
+Key preparation differs between these interfaces, so we state the
+timing boundary for each implementation in Section~\ref{sec:method}.
+
+The ARMv6-M architecture determines the instruction set available
+to the Cortex-M0+~\cite{armv6m}. On RP2040, instructions fetched from
+external flash pass through the execute-in-place (XIP) cache~\cite{rp2040}.
+A compact routine can require fewer flash fetches on first use while a
+larger routine can finish sooner once resident. By varying cache state
+and code placement on one board, we can observe both rankings without
+changing the packet format.
 
 \clearpage
 \section{Packet specification}
@@ -115,7 +170,6 @@ Define $\mathrm{step}(d)$ to XOR byte $d$ into $S[60]$ and then permute
 $S$. With markers written in hexadecimal, apply steps \code{71} and
 \code{72}, then XOR $K$ into $S[32:64]$.
 
-\clearpage
 \subsection{Absorption, encryption and verification}
 Use the first 32 state bytes as the rate. Starting at $p=0$, XOR each
 associated-data byte into $S[p]$ and increment $p$. Whenever $p=32$,
@@ -133,19 +187,43 @@ $a$ and $n$ into $S[32:40]$ and $S[40:48]$, respectively. Apply steps
 \code{76} and \code{77}. The tag is $S[32:48]\oplus K[0:16]$.
 Opening succeeds only if all 16 tag bytes match.
 
-\section{Implementation and measurement}
+\clearpage
+\chart{packet-flow}{Packet processing. The two-digit markers are hexadecimal.
+Each step injects its marker and applies the selected permutation.
+Only initialization performs the pre-mix.}{packet}
+Figure~\ref{fig:packet} shows the processing order. Verification is the
+decision to accept output. Its position does not specify when a particular
+implementation first writes candidate bytes.
+\section{Implementation and API contract}
 \subsection{Three opening methods}
 The verification pass needs ciphertext but can omit the plaintext XOR.
 The ordinary \code{open} therefore verifies first and replays nonempty
 messages to produce output. The Pico implementation recomputes the
 initial state on replay. The \work{} method writes tentative bytes to
 an exclusive $n$-byte workspace, copies verified output and clears the
-workspace. At $n=0$ the board passes a null workspace of size zero.
+workspace. At $n=0$ the original placement study
+passes a null workspace. The length sweep passes a non-null pointer
+with zero capacity.
 The \priv{} method writes tentative plaintext directly to an exclusive
 destination. No reader, including DMA or another core, may observe
 tentative bytes. In-place private calls fall back to ordinary opening.
 The experiment uses disjoint aligned buffers and valid tags for timing.
 
+\subsection{Context lifetime and errors}
+Maintain separate sending and receiving contexts. The caller must
+prevent nonce reuse across restarts and persist the byte counter.
+A successful call adds $a+n$ to the counter. The library rejects a
+request exceeding $2^{50}-1$ cumulative bytes before packet processing.
+This implementation limit provides no security bound. Keep inputs stable
+and use disjoint regions except for exact in-place input and output.
+An invalid request returns $-2$. Authentication failure returns $-1$
+and clears the destination. Discard output on either error. The
+\code{open\_take} variant returns the exclusive workspace on success
+and a null pointer on failure. The caller clears accepted bytes after
+use and calls \code{plaque256\_forget} to erase the key context.
+
+\clearpage
+\section{Experimental methodology}\label{sec:method}
 \subsection{Physical experiment}
 The original Raspberry Pi Pico ran at 125\,MHz with 16-byte AAD and
 16-byte tags. The two builds embed the same packet interface in flash
@@ -163,8 +241,47 @@ The deepest observed write excludes interrupt frames and caller storage.
 The reported RAM total adds the 48-byte context, workspace and any SRAM
 code copy to this watermark. It excludes input, output and harness memory.
 
+\subsection{Three data sets}
+The placement study covers two builds, two profiles, two locations,
+three opening paths and four lengths (0, 8, 64 and 1,024 bytes).
+We used the placement records to compare SRAM execution with both
+warm and cold XIP. The two subsequent experiments use XIP only.
+
+\paragraph{Experiment 168.}
+The seven builds each seal and open packets at 0, 8, 64, 128, 256,
+512 and 1,024 bytes. These 98 records exclude the five separately timed
+initializations. PLAQUE and AES reuse a prepared context. The ascon-c
+and Monocypher calls process the key in the timed interval. All builds
+use software implementations. The key length is 16 bytes for Ascon
+and 32 bytes for the other builds. The nonce is 16 bytes for Ascon and
+12 bytes otherwise. Repeated inputs are fixed public fixtures confined
+to the benchmark.
+
+\paragraph{Experiment 169.}
+The four PLAQUE builds run all four operations at each multiple of
+32 bytes through 1,024 bytes. Of the 528 scheduled measurements,
+527 have complete timing records. The serial log retains the stack and
+workspace fields of the remaining row. We use no imputation.
+Across the two experiments, all 48 common PLAQUE combinations agree in
+both cold and warm minima. This checks transcription and consistency
+under the two harnesses. The experiments share hardware and code.
+
+\subsection{Build settings}
+We used Arm GCC 13.2.1 and Pico SDK 2.2.0. The PLAQUE packet
+images use the following compiler options.
+\begin{small}
+\begin{verbatim}
+-mcpu=cortex-m0plus -mthumb -Os -flto -frename-registers
+-fno-move-loop-invariants -fno-tree-loop-distribute-patterns
+\end{verbatim}
+\end{small}
+Fast also selects \code{PLAQUE256\_M0\_FAST}. The comparison builds
+use \code{-O2 -flto}. AES uses BearSSL's \code{aes\_ct} and
+\code{ghash\_ctmul32}. Code sizes exclude the USB and timing harness.
+
 \clearpage
-\section{Results}
+\section{Hardware benchmarks and comparisons}
+\subsection{Code placement and image size}
 \begin{center}
 \small
 \begin{tabular}{@{}lrrrrr@{}}
@@ -179,7 +296,7 @@ Compact / 12 &32,328&14,352&193,559&105,074&100,072\\
 Fast / 12 &54,132&8,943&121,760&64,708&63,073\\
 \bottomrule
 \end{tabular}\\[4pt]
-Minimum cycles per successful opening. Appendix A lists all measurements.
+Minimum cycles per successful opening. Appendix A lists the 96 placement records.
 \end{center}
 
 \paragraph{Cache state changes the ranking.}
@@ -188,8 +305,7 @@ cold-XIP comparison. For 1,024 bytes Fast wins all six. With eight rounds
 and an eight-byte private packet, the cold penalty relative to warm XIP
 is 17,776 cycles for Compact and 34,009 for Fast. The larger Fast image
 is consistent with a greater instruction-fetch cost. The measurements
-do not isolate code size from layout or instruction mix. The sampled
-lengths also leave the exact crossover undetermined.
+do not isolate code size from layout or instruction mix. The sweep below narrows the crossover intervals.
 
 \paragraph{Memory cost.}
 The Compact and Fast packet images occupy 3,932 and 6,524 bytes.
@@ -200,6 +316,122 @@ cannot be excluded, ordinary opening defers plaintext writes.
 Moving Fast to SRAM saves the cold XIP penalty at a cost of 6,524 bytes
 of RAM. It yields no further improvement over warm XIP in these records.
 
+\chart{footprint}{Sealing latency for two packet image sizes in Experiment 168.
+Squares indicate a cold cache and circles a warm cache. Solid lines
+connect the eight-round builds and dashed lines the twelve-round builds.
+The lines join measured alternatives only.}{footprint}
+Figure~\ref{fig:footprint} shows the cost of the extra 2,592 bytes
+in Fast for short cold calls. For eight-byte sealing at eight rounds,
+Compact saves 12,104 cold cycles. Fast saves 3,949 warm cycles.
+At 1,024 bytes the eight-round Fast build saves 10,936 cycles even
+when the cache starts cold.
+
+\clearpage
+\subsection{When does Fast overtake Compact?}
+Experiment 169 varied the payload from 0 to 1,024 bytes in 32-byte steps.
+For each operation we compared the minimum cycles of the two builds
+at the same length and round count. The cold-cache intervals below run
+from the last sampled Compact win to the first Fast win. The gain is
+Compact cycles minus Fast cycles at the upper endpoint.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{8 rounds}&\multicolumn{2}{c}{12 rounds}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Operation & Interval (B) & Gain (cycles) & Interval (B) & Gain (cycles)\\
+\midrule
+\code{seal} & 512--544 & 108 & 672--704 & 380\\
+\code{open} & 224--256 & 966 & 288--320 & 750\\
+\work & 480--512 & 74 & 640--672 & 528\\
+\priv & 576--608 & 694 & 704--736 & 482\\
+\bottomrule
+\end{tabular}
+\end{center}
+The board reported no later reversal. With warm XIP, Fast won from
+zero bytes onward. The sweep samples full blocks only. A 74-cycle
+lead at 512 bytes illustrates why these endpoints should not be used
+as universal dispatch thresholds. The serial capture contains 527
+complete rows out of 528. The eight-round Fast \work{} row at 800 bytes
+lost its timings. The board retained the crossover summary and the two
+measurements bracketing the first win.
+
+\chart{cold-crossover}{Cold XIP in Experiment 169. Positive values indicate
+a Fast win. Each series spans the 32-byte grid. A gap marks the missing
+eight-round workspace measurement at 800 bytes.}{cold}
+\paragraph{Why the interface matters.}
+Ordinary opening processes a nonempty payload twice. It can therefore
+recover the cost of loading a larger image at a shorter length than
+the single-pass interfaces. At eight rounds, Fast first wins ordinary
+opening at 256 bytes but private opening at 608 bytes
+(Figure~\ref{fig:cold}). At 576 bytes the private calls differ by only
+18 cycles in favor of Compact. Warm execution removes the initial
+flash-fetch disadvantage. These measurements do not resolve behavior
+within a 32-byte block.
+
+\clearpage
+\subsection{Comparison with other Pico implementations}
+Experiment 168 compares sealing and ordinary opening at matched lengths.
+The two panels give minimum cycles on the same board. Each pair of
+columns lists sealing first. The ordinary opening column uses each
+implementation's public packet call. The time at which those calls
+write output may differ.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Cold XIP} & \multicolumn{2}{c}{8 B} & \multicolumn{2}{c}{64 B} & \multicolumn{2}{c}{1,024 B}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Implementation & Seal & Open & Seal & Open & Seal & Open\\
+\midrule
+Compact / 8 & 25,042 & 32,296 & 29,628 & 40,392 & 84,918 & 150,282\\
+Fast / 8 & 37,146 & 42,124 & 40,352 & 47,934 & 73,982 & 115,284\\
+Compact / 12 & 29,482 & 39,280 & 35,764 & 50,768 & 116,494 & 211,538\\
+Fast / 12 & 51,148 & 57,820 & 55,484 & 65,890 & 106,064 & 167,140\\
+Ascon-AEAD128 & 22,412 & 23,143 & 30,286 & 31,273 & 127,306 & 129,073\\
+ChaCha20-Poly1305 & 49,077 & 51,235 & 51,797 & 53,955 & 186,977 & 189,135\\
+AES-256-GCM & 84,947 & 86,015 & 103,833 & 104,901 & 628,173 & 629,241\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Warm XIP} & \multicolumn{2}{c}{8 B} & \multicolumn{2}{c}{64 B} & \multicolumn{2}{c}{1,024 B}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Implementation & Seal & Open & Seal & Open & Seal & Open\\
+\midrule
+Compact / 8 & 9,826 & 15,577 & 13,304 & 22,613 & 68,594 & 132,503\\
+Fast / 8 & 5,877 & 9,388 & 8,071 & 13,732 & 41,701 & 81,082\\
+Compact / 12 & 14,066 & 22,361 & 19,240 & 32,789 & 99,970 & 193,559\\
+Fast / 12 & 8,701 & 13,906 & 12,025 & 20,510 & 62,605 & 121,760\\
+Ascon-AEAD128 & 7,669 & 7,698 & 14,045 & 14,121 & 111,065 & 111,921\\
+ChaCha20-Poly1305 & 15,288 & 15,483 & 19,315 & 19,510 & 154,495 & 154,690\\
+AES-256-GCM & 33,285 & 33,545 & 54,083 & 54,343 & 578,423 & 578,683\\
+\bottomrule
+\end{tabular}
+\end{center}
+At 64 bytes with cold XIP, Compact 8 led in sealing and Ascon in
+opening. At 1,024 bytes with warm XIP, Fast 8 led in both operations.
+Against this AES build the ratios were $13.87\times$ for sealing and
+$7.14\times$ for ordinary opening.
+
+\paragraph{Exclusive output changes the comparison.}
+In Experiment 169, eight-round Fast took 42,169 warm cycles with
+\priv{}, compared with 81,082 for ordinary opening. The former gives
+$13.72\times$ the throughput of the AES opening call above, conditional
+on exclusive access to the destination. The staged alternative took
+43,804 cycles and 1,024 bytes of scratch space.
+
+For the comparison in Figure~\ref{fig:rates}, we exclude both single-pass
+PLAQUE interfaces. With warm XIP, Ascon opens eight bytes in 7,698
+cycles against 9,388 for Fast 8. At 64 bytes Fast 8 leads by 389 cycles.
+
+\clearpage
+\subsection{Opening throughput and portability}
+\chart{ordinary-open}{Ordinary opening at 1,024 bytes in Experiment 168.
+Higher values indicate greater throughput. Both panels use the same
+scale. The conversion uses the minimum cycles in each series.}{rates}
 \subsection{Implementation checks and portability}
 \begin{center}\small
 \begin{tabular}{@{}lrll@{}}
@@ -222,8 +454,6 @@ alignment combinations, including sanitizer builds. The Python model
 also passed 20 project-specific valid and invalid cases in Wycheproof
 format. These are local fixtures, without external certification.
 
-\clearpage
-\section{Stack sensitivity and reproducibility}
 \begin{center}\small
 \begin{tabular}{@{}lrrr@{}}
 \toprule
@@ -242,14 +472,53 @@ on Compact and 168 on Fast in Unicorn. The packet harness exercises
 only the three paths above. Direct-call stack measurements and board
 watermarks refer to different entry points.
 
-The author's separate build comparison
-(\nolinkurl{EXP164_V020_AUDIT.md}, \S7.2) reports 176 bytes for Fast
-\priv{} with Arm GCC 15.2.1 and link-time optimization, and
-200--208 bytes with Clang 23.1.8. These figures are author-reported
-observations outside the 96-row data set. They illustrate why the 168-byte
-maximum observed here cannot serve as a portable stack bound.
 
-\subsection{Reproducing the experiment}
+\clearpage
+\section{Security status and limitations}
+\paragraph{What the checks establish.}
+The known-answer tests check byte-level agreement with the reference
+model. The board harness also exercises rejection of modified tags
+and checks output handling. These observations concern the tested
+implementations and inputs. They do not prove confidentiality,
+authenticity, a numerical forgery bound or resistance to side channels.
+The 256-bit key and 128-bit tag are interface parameters. Neither
+round profile has an established security level.
+
+\paragraph{Version boundary and independent review.}
+The earlier manuscript~\cite{old} concerns a different packet format
+and permutation. We do not transfer its experimental findings or any
+claimed margins to v0.2.0. This paper reports no independent security
+evaluation of either current profile. Functional agreement across
+architectures is distinct from independent review of the construction.
+Use only public test data with this research implementation.
+
+\paragraph{Measurement limits.}
+The board runs use one device, one clock frequency, fixed inputs and
+one AAD length. The logs preserve integer averages and minima, so we
+cannot recover sample medians, standard deviations or confidence
+intervals. A cold XIP call excludes cache invalidation and any wake-up
+cost. The data do not measure energy. Stack watermarks depend on
+compiler, flags, code placement and entry point. The largest observed
+168-byte watermark is specific to these Pico packet images. M4 and
+RISC-V results cover code size and functional checks only.
+
+\section{Conclusion and future work}
+For a receiver processing short packets after a cache flush, the smaller
+image can reduce latency. For repeated packets with resident code,
+the larger image consistently reduced cycles in the measured sweep.
+The correct comparison also depends on buffer ownership. At 1,024 bytes
+with warm XIP, the eight-round Fast build delivered 1.58\,MB/s with
+verification before output and 3.04\,MB/s with an exclusive destination.
+A system unable to isolate that destination should budget for the
+ordinary path or provide a private workspace.
+
+Further measurements should record individual timings across independent
+runs, include partial blocks near the observed transitions and measure
+energy on the target board. Physical M4 and RISC-V measurements would
+test whether the ranking persists on other memory systems.
+
+\clearpage
+\section*{Reproducibility and data availability}
 Use the Pico fixture correction at revision \code{4e39078}~\cite{code}.
 The original v0.2.0 tag predates that correction. The firmware generator
 derives both input patterns and expected packets from the Python reference.
@@ -267,20 +536,108 @@ make pico check-pico PLAQUE256_M0_FAST=ON PICO_PROFILE=extra_safe
 Repeat with the other two flag combinations. The emulated firmware check
 uses simulated timer reads. For physical measurements load each UF2 on
 the Pico, record USB serial output and retain a complete passing run.
-The accompanying revision includes \nolinkurl{benchmarks/rp2040_v020.csv}.
-Run \code{python3 benchmarks/check\_tables.py} to check the transcription.
+The original 96 placement records and their checker were added in
+revision \code{dbc6d2f}~\cite{data}. The two later XIP experiments use
+separate firmware. Their CSV files and the Experiment 169 serial capture
+accompany this manuscript. From the repository root run
+\begin{small}
+\begin{verbatim}
+python3 benchmarks/check_tables.py
+python3 benchmarks/plot_pico.py
+tectonic paper/plaque256_v0.2.0.tex
+\end{verbatim}
+\end{small}
+The plot script requires NumPy and Matplotlib. The checker compares the
+tables with the CSVs, checks the 48 shared cases and reads the 16 board
+summaries. The Experiment 168 CSV was transcribed from serial output.
+The original placement commands alone cannot regenerate the later
+firmware. The SHA-256 values below identify local UF2 files. We did not
+read back the flashed images.
+\begin{small}
+\begin{verbatim}
+168  25cc6d18434d337e0f2c0c1ef09ff7c92ecaa6fc34f62b0cf96dfe5f2054a6a7
+169  2ff931c29497db6130b2562be89a5b62623ff2bc0360115544df044e7f37d1ee
+\end{verbatim}
+\end{small}
+\paragraph{Files.}
+The directory \code{benchmarks/} contains
+\nolinkurl{rp2040_v020.csv} (placement),
+\nolinkurl{rp2040_168.csv} (seven builds),
+\nolinkurl{rp2040_169.csv} (length sweep) and
+\nolinkurl{rp2040_169.txt} (serial log).
+The incomplete record carries the status \code{partial}.
 
-\paragraph{Limitations.}
-One board, fixed public inputs and a single AAD length do not characterize
-all workloads. The logs contain aggregates rather than individual samples.
-They provide no distribution of latency, energy measurement or assurance
-of resistance to side channels.
-
-\begin{thebibliography}{2}\small
+\clearpage
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{3pt}
 \bibitem{old} K. Plaketti. \emph{PLAQUE-256}, v0.1.0, December 2026.
 Archived manuscript, \nolinkurl{paper/plaque256_v0.1.0.pdf}.
 \bibitem{code} K. Plaketti. \emph{PLAQUE-256 source and Pico firmware}.
 \href{https://github.com/kaiplaketti/plaque256-aead/tree/4e39078c53fda3498a926dbcae47cff8bdc827db}{Git revision \code{4e39078}}.
+\bibitem{data} K. Plaketti. \emph{Original RP2040 placement data and manuscript}.
+\href{https://github.com/kaiplaketti/plaque256-aead/tree/dbc6d2f16cc52bf6333f55e185d369802a02beb8}{Git revision \code{dbc6d2f}}.
+\bibitem{rfc5116} D. McGrew. \emph{An Interface and Algorithms for Authenticated Encryption}.
+\href{https://www.rfc-editor.org/rfc/rfc5116}{RFC 5116}, 2008.
+\bibitem{bertoni2007sponge}
+G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche.
+\newblock Sponge functions.
+\newblock \emph{ECRYPT Hash Workshop}, 2007.
+\bibitem{bertoni2011duplex}
+G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche.
+\newblock Duplexing the sponge: Single-pass authenticated encryption and other applications.
+\newblock In \emph{SAC 2011}, LNCS 7118, pp. 320--337. Springer, 2011.
+\bibitem{rogaway2002aead}
+P. Rogaway.
+\newblock Authenticated-encryption with associated-data.
+\newblock In \emph{ACM CCS 2002}, pp. 98--107, 2002.
+\bibitem{finalists}
+National Institute of Standards and Technology.
+\newblock Lightweight cryptography finalists.
+\newblock \url{https://csrc.nist.gov/projects/lightweight-cryptography/finalists}.
+\bibitem{ascon}
+National Institute of Standards and Technology.
+\newblock Ascon-based lightweight cryptography standards for constrained devices.
+\newblock NIST SP 800-232, 2025. \url{https://doi.org/10.6028/NIST.SP.800-232}.
+\bibitem{asconc}
+Ascon team.
+\newblock Reference and optimized implementations of Ascon.
+\newblock \url{https://github.com/ascon/ascon-c}.
+\bibitem{xoodyak}
+J. Daemen, S. Hoffert, M. Peeters, G. Van Assche and R. Van Keer.
+\newblock Xoodyak, a lightweight cryptographic scheme.
+\newblock \emph{IACR Transactions on Symmetric Cryptology}, 2020(S1), pp. 60--87.
+\newblock \url{https://doi.org/10.13154/tosc.v2020.iS1.60-87}.
+\bibitem{gimli}
+D. J. Bernstein, S. Kölbl, S. Lucks, P. M. C. Massolino, F. Mendel, K. Nawaz, T. Schneider, P. Schwabe, F.-X. Standaert, Y. Todo, and B. Viguier.
+\newblock Gimli: A cross-platform permutation.
+\newblock \emph{CHES 2017}. \url{https://www.iacr.org/archive/ches2017/10529207/10529207.pdf}.
+\bibitem{chacha2008}
+D. J. Bernstein.
+\newblock ChaCha, a variant of Salsa20.
+\newblock \emph{Workshop Record of SASC 2008}, 2008.
+\bibitem{rfc8439}
+Y. Nir and A. Langley.
+\newblock ChaCha20 and Poly1305 for IETF protocols.
+\newblock \emph{IETF RFC 8439}, 2018.
+\bibitem{monocypher}
+L. Vaillant.
+\newblock Monocypher: An easy-to-use cryptographic library in C.
+\newblock \url{https://monocypher.org/}.
+\bibitem{aesgcm}
+M. Dworkin.
+\newblock Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC.
+\newblock NIST SP 800-38D, 2007. \url{https://doi.org/10.6028/NIST.SP.800-38D}.
+\bibitem{bearssl}
+T. Pornin.
+\newblock BearSSL: A smaller SSL/TLS library for embedded systems.
+\newblock \url{https://bearssl.org/}.
+\bibitem{armv6m}
+ARM Limited.
+\newblock \emph{ARMv6-M Architecture Reference Manual} ARM DDI 0419.
+\bibitem{rp2040}
+Raspberry Pi Ltd.
+\newblock \emph{RP2040 Datasheet}, Chapter~2.
+\newblock \url{https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf}.
 \end{thebibliography}
 \clearpage
 \appendix
