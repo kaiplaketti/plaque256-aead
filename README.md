@@ -2,10 +2,11 @@
 
 **PLAKETTI-256** in Finnish · Experimental authenticated encryption with associated data (AEAD) · MIT
 
-This repository publishes the packet format and implementations measured in
-experiments 157 and 158 on Raspberry Pi Pico. It provides a C99 library, a
-Thumb-1 backend for Cortex-M0/M0+, a short Python model and reproducible
-known-answer tests.
+This branch implements the eight-round packet format in C99 and Thumb-1.
+[Experiment 167](#experiment-167-private-context-profile) moves the 64-byte
+replay state into a private context. Its Cortex-M0 timings are estimates.
+The [RP2040 results](#rp2040-results) are physical measurements of earlier
+builds from experiments 157 and 158.
 
 > **Research software for public test data.** The project has no established
 > security level. The number 256 identifies the key length. Use a reviewed,
@@ -42,10 +43,16 @@ make m0
 
 This builds `build/m0/libplaque256.a`, executes all seven entry points in a
 Cortex-M0 emulator and checks the Thumb core against the archived 155C image.
-The separate RP2040 measurement image uses the experiment 158 entry points.
-The build prints its SHA-256 digest so changes in compiler output are visible.
-The emulator checks functionality and observed stack writes. Cycle figures
-below come from the board.
+Run the extended stack checks with the same Python environment.
+
+```sh
+.venv/bin/python -B tests/test_stack167.py
+.venv/bin/python -B tests/test_blocks.py
+.venv/bin/python -B tests/test_replay.py
+```
+
+The [benchmark guide](benchmarks/m0/README.md) explains how to reproduce
+the cycle estimates and read the stack measurements.
 
 ### Known-answer tests
 
@@ -64,7 +71,10 @@ test inputs and must never be used for traffic.
 ## Using the library
 
 Include [plaque256.h](include/plaque256.h) and link the appropriate archive.
-The following example uses public test inputs for a single packet.
+For the archive built by `make m0`, compile **every** client translation unit
+with `-DPLAQUE256_CTX_REPLAY`. Omit that flag for the default host archive.
+The example keeps both contexts outside the stack and uses public inputs
+for one packet. The static contexts belong to this single caller.
 
 ```c
 #include <stdint.h>
@@ -75,7 +85,7 @@ int main(void) {
     const uint8_t key[32] = {0}, nonce[12] = {0};
     const uint8_t msg[] = {1, 2, 3}, ad[] = {0x42};
     uint8_t ct[sizeof msg], pt[sizeof msg], tag[16];
-    plaque256_ctx tx, rx;
+    static plaque256_ctx tx, rx;
     if (plaque256_init(&tx, key, 0) != 0) return 1;
     int rc = plaque256_seal(&tx, nonce, ad, sizeof ad, msg, sizeof msg, ct, tag);
     plaque256_forget(&tx);
@@ -94,7 +104,9 @@ rejects destinations overlapping the context, nonce, AAD or tag. The pointer
 API `open_take` returns NULL for invalid storage.
 Check the return value before reading output.
 
-| Opening function | Extra working storage | When to use it |
+The table excludes context storage and the call stack. Here `n` is the message length.
+
+| Opening function | Caller workspace | When to use it |
 |---|---:|---|
 | `plaque256_open` | 0 | Default. Verifies first, then writes plaintext. |
 | `plaque256_open_work` | n bytes | A private scratch buffer is available. Copies to the destination after verification. |
@@ -176,11 +188,13 @@ make pico
 make check-pico
 ```
 
-The output is `build/pico/pico_158.uf2`. Installing it replaces the program on
+The output is `build/pico/pico_167.uf2`. Installing it replaces the program on
 the board. Connect while holding BOOTSEL, copy the UF2 to RPI-RP2 and open
-the USB CDC serial port. The program validates public fixtures and reports
-six XIP/SRAM variants, 24 timing rows and a final PASS or FAIL every three
-seconds. This focused example builds just the PLAQUE variants. The historical
+the USB CDC serial port. Each run reports 24 opening rows and eight
+sealing rows for XIP and SRAM. The fallback and in-place stack probes run
+outside the timing loop. Check the peak against 168 B and the packet image
+against the strict limit of 4,096 B. The program repeats after a three-second
+pause. This focused example builds just the PLAQUE variants. The historical
 comparisons with other libraries are in the CSV files. The check-pico target
 checks the UF2 payload and runs one reporting loop with simulated SDK I/O
 and timer values. It produces no hardware timing results.
@@ -200,7 +214,69 @@ conversion on the host. [PlatformIO](library.json) selects only the two C99
 files for portability. Use `lib_deps = symlink://../plaque256-aead` in a
 neighboring project. Do not link both permutation backends together.
 
-## Maintenance release v0.1.1 (2026-12-21)
+## Experiment 167: private context profile
+
+The default open verifies the tag before writing plaintext. Keeping a copy
+of the post-AAD state avoids repeating initialization. Experiment 167 stores
+that copy in the context. The packet format and known-answer vectors are
+unchanged.
+
+| Build | Context | Client configuration |
+|---|---:|---|
+| Host Make and default host CMake | 40 B | Leave `PLAQUE256_CTX_REPLAY` undefined |
+| `make m0` and Pico example | 104 B | Define `PLAQUE256_CTX_REPLAY` |
+| CMake with `PLAQUE256_CORTEX_M0=ON` | 104 B by default | Link the CMake target to inherit its setting |
+
+CMake offers `-DPLAQUE256_CTX_REPLAY=OFF` for the smaller context. Rebuild
+the library and all clients together. The extended profile exports
+`plaque256_r_*` symbols. Use the same public C names in either profile.
+See [context layout and ownership](SPEC.md#context-layout-and-ownership).
+
+**RAM trade-off.** For a nonempty default open through the packet wrapper,
+the stack fell from 224 to 160 B and the context grew from 40 to 104 B.
+The sum stayed at 264 B. Budget one private context per concurrent user.
+For paths that already used little stack, the larger context can increase
+total RAM. Caller buffers, optional workspace and interrupt frames are extra.
+
+### Modeled Cortex-M0 cycles per packet
+
+The baseline is experiment 165 rebased on v0.1.1 (`33efc7a`). The table
+uses aligned, disjoint buffers, 16 B of AAD and the fast multiplier model.
+Initialization of the key context is excluded.
+
+| Packet operation | 8 B | 64 B | 1,024 B |
+|---|---:|---:|---:|
+| Seal | 5,041 | 6,601 | 33,481 |
+| Open | 5,144 | 7,962 | 62,862 |
+| Open with workspace | 5,442 | 7,098 | 35,748 |
+| Open to private output | 5,273 | 6,847 | 33,937 |
+
+The largest observed stack writes were 144 B for direct library calls
+and 168 B for packet wrappers, including the null-workspace fallback.
+With Arm GCC 13.2.1 the complete library ELF used 4,088 B and the packet
+image used 4,092 B. These are separate link targets. Neither size includes
+the Pico SDK or USB harness. See the [full comparison](benchmarks/m0/experiment167.csv)
+and [test procedure](benchmarks/m0/README.md). Physical RP2040 timings
+for experiment 167 are pending.
+
+## Earlier builds
+
+### Experiment 165 on the v0.1.1 base
+
+This performance branch retains a 64-byte state after processing associated
+data. Default opening still authenticates before writing plaintext. Both
+states are cleared. The Thumb adapter selects the replay path before
+allocating a C stack frame for a missing workspace or in-place private open.
+
+The original 168-byte packet stack target is exceeded on nonempty default
+open. The Pico example reports that target separately from the experiment
+profile. With Arm GCC 13.2.1 the emulated packet stack peaks were 224 bytes
+for default open, 168 for open with a workspace and 152 for disjoint private
+open. The null-workspace fallback needs 232 bytes including its packet wrapper.
+The linked packet image occupies 4,092 bytes. These figures exclude caller
+buffers and interrupt stack use. See [the benchmark scripts](benchmarks/m0/README.md).
+
+### Maintenance release v0.1.1 (2026-12-21)
 
 `v0.1.1` keeps the `v0.1.0` algorithm, packet format and all 1,103 test
 vectors byte-identical. It is a maintenance release from review findings:
@@ -228,14 +304,44 @@ graph differs, so fresh on-board cycle counts may differ slightly. Re-run
 
 ## Buffer validation update
 
-With the overlap checks and Arm GCC 13.2.1, the full library test ELF uses
+At commit `8baf70f` with Arm GCC 13.2.1, the full library test ELF used
 4,692 bytes and the packet benchmark uses 4,148 bytes. Emulated stack writes
 for open, work and private remain 168, 160 and 160 bytes respectively.
 The board timings above predate this change. A new board run is pending.
 
-## Final test results
+### Experiment 160
 
-The two tables above preserve the original board runs. The release-candidate
+An empty message still authenticates the header and tag. Work and private
+now handle it directly without nesting an ordinary open. The Thumb take
+adapter uses a 16-byte frame. The full ARM library links 4,032 bytes and
+the packet image links 4,000 bytes. The SDK and USB harness are separate.
+
+With 16 bytes of AAD, emulated XIP and SRAM packet stack watermarks were
+168 / 160 / 160 bytes for open / work / private at 0, 8, 64 and 1,024 bytes.
+For empty work without scratch and empty private this saves 112 bytes.
+Nonempty private in-place and work without scratch still delegate to open
+and can exceed this budget. The cycle model predicts 0.06–3.68% savings
+over experiment 159 in the 16 packet cases. Board timings are pending.
+
+### Experiment 159
+
+The revised build shares the AAD absorption code and processes four words
+per iteration on the aligned message path. Take reuses private opening with
+additional capacity and alias checks. The eight-round core is unchanged.
+Both the seven-function test ELF and the separate packet benchmark link
+4,064 bytes with the Makefile and Arm GCC 13.2.1. The UF2 also contains
+the Pico SDK, USB serial support and the benchmark harness.
+
+For 8, 64 and 1,024 bytes with 16-byte AAD, the packet wrappers still use
+168 / 160 / 160 stack bytes for open / work / private. These are measurements
+of specific paths. Empty packets using the fallback reached 272 bytes in
+both builds. A Cortex-M0 zero-wait model predicts 0.81–5.46% fewer cycles
+across the twelve seal and opening cases compared with `8baf70f`. Actual
+RP2040 timings for experiment 159 are pending.
+
+## Historical release checks (6fa17c1)
+
+The experiment 157 and 158 tables preserve the original board runs. The release-candidate
 checks below were run on commit `6fa17c1bfce9f71d7908eb6f8c2804069af35a08`
 (`make test` and `make m0`). An emulated run cannot fill the physical board
 row.

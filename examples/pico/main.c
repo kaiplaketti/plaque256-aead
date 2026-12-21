@@ -1,4 +1,4 @@
-/* Experiment 158. Fixed public packets only. USB CDC, RP2040. */
+/* Experiment 167. Fixed public packets only. USB CDC, RP2040. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,12 +21,12 @@ typedef struct {
 } implementation;
 
 static const implementation algs[] = {
-    {"XIP-open", IMAGE_SIZE, 40, 0, 0, xip_init, xip_seal, xip_open_msg},
-    {"XIP-work", IMAGE_SIZE, 40, 1, 0, xip_init, xip_seal, xip_open_work},
-    {"XIP-private", IMAGE_SIZE, 40, 0, 0, xip_init, xip_seal, xip_open_private},
-    {"RAM-open", IMAGE_SIZE, 40, 0, 1, ram_init, ram_seal, ram_open_msg},
-    {"RAM-work", IMAGE_SIZE, 40, 1, 1, ram_init, ram_seal, ram_open_work},
-    {"RAM-private", IMAGE_SIZE, 40, 0, 1, ram_init, ram_seal, ram_open_private}};
+    {"XIP-open", IMAGE_SIZE, 104, 0, 0, xip_init, xip_seal, xip_open_msg},
+    {"XIP-work", IMAGE_SIZE, 104, 1, 0, xip_init, xip_seal, xip_open_work},
+    {"XIP-private", IMAGE_SIZE, 104, 0, 0, xip_init, xip_seal, xip_open_private},
+    {"RAM-open", IMAGE_SIZE, 104, 0, 1, ram_init, ram_seal, ram_open_msg},
+    {"RAM-work", IMAGE_SIZE, 104, 1, 1, ram_init, ram_seal, ram_open_work},
+    {"RAM-private", IMAGE_SIZE, 104, 0, 1, ram_init, ram_seal, ram_open_private}};
 extern const uint8_t known[];
 extern int probe(action, packet *, void *);
 static const unsigned lengths[] = {0, 8, 64, 1024};
@@ -35,7 +35,7 @@ static uint8_t ALIGNED key[32], ALIGNED iv[16], ALIGNED aad[16];
    output or temporary plaintext. Do not publish a buffer before success. */
 static uint8_t ALIGNED plain[1024], ALIGNED cipher[1024], ALIGNED out[1040];
 static uint8_t ALIGNED work[1040], ALIGNED mac[16];
-static uint8_t ALIGNED ctx[40], ALIGNED stack_area[4096];
+static uint8_t ALIGNED ctx[104], ALIGNED stack_area[4096];
 static unsigned hz, overhead;
 typedef struct {
     uint32_t min, avg;
@@ -121,8 +121,12 @@ static int valid_output(const implementation *a, unsigned n) {
 }
 /* Each operation gets a separate 4 KiB scratch stack, outside timing.
    Report the number of bytes from the top down to the deepest write. */
+static unsigned fallback_peak, inplace_peak;
 static int stack_probe(action f, packet *p, result *r) {
     for (unsigned fill = 0x5a; fill <= 0xa5; fill += 0x4b) {
+        /* Restore the in-place ciphertext before each stack fill. */
+        if (p->src == out && p->dst == out)
+            memcpy(out, cipher, p->n);
         memset(stack_area, fill, sizeof stack_area);
         if (probe(f, p, stack_area + sizeof stack_area))
             return 0;
@@ -138,7 +142,33 @@ static int stack_probe(action f, packet *p, result *r) {
     return 1;
 }
 
+/* Exercise the actual embedded seal and open paths outside timing. */
+static int verify_overlap(const implementation *a) {
+    const int shifts[] = {1, 8, -8};
+    for (unsigned i = 0; i < COUNT(shifts); ++i) {
+        packet p = request(a, 32, 1);
+        reset_buffers();
+        p.src = out + 8;
+        p.dst = out + 8 + shifts[i];
+        if (a->init(&p) || a->seal(&p) != -2 || a->open_msg(&p) != -2 ||
+            !all(out, sizeof out, 0xa5) || !all(work, sizeof work, 0xa5))
+            return 0;
+    }
+    if (a->open_msg == xip_open_private || a->open_msg == ram_open_private) {
+        packet p = request(a, 8, 1);
+        uint8_t *reserved[] = {ctx, iv, aad, mac};
+        for (unsigned i = 0; i < COUNT(reserved); ++i) {
+            p.dst = reserved[i];
+            if (a->init(&p) || a->open_msg(&p) != -2)
+                return 0;
+        }
+    }
+    return 1;
+}
+
 static int verify_one(const implementation *a, unsigned i) {
+    if (!verify_overlap(a))
+        return 0;
     for (unsigned j = 0; j < COUNT(lengths); j++) {
         unsigned n = lengths[j];
         const uint8_t *v = expected(j);
@@ -172,6 +202,20 @@ static int verify_one(const implementation *a, unsigned i) {
             dec.work = work;
         }
         reset_buffers();
+        if (n && i % 3 != 0) {
+            result extra = {0};
+            packet alt = dec;
+            alt.work = NULL;
+            alt.capacity = 0;
+            if (!a->workspace)
+                alt.src = out;
+            if (a->init(&alt) || !stack_probe(a->open_msg, &alt, &extra) ||
+                memcmp(out, plain, n) || !extra.touched || extra.touched > 168)
+                return 0;
+            unsigned *peak = a->workspace ? &fallback_peak : &inplace_peak;
+            if (*peak < extra.touched) *peak = extra.touched;
+            reset_buffers();
+        }
         if (a->init(&dec) || !stack_probe(a->open_msg, &dec, &times[i][j]) || !valid_output(a, n) ||
             memcmp(cipher, v, n) || memcmp(mac, v + n, 16))
             return 0;
@@ -211,12 +255,37 @@ static void report(void) {
         }
     }
 }
+static int seal_rows(void) {
+    for (unsigned i = 0; i < COUNT(algs); i += 3) {
+        const implementation *a = &algs[i];
+        for (unsigned j = 0; j < COUNT(lengths); ++j) {
+            unsigned n = lengths[j];
+            packet p = request(a, n, 0);
+            result r = {0};
+            const uint8_t *v = expected(j);
+            if (a->init(&p) || !stack_probe(a->seal, &p, &r))
+                return 0;
+            for (int cold = 1; cold >= 0; --cold) {
+                memset(cipher, 0xa5, n);
+                memset(mac, 0xa5, 16);
+                if (a->init(&p) || !series(a->seal, &p, cold, cold ? &r.cold : &r.warm) ||
+                    memcmp(cipher, v, n) || memcmp(mac, v + n, 16))
+                    return 0;
+            }
+            printf("SEAL %s %u B coldMin=%u coldAvg=%u warmMin=%u warmAvg=%u stack=%u\r\n",
+                   a->in_sram ? "RAM" : "XIP", n, (unsigned)r.cold.min, (unsigned)r.cold.avg,
+                   (unsigned)r.warm.min, (unsigned)r.warm.avg, r.touched);
+        }
+    }
+    return 1;
+}
 static int run(void) {
+    fallback_peak = inplace_peak = 0;
     overhead = calibrate();
     printf(
-        "\r\n=== 158 | RP2040 %u Hz | software AEAD open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
+        "\r\n=== 167 | RP2040 %u Hz | software AEAD seal/open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 155C | 158 open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 155C | 167 open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",
@@ -232,15 +301,22 @@ static int run(void) {
             return 0;
         }
     report();
-    /* Automatic stack cap check: no path may write below 168 B, at any size. */
-    unsigned peak = 0;
-    for (unsigned i = 0; i < COUNT(algs); ++i)
-        for (unsigned j = 0; j < COUNT(lengths); ++j)
-            if (times[i][j].touched > peak)
-                peak = times[i][j].touched;
-    printf("Peak stack=%u B | kernel=%u B | goals %s\r\n",
-           peak, IMAGE_SIZE, peak <= 168 && IMAGE_SIZE < 4096 ? "PASS" : "FAIL");
-    return peak <= 168 && IMAGE_SIZE < 4096;
+    if (!seal_rows()) return 0;
+    unsigned peak = fallback_peak > inplace_peak ? fallback_peak : inplace_peak;
+    printf("Fallback=%u B | in-place=%u B | private context=104 B outside stack\r\n",
+           fallback_peak, inplace_peak);
+    int ok = IMAGE_SIZE < 4096;
+    for (unsigned i = 0; i < COUNT(algs); ++i) {
+        for (unsigned j = 0; j < COUNT(lengths); ++j) {
+            unsigned used = times[i][j].touched;
+            unsigned cap = 168;
+            if (!used || used > cap) ok = 0;
+            if (used > peak) peak = used;
+        }
+    }
+    printf("Peak stack=%u B | kernel=%u B | 168 B target=%s | context profile=%s\r\n",
+           peak, IMAGE_SIZE, peak <= 168 ? "PASS" : "FAIL", ok ? "PASS" : "FAIL");
+    return ok;
 }
 int main(void) {
     stdio_init_all();
@@ -259,7 +335,7 @@ int main(void) {
     systick_hw->csr = 5;
     for (;;) {
         int ok = run();
-        printf("158 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
+        printf("167 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
         fflush(stdout);
         sleep_ms(3000);
     }

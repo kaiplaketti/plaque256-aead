@@ -27,6 +27,7 @@ map119:
 .Lfour:
     ldmia r0!, {r1-r4}
     subs r0, #16
+.Lfirst_loaded:
     @ row 65, A
     eors r1, r4
     subs r5, r6, #7

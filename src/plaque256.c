@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * PLAQUE-256, experiment 158. Small-stack profile with the 155C packet format.
+ * PLAQUE-256, experiment 165. Saved-state profile with the 155C packet format.
  */
 #include "plaque256.h"
 #include <stddef.h>
@@ -21,6 +21,15 @@
 typedef uint8_t B;
 typedef uint32_t W;
 extern void map119(W state[16]);
+#if defined(FAST_WIPE) && !defined(PORTABLE_WORDS)
+extern void plaque_wipe64(void *aligned_state);
+#else
+#define plaque_wipe64(state) wipe((state), 64)
+#endif
+#if defined(FAST_BUFFER_WIPE) && !defined(PORTABLE_WORDS)
+extern void plaque_wipe_buffer(void *ptr, W n);
+#define wipe plaque_wipe_buffer
+#else
 static void wipe(void *ptr, W n) {
     volatile B *b = (volatile B *)ptr;
 #if defined(__GNUC__) || defined(__clang__)
@@ -38,6 +47,7 @@ static void wipe(void *ptr, W n) {
         n--;
     }
 }
+#endif
 static void copy(B *dst, const B *src, W n) {
     while (n) {
         *dst++ = *src++;
@@ -92,18 +102,30 @@ int plaque256_init(plaque256_ctx *c, const B key[32], uint64_t used) {
     } else
 #endif
         copy(p, key, 32);
+#ifdef PLAQUE256_CTX_REPLAY
+    plaque_wipe64(c->replay);
+#endif
     c->used = used;
     return 0;
 }
+#if defined(FAST_INJECT) && !defined(PORTABLE_WORDS)
+extern void plaque_inject(B *s, const B *k);
+#define inject plaque_inject
+#else
 static void inject(B *s, const B *k) {
 #ifdef PORTABLE_WORDS
     for (W i = 0; i < 32; ++i)
         s[i + 32] ^= k[i];
 #else
-    for (W i = 0; i < 32; i += 4)
+    for (W i = 0; i < 32; i += 16) {
         put4(s + 32 + i, get4(s + 32 + i) ^ get4(k + i));
+        put4(s + 36 + i, get4(s + 36 + i) ^ get4(k + i + 4));
+        put4(s + 40 + i, get4(s + 40 + i) ^ get4(k + i + 8));
+        put4(s + 44 + i, get4(s + 44 + i) ^ get4(k + i + 12));
+    }
 #endif
 }
+#endif
 static void count_le(B *s, W value) {
 #ifdef PORTABLE_WORDS
     for (W i = 0; i < 4; ++i) {
@@ -115,6 +137,10 @@ static void count_le(B *s, W value) {
 #endif
     /* The high 32 bits of the 64-bit length are zero on this one-shot API. */
 }
+#if defined(FAST_SEED) && !defined(PORTABLE_WORDS)
+extern void plaque_seed(B *s, const B *k, const B *iv);
+#define seed plaque_seed
+#else
 static NOINLINE void seed(B *s, const B *k, const B *iv) {
 #ifdef PORTABLE_WORDS
     static const B magic[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x76, 0x32};
@@ -134,42 +160,90 @@ static NOINLINE void seed(B *s, const B *k, const B *iv) {
     else
         for (W i = 0; i < 12; i += 4)
             put4(s + 16 + i, get4(iv + i));
-    for (W i = 0; i < 32; i += 4)
-        put4(s + 32 + i, get4(k + i));
+    put4(s + 32, get4(k + 0));
+    put4(s + 36, get4(k + 4));
+    put4(s + 40, get4(k + 8));
+    put4(s + 44, get4(k + 12));
+    put4(s + 48, get4(k + 16));
+    put4(s + 52, get4(k + 20));
+    put4(s + 56, get4(k + 24));
+    put4(s + 60, get4(k + 28));
 #endif
 }
-static INLINE void setup(B *s, const B *k, const B *iv, const B *ad, W an) {
+#endif
+static INLINE void setup(B *s, const B *k, const B *iv) {
     seed(s, k, iv);
     transform(s, 0x71);
     transform(s, 0x72);
     inject(s, k);
-    W pos = 0;
+}
+/* Share the aligned and byte AAD paths. Keep map119 outside this frame. */
+static NOINLINE void absorb(B *s, const B *ad, W an) {
 #ifndef PORTABLE_WORDS
     if (!((uintptr_t)ad & 3u)) {
-        while (an >= 32) {
-            for (W i = 0; i < 32; i += 4)
-                put4(s + i, get4(s + i) ^ get4(ad + i));
-            transform(s, 0x73);
-            ad += 32;
-            an -= 32;
+        while (an >= 4) {
+            put4(s, get4(s) ^ get4(ad));
+            s += 4;
+            ad += 4;
+            an -= 4;
         }
     }
 #endif
-    while (an--) {
-        s[pos++] ^= *ad++;
-        if (pos == 32) {
-            transform(s, 0x73);
-            pos = 0;
-        }
+    while (an) {
+        *s++ ^= *ad++;
+        an--;
     }
-    s[pos] ^= 1;
-    transform(s, 0x74);
 }
-static INLINE W body(B *s, const B *src, W len, B *dst, int dec) {
-    W pos = 0;
+static INLINE void associated(B *s, const B *ad, W an) {
+    for (;;) {
+        absorb(s, ad, an < 32 ? an : 32);
+        if (an < 32)
+            break;
+        transform(s, 0x73);
+        ad += 32;
+        an -= 32;
+    }
+    s[an] ^= 1;
+}
 #ifndef PORTABLE_WORDS
+#ifdef BLOCK_ASM
+extern void plaque_block(B *s, const B *src, B *dst, int dec);
+#else
+static INLINE void message_word(B *s, const B *src, B *dst, W i, int dec) {
+    W in = get4(src + i), out = get4(s + i) ^ in;
+    put4(s + i, dec ? in : out);
+    put4(dst + i, out);
+}
+static NOINLINE void full_words(B *s, const B *src, B *dst, int dec) {
+    if (dec) {
+        message_word(s, src, dst, 0, 1);
+        message_word(s, src, dst, 4, 1);
+        message_word(s, src, dst, 8, 1);
+        message_word(s, src, dst, 12, 1);
+        message_word(s, src, dst, 16, 1);
+        message_word(s, src, dst, 20, 1);
+        message_word(s, src, dst, 24, 1);
+        message_word(s, src, dst, 28, 1);
+    } else {
+        message_word(s, src, dst, 0, 0);
+        message_word(s, src, dst, 4, 0);
+        message_word(s, src, dst, 8, 0);
+        message_word(s, src, dst, 12, 0);
+        message_word(s, src, dst, 16, 0);
+        message_word(s, src, dst, 20, 0);
+        message_word(s, src, dst, 24, 0);
+        message_word(s, src, dst, 28, 0);
+    }
+}
+#endif
+#endif
+static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify) {
+    W pos = 0;
+#ifdef PORTABLE_WORDS
+    (void)verify;
+#else
     /* During verification the next rate bytes are ciphertext (dec=1). */
-    if (!dst) {
+    if (dec && !dst && verify) {
         while (len >= 32) {
             if (!((uintptr_t)src & 3u)) {
                 for (W i = 0; i < 32; i += 4)
@@ -186,12 +260,14 @@ static INLINE W body(B *s, const B *src, W len, B *dst, int dec) {
     }
     if (!(((uintptr_t)src | (uintptr_t)dst) & 3u)) {
         while (len >= 32) {
-            for (W i = 0; i < 32; i += 4) {
-                W in = get4(src + i), out = get4(s + i) ^ in;
-                put4(s + i, dec ? in : out);
-                put4(dst + i, out);
-            }
+#ifdef BLOCK_ASM
+            plaque_block(s, src, dst, dec);
+#else
+            full_words(s, src, dst, dec);
+#endif
+#ifndef BLOCK_JOIN
             transform(s, 0x75);
+#endif
             len -= 32;
             src += 32;
             dst += 32;
@@ -217,7 +293,12 @@ static int overlaps(const void *w, W n, const void *p, W size) {
     uintptr_t x = (uintptr_t)w, y = (uintptr_t)p;
     return n && size && (x < y ? y - x < n : x - y < size);
 }
-static int conflict(const plaque256_ctx *c, const B *iv, const B *a, W an, const B *t,
+#ifdef SAVE_STATE
+static INLINE int conflict(
+#else
+static int conflict(
+#endif
+const plaque256_ctx *c, const B *iv, const B *a, W an, const B *t,
                     const B *dst, W n) {
     return overlaps(dst, n, c, sizeof(*c)) || overlaps(dst, n, iv, 12) ||
            overlaps(dst, n, a, an) || overlaps(dst, n, t, 16);
@@ -255,6 +336,9 @@ static int plaque256_finish(const B *s, const B *k, B *tag, const B *expected) {
 
     return 0;
 }
+#if defined(FAST_WIPE) && !defined(PORTABLE_WORDS)
+extern void plaque256_copyout(B *dst, const B *scratch, W n);
+#else
 static NOINLINE void plaque256_copyout(B *dst, const B *scratch, W n) {
 #ifndef PORTABLE_WORDS
     if (!(((uintptr_t)dst | (uintptr_t)scratch) & 3u)) {
@@ -268,18 +352,77 @@ static NOINLINE void plaque256_copyout(B *dst, const B *scratch, W n) {
 #endif
     copy(dst, scratch, n);
 }
-static INLINE int generic(const W *key, const B *iv, const B *ad, W an, const B *src, W n, B *dst,
-                          B *tag, const B *expected, B *scratch) {
+#endif
+static INLINE int generic(plaque256_ctx *ctx, const B *iv, const B *ad, W an, const B *src, W n, B *dst,
+                          B *tag, const B *expected, B *scratch, int verify_first) {
+    const W *key = ctx->key;
     W buf[16];
     B *s = (B *)buf;
     const B *k = (const B *)key;
-    /* With no workspace the first pass only authenticates. Only a
-       successful check permits a second pass that writes plaintext.
-       Work and private use the same one-pass path with different scratch. */
+#ifdef SAVE_STATE
+    /* Only verify-first open needs a second state. This function is inlined
+       with a constant verify_first, so the other routes need no copy. */
+#ifdef PLAQUE256_CTX_REPLAY
+    W *saved = ctx->replay;
+#else
+    W saved[16];
+#endif
+    setup(s, k, iv);
+    associated(s, ad, an);
+    transform(s, 0x74);
+    if (verify_first) {
+#if defined(FAST_WIPE) && !defined(PORTABLE_WORDS)
+        extern void plaque_snapshot(W *, const W *);
+        plaque_snapshot(saved, buf);
+#else
+        for (W i = 0; i < 16; ++i) saved[i] = buf[i];
+#endif
+    }
+    W pos = body(s, src, n, expected ? scratch : dst, expected != NULL, verify_first);
+    s[pos] ^= 1;
+    inject(s, k);
+    count_le(s + 32, an);
+    count_le(s + 40, n);
+    transform(s, 0x76);
+    transform(s, 0x77);
+    int rc = plaque256_finish(s, k, tag, expected);
+    if (verify_first) {
+        B *rate = (B *)saved;
+        if (!rc && n) {
+#ifdef SHORT_REPLAY
+            /* The last 1..32 bytes need only the current rate. No later
+               block reads the resulting state, even for an exact multiple. */
+            W prefix = (n - 1u) & ~31u;
+            if (prefix)
+                body(rate, src, prefix, dst, 1, 0);
+            src += prefix;
+            dst += prefix;
+            n -= prefix;
+            W i = 0;
+#ifdef WORD_TAIL
+#ifndef PORTABLE_WORDS
+            if (!(((uintptr_t)src | (uintptr_t)dst) & 3u))
+                for (; i + 3 < n; i += 4)
+                    put4(dst + i, get4(src + i) ^ get4(rate + i));
+#endif
+#endif
+            for (; i != n; ++i)
+                dst[i] = src[i] ^ rate[i];
+#else
+            body(rate, src, n, dst, 1, 0);
+#endif
+        }
+        plaque_wipe64(rate);
+    }
+#else
+    /* Only ordinary open needs a second pass. For n == 0 a null work
+       pointer is valid on every path. No message bytes are read or written. */
     int replay = 0, rc = 0;
     for (;;) {
-        setup(s, k, iv, ad, an);
-        W pos = body(s, src, n, (replay || !expected) ? dst : scratch, expected != NULL);
+        setup(s, k, iv);
+        associated(s, ad, an);
+        transform(s, 0x74);
+        W pos = body(s, src, n, (replay || !expected) ? dst : scratch, expected != NULL, verify_first);
         if (replay)
             break;
         s[pos] ^= 1;
@@ -289,15 +432,16 @@ static INLINE int generic(const W *key, const B *iv, const B *ad, W an, const B 
         transform(s, 0x76);
         transform(s, 0x77);
         rc = plaque256_finish(s, k, tag, expected);
-        if (!expected || rc || scratch || !n)
+        if (!verify_first || rc || !n)
             break;
         replay = 1;
     }
+#endif
     if (expected && !rc && scratch && scratch != dst)
         plaque256_copyout(dst, scratch, n);
     if (scratch && scratch != dst)
         wipe(scratch, n);
-    wipe(s, 64);
+    plaque_wipe64(s);
     return rc;
 }
 static NOINLINE int budget_ok(const plaque256_ctx *ctx, W an, W n) {
@@ -305,14 +449,14 @@ static NOINLINE int budget_ok(const plaque256_ctx *ctx, W an, W n) {
     return ctx->used <= PLAQUE256_MAX_USED - an - n;
 }
 static INLINE int process(plaque256_ctx *ctx, const B *iv, const B *ad, W an, const B *src, W n,
-                          B *dst, B *tag, const B *expected, B *scratch) {
+                          B *dst, B *tag, const B *expected, B *scratch, int verify_first) {
     if (!ctx || !iv || (!ad && an) || (!tag && !expected) || (n && (!src || !dst)))
         return -2;
     if (n && src != dst && overlaps(dst, n, src, n))
         return -2;
     if (!budget_ok(ctx, an, n))
         return -2;
-    int rc = generic(ctx->key, iv, ad, an, src, n, dst, tag, expected, scratch);
+    int rc = generic(ctx, iv, ad, an, src, n, dst, tag, expected, scratch, verify_first);
     if (!rc)
         ctx->used += (uint64_t)an + n;
     else
@@ -321,44 +465,66 @@ static INLINE int process(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
 }
 int plaque256_seal(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
                    B t[16]) {
-    return process(c, iv, a, an, s, n, d, t, NULL, NULL);
+    return process(c, iv, a, an, s, n, d, t, NULL, NULL, 0);
 }
-/* Shared open core, inlined into every public open entry. scratch == NULL
-   authenticates before writing plaintext (the default two-pass path); a
-   non-NULL scratch writes tentative plaintext in one pass. Every entry calls
-   this helper instead of nesting plaque256_open(), so those paths stay within
-   the 168 B stack cap. */
-static INLINE int plaque256_open_twopass(plaque256_ctx *c, const B *iv, const B *a, W an,
-                                         const B *s, W n, B *d, const B *t, B *scratch) {
-    return process(c, iv, a, an, s, n, d, NULL, t, scratch);
-}
+#if defined(SAVE_STATE) && defined(FAST_WIPE) && !defined(PORTABLE_WORDS)
+#define DISPATCH165
+#undef plaque256_open_work
+#define plaque256_open_work plaque_open_buffer
+__attribute__((used, externally_visible, nonnull(9)))
+#endif
 int plaque256_open_work(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
                         const B t[16], B *work, W capacity) {
+#ifndef DISPATCH165
     if (!work) {
         if (capacity)
             return -2;
-        return plaque256_open_twopass(c, iv, a, an, s, n, d, t, NULL);
+        if (n)
+            return process(c, iv, a, an, s, n, d, NULL, t, NULL, 1);
     }
+#endif
     if (n && (overlaps(work, n, d, n) || work_conflict(c, iv, a, an, s, n, t, work, capacity)))
         return -2;
-    return plaque256_open_twopass(c, iv, a, an, s, n, d, t, work);
+    return process(c, iv, a, an, s, n, d, NULL, t, work, 0);
 }
+#undef plaque256_open_work
+#ifndef PLAQUE256_THUMB_TAKE
 B *plaque256_open_take(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *work,
                        const B t[16], W capacity) {
-    if (!work || (n && work_conflict(c, iv, a, an, s, n, t, work, capacity)))
+    /* Take must reject exact aliasing too. Private checks partial overlap
+       and all metadata before writing tentative bytes to work. */
+    if (!work || capacity < n || (n && work == s))
         return NULL;
-    return plaque256_open_twopass(c, iv, a, an, s, n, work, t, work) == 0 ? work : NULL;
+    return plaque256_open_private(c, iv, a, an, s, n, work, t) == 0 ? work : NULL;
 }
+#endif
+#ifdef DISPATCH165
+__attribute__((used, externally_visible))
+#undef plaque256_open
+#define plaque256_open plaque_open_saved
+#endif
 int plaque256_open(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
                    const B t[16]) {
-    return plaque256_open_twopass(c, iv, a, an, s, n, d, t, NULL);
+#ifdef DISPATCH165
+    if (n && d && s == d && conflict(c, iv, a, an, t, d, n))
+        return -2;
+#endif
+    return process(c, iv, a, an, s, n, d, NULL, t, NULL, 1);
 }
 
+#undef plaque256_open
+#ifdef DISPATCH165
+#undef plaque256_open_private
+#define plaque256_open_private plaque_open_single
+__attribute__((used, externally_visible))
+#endif
 int plaque256_open_private(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n,
                            B *d, const B t[16]) {
     if (n && d && conflict(c, iv, a, an, t, d, n))
         return -2;
-    if (!s || !d || s == d || !n)
-        return plaque256_open_twopass(c, iv, a, an, s, n, d, t, NULL);
-    return plaque256_open_twopass(c, iv, a, an, s, n, d, t, d);
+#ifndef DISPATCH165
+    if (n && (!s || !d || s == d))
+        return process(c, iv, a, an, s, n, d, NULL, t, NULL, 1);
+#endif
+    return process(c, iv, a, an, s, n, d, NULL, t, d, 0);
 }

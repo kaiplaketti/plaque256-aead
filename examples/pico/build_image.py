@@ -1,4 +1,4 @@
-"""Link the experiment 158 entry points with the public sources, without SDK code."""
+"""Link the experiment 167 entry points with the public sources, without SDK code."""
 
 import hashlib
 from pathlib import Path
@@ -8,15 +8,16 @@ from elftools.elf.elffile import ELFFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GOLDEN = "8a04c948aaa9e5fc8b24a437d2a09f768716e1397c069f714c35dfbd5fe31fb6"
+GOLDEN = "d78bd583b2b5aa035ef18ad518060bcebfd185efc3f815aeca7dc9535ca644f3"
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
-def build(dest, compiler):
+def build(dest, compiler, extra=None):
     dest.mkdir(exist_ok=True, parents=True)
     elf = dest / "measured.elf"
     flags = [
         "-mcpu=cortex-m0plus",
+        "-DPLAQUE256_CTX_REPLAY",
         "-mthumb",
         "-std=c11",
         "-ffunction-sections",
@@ -25,6 +26,7 @@ def build(dest, compiler):
         "-fno-asynchronous-unwind-tables",
         "-Os",
         "-frename-registers",
+        "-fno-move-loop-invariants",
         "-fno-tree-loop-distribute-patterns",
         "-Iinclude",
         "-Wl,-e,seal",
@@ -36,10 +38,12 @@ def build(dest, compiler):
         [
             compiler,
             *flags,
+            *(extra if extra is not None else ["-DFAST_WIPE", "-DFAST_SEED", "-DFAST_INJECT","-DINJECT3","-DFAST_BUFFER_WIPE","-DBLOCK_ASM","-DBLOCK_JOIN","-DBLOCK_QUAD","-DBLOCK_KEEP","-DSAVE_STATE","-DSHORT_REPLAY","-DWORD_TAIL"]),
             *["-Wl,-u," + name for name in CALLS],
             "examples/pico/packet.c",
             "src/plaque256.c",
-            "src/arch/cortex_m0/plaque256_perm.s",
+            "src/arch/cortex_m0/plaque256_block.S",
+            "src/arch/cortex_m0/plaque256_ops.S",
             "-lgcc",
             "-o",
             str(elf),
@@ -53,6 +57,10 @@ def build(dest, compiler):
         blob = section.data()
         # Only internal PC-relative calls can be relocated by moving all bytes.
         for rel in image.get_section_by_name(".rel.image").iter_relocations():
+            if rel["r_info_type"] == 3:  # R_ARM_REL32, local Thumb dispatch
+                symbol = image.get_section_by_name(".symtab").get_symbol(rel["r_info_sym"])
+                if symbol.name in ("plaque_open_saved", "plaque_open_single", "plaque_open_buffer") and image.get_section(symbol["st_shndx"]).name == ".image":
+                    continue
             if rel["r_info_type"] != 10:  # R_ARM_THM_CALL
                 raise RuntimeError("unexpected relocation in position-independent image")
         offsets = {
@@ -62,9 +70,9 @@ def build(dest, compiler):
     digest = hashlib.sha256(blob).hexdigest()
     print(f"RP2040 packet image: {len(blob)} bytes, SHA-256 {digest}")
     print(
-        "Exact experiment 158 image"
+        "Exact experiment 167 image"
         if digest == GOLDEN
-        else "Compiler output differs from experiment 158. Measure this build separately."
+        else "Compiler output differs from experiment 167. Measure this build separately."
     )
     (dest / "measured.bin").write_bytes(blob)
     asm = [".syntax unified", ".cpu cortex-m0plus", ".thumb"]
