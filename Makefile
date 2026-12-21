@@ -27,6 +27,7 @@ build $(M0):
 build/%.o: src/%.c $(HDR) | build
 	$(CC) $(CPPFLAGS) $(INC) $(CFLAGS) $(WARN) -c $< -o $@
 build/libplaque256.a: build/plaque256.o build/plaque256_perm.o
+	rm -f $@
 	$(AR) rcs $@ $^
 
 check-python:
@@ -57,6 +58,7 @@ $(M0)/plaque256.o: src/plaque256.c $(HDR) | $(M0)
 $(M0)/perm.o: $(ASM) | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
 $(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o
+	rm -f $@
 	$(ARM_PREFIX)ar rcs $@ $^
 $(M0)/library.elf: $(M0)/libplaque256.a examples/pico/image.ld
 	$(ARM_CC) $(M0FLAGS) -nostdlib -Wl,-T,examples/pico/image.ld,--build-id=none,-z,noexecstack \

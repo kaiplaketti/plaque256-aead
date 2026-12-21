@@ -112,30 +112,65 @@ def full_api(b):
 
 
 def measured(b):
-    for k, iv, pt, ad, ct, tag in list(records(LEGACY))[-3:]:
+    packets = []
+    k, iv, pt, ad, ct, tag = list(records(LEGACY))[-3]
+    packets.append((k, iv, b"", ad, b"", bytes.fromhex("649819a70f82e998214fb470c5adddc5")))
+    packets.extend(list(records(LEGACY))[-3:])
+    for k, iv, pt, ad, ct, tag in packets:
         n = len(pt)
-        b.inputs(k, iv, pt, ad)
-        b.write(CT, ct)
+        b.inputs(k, iv, pt if n else b"\x00", ad)
+        if n:
+            b.write(CT, ct)
         b.write(TAG, tag)
         sizes = []
         for method in ("open_msg", "open_work", "open_private"):
-            work = WORK if method == "open_work" else 0
+            work = WORK if method == "open_work" and n else 0
+            src = CT if n else 0
+            dst = DST if n else 0
             b.write(
                 PACKET,
                 struct.pack(
-                    "<11I", CTX, KEY, IV, AD, CT, DST, TAG, len(ad), n, work, n if work else 0
+                    "<11I", CTX, KEY, IV, AD, src, dst, TAG, len(ad), n, work, n if work else 0
                 ),
             )
             assert b.call("init", PACKET) == 0
             used = []
             for fill in (0x5A, 0xA5):
-                b.write(DST, b"X" * n)
-                assert b.call(method, PACKET, fill=fill) == 0 and b.read(DST, n) == pt
+                if n:
+                    b.write(DST, b"X" * n)
+                    b.write(CT, ct)
+                b.write(TAG, tag)
+                rc = b.call(method, PACKET, fill=fill)
+                assert rc == 0 and (not n or b.read(DST, n) == pt)
                 used.append(b.watermark(fill))
             sizes.append(max(used))
-        if hashlib.sha256((OUT / "measured.bin").read_bytes()).hexdigest() == GOLDEN:
+        if n and hashlib.sha256((OUT / "measured.bin").read_bytes()).hexdigest() == GOLDEN:
             assert sizes == [168, 160, 160], (n, sizes)
+        assert max(sizes) <= 168, (n, sizes)
         print(f"RP2040 image: {n} B open/work/private PASS, stack writes {sizes} B")
+
+
+def empty_packet(b):
+    k, iv, pt, ad, ct, tag = list(records(LEGACY))[-3]
+    b.inputs(k, iv, pt, ad)
+    assert b.call("plaque256_init", CTX, KEY, 0, 0) == 0
+    base = (CTX, IV, AD, len(ad))
+    assert b.call("plaque256_seal", *base, 0, 0, 0, TAG) == 0
+    assert b.read(TAG, 16).hex() == "649819a70f82e998214fb470c5adddc5"
+    for bad in (False, True):
+        if bad:
+            b.write(TAG, b"X")
+        for method, dst, extra in (("open", 0, ()), ("open_work", 0, (0, 0)),
+                                   ("open_private", 0, ()), ("open_take", WORK, (0,))):
+            for fill in (0xA5, 0x5A):
+                rc = b.call("plaque256_" + method, *base, 0, 0, dst, TAG, *extra, fill=fill)
+                if method == "open_take":
+                    expected = 0 if bad else WORK
+                else:
+                    expected = 0xFFFFFFFF if bad else 0
+                assert rc == expected, (method, rc)
+                assert b.watermark(fill) <= 168, (method, b.watermark(fill))
+    print("Empty packet success/rejection <=168 B on all four open paths PASS")
 
 
 def permutation(b):
@@ -163,4 +198,5 @@ if __name__ == "__main__":
     board = Board(OUT / "library.elf")
     permutation(board)
     full_api(board)
+    empty_packet(board)
     measured(Board(OUT / "measured.elf"))

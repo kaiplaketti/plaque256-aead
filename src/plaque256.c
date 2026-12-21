@@ -323,30 +323,35 @@ int plaque256_seal(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *
                    B t[16]) {
     return process(c, iv, a, an, s, n, d, t, NULL, NULL);
 }
-static INLINE int open_impl(plaque256_ctx *c, const B *iv, const B *a, W an, const B *s, W n, B *d,
-                            const B *t, B *work) {
-    return process(c, iv, a, an, s, n, d, NULL, t, work);
+/* Shared open core, inlined into every public open entry. scratch == NULL
+   authenticates before writing plaintext (the default two-pass path); a
+   non-NULL scratch writes tentative plaintext in one pass. Every entry calls
+   this helper instead of nesting plaque256_open(), so those paths stay within
+   the 168 B stack cap. */
+static INLINE int plaque256_open_twopass(plaque256_ctx *c, const B *iv, const B *a, W an,
+                                         const B *s, W n, B *d, const B *t, B *scratch) {
+    return process(c, iv, a, an, s, n, d, NULL, t, scratch);
 }
 int plaque256_open_work(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
                         const B t[16], B *work, W capacity) {
     if (!work) {
         if (capacity)
             return -2;
-        return plaque256_open(c, iv, a, an, s, n, d, t);
+        return plaque256_open_twopass(c, iv, a, an, s, n, d, t, NULL);
     }
     if (n && (overlaps(work, n, d, n) || work_conflict(c, iv, a, an, s, n, t, work, capacity)))
         return -2;
-    return open_impl(c, iv, a, an, s, n, d, t, work);
+    return plaque256_open_twopass(c, iv, a, an, s, n, d, t, work);
 }
 B *plaque256_open_take(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *work,
                        const B t[16], W capacity) {
     if (!work || (n && work_conflict(c, iv, a, an, s, n, t, work, capacity)))
         return NULL;
-    return open_impl(c, iv, a, an, s, n, work, t, work) == 0 ? work : NULL;
+    return plaque256_open_twopass(c, iv, a, an, s, n, work, t, work) == 0 ? work : NULL;
 }
 int plaque256_open(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
                    const B t[16]) {
-    return open_impl(c, iv, a, an, s, n, d, t, NULL);
+    return plaque256_open_twopass(c, iv, a, an, s, n, d, t, NULL);
 }
 
 int plaque256_open_private(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n,
@@ -354,6 +359,6 @@ int plaque256_open_private(plaque256_ctx *c, const B iv[12], const B *a, W an, c
     if (n && d && conflict(c, iv, a, an, t, d, n))
         return -2;
     if (!s || !d || s == d || !n)
-        return plaque256_open(c, iv, a, an, s, n, d, t);
-    return open_impl(c, iv, a, an, s, n, d, t, d);
+        return plaque256_open_twopass(c, iv, a, an, s, n, d, t, NULL);
+    return plaque256_open_twopass(c, iv, a, an, s, n, d, t, d);
 }

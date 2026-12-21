@@ -94,6 +94,9 @@ def build(dest, compiler):
     # Embed the three original board packets independently of the library.
     blocks = (ROOT / "vectors/experiment_158.txt").read_text().strip().split("\n\n")[-3:]
     asm.extend(['.section .rodata.known,"a",%progbits', ".balign 4", ".global known", "known:"])
+    # Empty message with the same public key, nonce and 16-byte AAD.
+    empty = bytes.fromhex("649819a70f82e998214fb470c5adddc5")
+    asm.append(".byte " + ", ".join(str(x) for x in empty))
     for n, block in zip((8, 64, 1024), blocks):
         ct = bytes.fromhex(dict(line.split(" = ") for line in block.splitlines())["CT"])
         if len(ct) != n + 16:

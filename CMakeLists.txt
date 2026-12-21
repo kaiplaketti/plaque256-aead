@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(plaque256 VERSION 0.1.0 LANGUAGES C)
+project(plaque256 VERSION 0.1.1 LANGUAGES C)
 option(PLAQUE256_CORTEX_M0 "Select the ARMv6-M Thumb-1 core (use an ARM toolchain)" OFF)
 option(PLAQUE256_PORTABLE "Use explicit little-endian loads and stores" OFF)
 option(PLAQUE256_TESTS "Build host tests" OFF)

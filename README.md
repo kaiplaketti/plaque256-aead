@@ -179,7 +179,7 @@ make check-pico
 The output is `build/pico/pico_158.uf2`. Installing it replaces the program on
 the board. Connect while holding BOOTSEL, copy the UF2 to RPI-RP2 and open
 the USB CDC serial port. The program validates public fixtures and reports
-six XIP/SRAM variants, 18 timing rows and a final PASS or FAIL every three
+six XIP/SRAM variants, 24 timing rows and a final PASS or FAIL every three
 seconds. This focused example builds just the PLAQUE variants. The historical
 comparisons with other libraries are in the CSV files. The check-pico target
 checks the UF2 payload and runs one reporting loop with simulated SDK I/O
@@ -199,6 +199,32 @@ Thumb-1. Set `-DPLAQUE256_PORTABLE=ON` to force explicit little-endian word
 conversion on the host. [PlatformIO](library.json) selects only the two C99
 files for portability. Use `lib_deps = symlink://../plaque256-aead` in a
 neighboring project. Do not link both permutation backends together.
+
+## Maintenance release v0.1.1 (2026-12-21)
+
+`v0.1.1` keeps the `v0.1.0` algorithm, packet format and all 1,103 test
+vectors byte-identical. It is a maintenance release from review findings:
+
+- `plaque256_open_work` with a NULL workspace and `plaque256_open_private`
+  with an empty or exact in-place message now enter the shared internal
+  two-pass helper directly instead of nesting the public `plaque256_open()`.
+  This removes 272 B stack spikes so every open path stays within the 168 B
+  stack cap, including empty packets.
+- The static-archive recipes delete the previous `.a` before `ar rcs`, so a
+  rebuild can never inherit object files from another branch.
+- The Pico/Unicorn verification now measures and enforces the 168 B stack
+  watermark for 0 / 8 / 64 / 1,024 B messages on all six open paths, and the
+  Unicorn M0 suite additionally exercises empty-packet seal/open success,
+  rejection and stack use on all four open entry points. The packet wrappers
+  in the measurement image keep the same 168 B cap by sending empty or
+  in-place packets through the two-pass open path.
+- Version identifiers: `PLAQUE256_VERSION_*` macros in
+  [plaque256.h](include/plaque256.h), `library.json` and `CMakeLists.txt`.
+
+The recorded RP2040 board tables above remain `v0.1.0` measurements; this
+release changes no permutation, padding or tag computation, but the M0 call
+graph differs, so fresh on-board cycle counts may differ slightly. Re-run
+`make pico && make check-pico` on hardware before citing new numbers.
 
 ## Buffer validation update
 

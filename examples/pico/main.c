@@ -29,7 +29,7 @@ static const implementation algs[] = {
     {"RAM-private", IMAGE_SIZE, 40, 0, 1, ram_init, ram_seal, ram_open_private}};
 extern const uint8_t known[];
 extern int probe(action, packet *, void *);
-static const unsigned lengths[] = {8, 64, 1024};
+static const unsigned lengths[] = {0, 8, 64, 1024};
 static uint8_t ALIGNED key[32], ALIGNED iv[16], ALIGNED aad[16];
 /* No other core, interrupt handler, USB or DMA has access to the private
    output or temporary plaintext. Do not publish a buffer before success. */
@@ -97,11 +97,11 @@ static packet request(const implementation *a, unsigned n, int decrypt) {
                     mac,
                     16,
                     n,
-                    a->workspace ? work : NULL,
+                    a->workspace && n ? work : NULL,
                     a->workspace ? n : 0};
 }
 static const uint8_t *expected(unsigned j) {
-    static const unsigned offsets[] = {0, 24, 104};
+    static const unsigned offsets[] = {0, 16, 40, 120};
     return known + offsets[j];
 }
 static int all(const uint8_t *p, unsigned n, uint8_t v) {
@@ -161,7 +161,7 @@ static int verify_one(const implementation *a, unsigned i) {
         if (!all(out + n, 16, 0xa5) || !all(work + n, 16, 0xa5))
             return 0;
         mac[7] ^= 1;
-        if (a->workspace) {
+        if (n && a->workspace) {
             dec.capacity = n - 1;
             if (a->open_msg(&dec) != -2)
                 return 0;
@@ -232,7 +232,15 @@ static int run(void) {
             return 0;
         }
     report();
-    return 1;
+    /* Automatic stack cap check: no path may write below 168 B, at any size. */
+    unsigned peak = 0;
+    for (unsigned i = 0; i < COUNT(algs); ++i)
+        for (unsigned j = 0; j < COUNT(lengths); ++j)
+            if (times[i][j].touched > peak)
+                peak = times[i][j].touched;
+    printf("Peak stack=%u B | kernel=%u B | goals %s\r\n",
+           peak, IMAGE_SIZE, peak <= 168 && IMAGE_SIZE < 4096 ? "PASS" : "FAIL");
+    return peak <= 168 && IMAGE_SIZE < 4096;
 }
 int main(void) {
     stdio_init_all();
