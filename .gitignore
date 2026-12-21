@@ -11,5 +11,6 @@ __pycache__/
 *.su
 /cryptanalysis/koe159_verify
 /cryptanalysis/koe159_overnight
+/cryptanalysis/koe160_routing_boomerang
 cryptanalysis/*.log
 .DS_Store
