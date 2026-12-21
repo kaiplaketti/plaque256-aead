@@ -163,9 +163,11 @@ reported no later reversal. Warm Fast won from 0 B onward.
 | `open_work` | 512 B | 672 B |
 | `open_private` | 608 B | 736 B |
 
-The [serial log](benchmarks/rp2040_169.txt) contains 527 complete rows.
-The 800 B Fast 8 `open_work` timings are missing and left blank.
-The board summary and both points bracketing each crossover are intact.
+The [repeat run](benchmarks/rp2040_169.txt) contains all **528 measurements**
+from a single Pico run. All 16 crossover checks passed. Fast 8
+`open_work` at 800 B took 71,948 cycles with cold XIP and 35,572 with
+warm XIP. The 527 complete pairs of cold and warm minima in the earlier
+capture matched the repeat run.
 
 [Experiment 168](benchmarks/rp2040_168.csv) compares seven software
 builds. At 1,024 B with warm XIP, Fast 8 used 41,701 cycles for sealing

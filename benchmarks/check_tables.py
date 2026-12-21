@@ -133,10 +133,9 @@ def check_sweep():
         if key in data:
             raise ValueError(f"Duplicate row {key}")
         fields = ("cold_min", "cold_avg", "warm_min", "warm_avg")
-        if key == ("Fast8", "open_work", 800):
-            if row["status"] != "partial" or any(row[k] for k in fields):
-                raise ValueError("Keep the incomplete row unfilled")
-            continue
+        cold, cold_avg, warm, warm_avg = (int(row[k]) for k in fields)
+        if not (0 < cold <= cold_avg and 0 < warm <= warm_avg):
+            raise ValueError(f"Invalid cycles at {key}")
         if key in base:
             shared += 1
             if any(row[k] != base[key][k] for k in fields[::2]):
@@ -146,15 +145,19 @@ def check_sweep():
         if raw not in log or row["status"] != "ok":
             raise ValueError(f"Log mismatch at {key}")
         data[key] = row
-    if (len(rows), len(data), shared) != (528, 527, 48):
+    if (len(rows), len(data), shared) != (528, 528, 48):
         raise ValueError("Unexpected coverage")
+    if log.count("169 RESULT -> PASS") != 1 or "169 RESULT -> FAIL" in log:
+        raise ValueError("Expected one passing run")
+    if "RP2040 125000000 Hz | XIP | AAD=16 tag=16 | N=64 SysTick=2" not in log:
+        raise ValueError("Unexpected measurement settings")
     for op in ("seal", "open", "open_work", "open_private"):
         ends, cells = [], []
         for r in ("8", "12"):
             for temp in ("cold", "warm"):
                 col = temp + "_min"
                 gains = {n: int(data["Compact"+r, op, n][col]) - int(data["Fast"+r, op, n][col])
-                         for n in range(0, 1025, 32) if (r, op, n) != ("8", "open_work", 800)}
+                         for n in range(0, 1025, 32)}
                 first = min(n for n, gain in gains.items() if gain > 0)
                 summary = f"CROSS {r}r {op} {temp} first={first} stable={first}"
                 if summary not in log or any(gains[n] <= 0 for n in gains if n >= first):
@@ -175,7 +178,7 @@ def check_sweep():
                      for n in (8, 64, 1024) for op in ("seal", "open")]
             if label + " & " + " & ".join(cells) not in panel:
                 raise ValueError(f"Comparison table mismatch for {name} ({cache})")
-    print("168/169: 527 complete rows, 48 matched pairs, 16 crossover checks passed")
+    print("168/169: 528 complete rows, 48 matched pairs, 16 crossover checks passed")
 
 
 if __name__ == "__main__":
