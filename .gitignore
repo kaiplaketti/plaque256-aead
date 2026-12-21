@@ -13,5 +13,6 @@ __pycache__/
 /cryptanalysis/koe159_overnight
 /cryptanalysis/koe160_routing_boomerang
 /cryptanalysis/koe161_dyn_round
+/cryptanalysis/koe162_early_diffusion
 cryptanalysis/*.log
 .DS_Store
