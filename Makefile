@@ -9,14 +9,16 @@ WARN := -std=c99 -Wall -Wextra -Wpedantic
 INC := -DSAVE_STATE -DSHORT_REPLAY -DWORD_TAIL -Iinclude
 C_SRC := src/plaque256.c src/plaque256_perm.c
 HDR := include/plaque256.h include/j7.h
-ASM := src/arch/cortex_m0/plaque256_block.S src/arch/cortex_m0/plaque256_perm.s
+ASM := src/plaque256_m0.S
 M0 := build/m0
-M0FLAGS := $(INC) $(WARN) -Os -mcpu=cortex-m0 -mthumb -ffreestanding \
+# Host builds keep SAVE_STATE. Cortex-M0 C frames stay inside 168 B without
+# that snapshot. The Thumb-1 V2 permutation itself uses 16 B.
+M0FLAGS := -Iinclude $(WARN) -Os -mcpu=cortex-m0 -mthumb -ffreestanding \
            -frename-registers -fno-tree-loop-distribute-patterns -fno-move-loop-invariants
 SAN := -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined \
        -fno-sanitize-recover=all -fno-pie -no-pie
-LWC := vectors/LWC_AEAD_KAT_256_96.txt
-FIX := vectors/experiment_158.txt
+LWC := vectors/LWC_AEAD_KAT_256_96_v020_normal.txt
+FIX := vectors/LWC_AEAD_KAT_256_96_v020_extra_safe.txt
 
 .PHONY: all test check-python normal portable sanitize m0 measured pico clean
 all: build/libplaque256.a
@@ -42,8 +44,8 @@ build/san_%: tests/test_%.c $(C_SRC) $(HDR) | build
 
 define run_suite
 	build/$(1)_aead
-	build/$(1)_kat $(LWC) 1089
-	build/$(1)_kat $(FIX) 14
+	build/$(1)_kat $(LWC) 1089 8
+	build/$(1)_kat $(FIX) 1089 12
 endef
 normal: build/test_aead build/test_kat
 	$(call run_suite,test)
@@ -53,23 +55,22 @@ sanitize: build/san_aead build/san_kat
 	$(call run_suite,san)
 test: check-python normal portable sanitize
 
-OPSFLAGS := -DPLAQUE256_CTX_REPLAY -DSAVE_STATE -DSHORT_REPLAY -DWORD_TAIL -DFAST_WIPE -DFAST_SEED -DFAST_INJECT -DINJECT3 -DFAST_BUFFER_WIPE -DBLOCK_ASM -DBLOCK_JOIN -DBLOCK_QUAD -DBLOCK_KEEP
-$(M0)/ops.o: src/arch/cortex_m0/plaque256_ops.S src/arch/cortex_m0/replay_names.h | $(M0)
-	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(OPSFLAGS) -c $< -o $@
 $(M0)/plaque256.o: src/plaque256.c $(HDR) | $(M0)
-	$(ARM_CC) $(M0FLAGS) -DPLAQUE256_THUMB_TAKE $(OPSFLAGS) -c $< -o $@
-$(M0)/perm.o: $(ASM) | $(M0)
-	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(OPSFLAGS) -c $< -o $@
-$(M0)/take.o: src/arch/cortex_m0/plaque256_take_entry.S src/arch/cortex_m0/plaque256_take.s src/arch/cortex_m0/replay_names.h | $(M0)
-	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(OPSFLAGS) -c $< -o $@
-$(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o $(M0)/take.o $(M0)/ops.o
+	$(ARM_CC) $(M0FLAGS) $(CORE_FLAGS) -DPLAQUE256_THUMB_TAKE -c $< -o $@
+$(M0)/perm.o: $(ASM) src/plaque256_rounds.inc src/arch/cortex_m0/plaque256_fast.inc | $(M0)
+	$(ARM_CC) -mcpu=cortex-m0 -mthumb $(CORE_FLAGS) -c $< -o $@
+$(M0)/take.o: src/arch/cortex_m0/plaque256_take.s | $(M0)
+	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
+$(M0)/ops.o: src/arch/cortex_m0/plaque256_ops.S | $(M0)
+	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
+$(M0)/libplaque256.a: $(M0)/plaque256.o $(M0)/perm.o $(M0)/take.o $(PACKET_OBJ)
 	rm -f $@
 	$(ARM_PREFIX)ar rcs $@ $^
 $(M0)/library.elf: $(M0)/libplaque256.a examples/pico/image.ld
-	$(ARM_CC) $(M0FLAGS) -nostdlib -Wl,-e,plaque256_r_seal,-T,examples/pico/image.ld,--build-id=none,-z,noexecstack \
+	$(ARM_CC) $(M0FLAGS) -nostdlib -Wl,-T,examples/pico/image.ld,--build-id=none,-z,noexecstack \
 	  -Wl,--whole-archive $< -Wl,--no-whole-archive -lgcc -o $@
 measured: | $(M0)
-	$(PYTHON) -B examples/pico/build_image.py $(M0) $(ARM_CC)
+	$(PYTHON) -B examples/pico/build_image.py $(M0) $(ARM_CC) $(IMAGE_FLAGS)
 m0: $(M0)/library.elf measured
 	$(ARM_PREFIX)size $(M0)/library.elf $(M0)/measured.elf $(M0)/perm.o
 	$(PYTHON) -B tests/test_m0.py $(M0)
@@ -84,3 +85,41 @@ check-pico:
 
 clean:
 	$(RM) -r build
+
+.PHONY: m0-fast m4 rv32
+m0-fast:
+	$(MAKE) m0 M0=build/m0-fast CORE_FLAGS=-DPLAQUE256_M0_FAST IMAGE_FLAGS=--fast PACKET_OBJ=build/m0-fast/ops.o
+
+RV_PREFIX ?= riscv64-unknown-elf-
+PLAQUE256_RV_ARCH ?= rv32im_zbb
+m4: CROSS := $(ARM_PREFIX)
+m4: ISA := -mcpu=cortex-m4 -mthumb
+m4: CORE := src/plaque256_m4.S
+m4: DEST := build/m4
+rv32: CROSS := $(RV_PREFIX)
+rv32: ISA := -march=$(PLAQUE256_RV_ARCH) -mabi=ilp32
+rv32: CORE := src/plaque256_rv32.S
+rv32: DEST := build/$(PLAQUE256_RV_ARCH)
+m4 rv32: $(HDR) src/plaque256.c src/plaque256_rounds.inc
+	mkdir -p $(DEST)
+	$(CROSS)gcc $(ISA) $(WARN) $(INC) -Os -ffreestanding -c src/plaque256.c -o $(DEST)/aead.o
+	$(CROSS)gcc $(ISA) -c $(CORE) -o $(DEST)/perm.o
+	rm -f $(DEST)/libplaque256.a
+	$(CROSS)ar rcs $(DEST)/libplaque256.a $(DEST)/aead.o $(DEST)/perm.o
+	$(CROSS)size $(DEST)/libplaque256.a
+
+ifeq ($(PLAQUE256_CORTEX_M4),ON)
+.DEFAULT_GOAL := m4
+endif
+ifeq ($(PLAQUE256_RISCV32),ON)
+.DEFAULT_GOAL := rv32
+endif
+
+.PHONY: check-m4 check-rv32
+check-m4: m4
+	$(ARM_CC) -mcpu=cortex-m4 -mthumb -nostdlib -Wl,-T,examples/pico/image.ld,--build-id=none,-z,noexecstack \
+	    -Wl,--whole-archive build/m4/libplaque256.a -Wl,--no-whole-archive -lgcc -o build/m4/library.elf
+	$(PYTHON) -B tests/test_m0.py build/m4 --m4
+
+check-rv32: rv32
+	$(PYTHON) -B tests/test_rv32.py build/$(PLAQUE256_RV_ARCH) $(PLAQUE256_RV_ARCH) $(RV_PREFIX)gcc
