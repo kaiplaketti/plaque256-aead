@@ -92,18 +92,23 @@ def build(dest, compiler):
                 ]
             )
             header.append(f"int {label}(packet *);")
-    # Embed the three original board packets independently of the library.
-    blocks = (ROOT / "vectors/experiment_158.txt").read_text().strip().split("\n\n")[-3:]
+    # Embed v0.2.0 normal-profile packets for the measured opening paths.
+    sys.path.insert(0, str(ROOT / "ref"))
+    from plaque256_ref import seal
+
+    key = bytes(range(32))
+    nonce = bytes(range(12))
+    ad = bytes(range(16))
     asm.extend(['.section .rodata.known,"a",%progbits', ".balign 4", ".global known", "known:"])
-    # Empty message with the same public key, nonce and 16-byte AAD.
-    empty = bytes.fromhex("649819a70f82e998214fb470c5adddc5")
-    asm.append(".byte " + ", ".join(str(x) for x in empty))
-    for n, block in zip((8, 64, 1024), blocks):
-        ct = bytes.fromhex(dict(line.split(" = ") for line in block.splitlines())["CT"])
-        if len(ct) != n + 16:
+    empty_ct, empty_tag = seal(key, nonce, ad, b"", "normal")
+    asm.append(".byte " + ", ".join(str(x) for x in empty_tag))
+    for n in (8, 64, 1024):
+        ct, tag = seal(key, nonce, ad, bytes(i & 255 for i in range(n)), "normal")
+        blob = ct + tag
+        if len(blob) != n + 16:
             raise ValueError("unexpected board packet size")
-        for start in range(0, len(ct), 16):
-            asm.append(".byte " + ", ".join(str(x) for x in ct[start : start + 16]))
+        for start in range(0, len(blob), 16):
+            asm.append(".byte " + ", ".join(str(x) for x in blob[start : start + 16]))
     asm.append('.section .note.GNU-stack,"",%progbits')
     (dest / "kernels.s").write_text("\n".join(asm) + "\n")
     (dest / "kernels.h").write_text("\n".join(header) + "\n")

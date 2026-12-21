@@ -2,10 +2,11 @@
 
 **PLAKETTI-256** in Finnish · Experimental authenticated encryption with associated data (AEAD) · MIT
 
-This repository publishes the packet format and implementations measured in
-experiments 157 and 158 on Raspberry Pi Pico. It provides a C99 library, a
-Thumb-1 backend for Cortex-M0/M0+, a short Python model and reproducible
-known-answer tests.
+This branch implements the `v0.2.0` packet format: V2 countdown rounds,
+an initialization ARX pre-mix, and separate `normal` (8) and `extra_safe`
+(12) profiles. It provides a C99 library, a short Python model and
+reproducible known-answer tests. The historical Pico tables remain from
+experiments 157 and 158.
 
 > **Research software for public test data.** The project has no established
 > security level. The number 256 identifies the key length. Use a reviewed,
@@ -15,7 +16,7 @@ known-answer tests.
 
 | Key | Nonce | Detached tag | State | Rate / capacity | Permutation |
 |---:|---:|---:|---:|---:|---|
-| 256 bits | 96 bits | 128 bits | 512 bits | 256 / 256 bits | map119, 8 rounds |
+| 256 bits | 96 bits | 128 bits | 512 bits | 256 / 256 bits | V2 countdown, 8 or 12 rounds |
 
 The duplex construction uses a Feistel-style ADD/XOR row update with data-selected
 rotations of eight de Bruijn words. The [specification](SPEC.md) defines every
@@ -29,6 +30,7 @@ host suite needs no third-party Python packages.
 ```sh
 make                 # build/libplaque256.a
 make test            # Python, C99, explicit byte order and ASan/UBSan
+                     # both normal (8) and extra_safe (12) v0.2.0 corpora
 ```
 
 The Cortex-M0 target also needs Arm GNU Toolchain and two Python packages.
@@ -277,9 +279,9 @@ behavior. It establishes no cryptographic security level.
 
 ## Future work and cryptanalysis
 
-PLAQUE-256 `v0.1.0` is released in its original eight-round form for independent
-cryptanalysis. Whether the findings support the design or reveal its limits,
-they will guide development of `v0.2.0` and later releases.
+The `v0.2.0` implementation status is in [ROADMAP_v0.2.0.md](ROADMAP_v0.2.0.md).
+PLAQUE-256 `v0.1.0` remains the historical eight-round release for independent
+cryptanalysis.
 
 The [Experiment 159 cryptanalysis report](CRYPTANALYSIS.md) and
 reproducible OpenMP test suite in `cryptanalysis/` record cube-summation,

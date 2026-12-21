@@ -1,8 +1,9 @@
 # PLAQUE-256 / PLAKETTI-256 packet specification
 
-This document fixes the eight-round ADD/XOR packet format used by experiments
-157 and 158. The C and Thumb-1 backends implement the same map. The Python
-model is an independent executable description. All examples use public data.
+This document fixes the `v0.2.0` packet format. The default `normal` profile
+uses eight countdown rounds. The `extra_safe` profile uses twelve. The C99
+library and the Python model implement the same map. All examples use public
+data. Historical `v0.1.0` board measurements remain in the appendices.
 
 ## 1. Inputs and outputs
 
@@ -26,17 +27,18 @@ Seal returns the pair `(C, tag)`. Open returns M exactly when the recomputed
 tag equals the supplied 16 bytes. Otherwise it returns failure. The KAT file
 uses `CT = C || tag`. There is no implicit nonce, length header or AAD in CT.
 
-## 2. The 512-bit map119 permutation
+## 2. The 512-bit V2 countdown permutation
 
 Read S as sixteen little-endian 32-bit words. Write them in row-major order
 as `X[j,h]`, where j and h range from 0 to 3. In particular,
-`S[4*(4*j+h):4*(4*j+h)+4] = LE32(X[j,h])`. Perform exactly eight rounds.
+`S[4*(4*j+h):4*(4*j+h)+4] = LE32(X[j,h])`. The `normal` profile performs
+eight rounds with countdown index `r = 7,6,5,4,3,2,1,0`. The `extra_safe`
+profile performs twelve rounds with `r = 11,10,9,8,7,6,5,4,3,2,1,0`.
 Serialize the final matrix in the same order.
 
 All word products and sums are reduced modulo `2^32`. Shifts are logical.
-Each T word is a cyclic binary de Bruijn sequence of order five. Its 32 cyclic
-windows of width five contain each five-bit value once. Hexadecimal words
-below are numeric values, in order from round 0 to round 7.
+Each T word is a cyclic binary de Bruijn sequence of order five. Hexadecimal
+words below are numeric values. Round `r` selects `T[r mod 8]`.
 
 ```text
 T = [077cb531, fb98b520, a360ae4f, 65a9f710,
@@ -44,75 +46,80 @@ T = [077cb531, fb98b520, a360ae4f, 65a9f710,
 phi = 9e3779b9
 ```
 
-For word x, compute `m = (phi * x) mod 2^32`, then `i = floor(m / 2^27)`.
-Define `L(r,x) = ROR32(T[r], i)`. Rotation by zero leaves its input unchanged.
-The mask on the left shift in C keeps its count between 0 and 31.
+### Initialization pre-mix
+
+Immediately after the 64-byte state is loaded, and before the first
+`step(0x71)`, apply the eight-word ARX pre-mix for every `k` in `0..7`:
+
+```text
+w[k] = (w[k] + ROR32(w[k+8], 13)) mod 2^32
+```
+
+The pre-mix is part of initialization. It is not repeated inside later
+`map119` calls.
 
 ### Row updates and routing
 
-Round r uses the following four assignments in order on every row j. The
-right side always uses the latest value. The row constants are decimal.
+Round `r` uses the V2 assignments in order on every row `j`. The right side
+always uses the latest value. The row constants are decimal.
+`rc = 65 + 4*r + j` and `k_{r,j} = T[r mod 8] + phi * rc`.
+The rotation index is `i(x) = floor(((phi * (x XOR rc)) mod 2^32) / 2^27)`.
 
 ```text
 (a, b, c, d) = X[j,0..3]
-a = a XOR d XOR (65 + 4*r + j)
-b = (b + L(r,a)) mod 2^32
+a = a XOR d XOR rc
+b = (b + ROR32(k_{r,j} + a + d, i(a))) mod 2^32
 c = c XOR b
-d = d XOR L(r,c)
+d = d XOR ROR32(k_{r,j} + c + a, i(c))
 Y[j,0..3] = (a, b, c, d)
 ```
 
-Route all sixteen outputs simultaneously, including after round 7.
+Route all sixteen outputs simultaneously after every round, including the
+last countdown round `r = 0`.
 
 ```text
 X_next[j,h] = Y[(j+h) mod 4, (h+1) mod 4]
 ```
 
-This Feistel-style update uses addition, rotation and XOR with an additional
-multiply for index selection. The C and assembly schedules group four rounds
-at a time. Row numbering above is logical and applies to both schedules.
+This is the same order-8 routing `P(j,h)` as `v0.1.0`: `P^4(j,h) = ((j+2) mod 4, h)`
+and `P^8` is the identity. The `v0.2.0` C99 schedule applies the logical row
+update and then writes the routed words back in order.
 
-### Why the C implementation shifts the second pass by two rows
+### Permutation test vectors
 
-Let P map an output position to the source position read by the routing
-step. All indices below are modulo 4. Since P(j,h) = (j+h,h+1), four
-applications restore the column and add h + (h+1) + (h+2) + (h+3) = 4h+6
-to the row. Thus **P⁴(j,h) = ((j+2) mod 4, h)** and P⁸ is the identity.
-This describes the wiring alone, excluding the row arithmetic.
+These vectors apply the countdown permutation only. They do not include the
+initialization pre-mix. For a zero input block the serialized 64 output bytes
+are:
 
-The C schedule leaves the words in their physical slots between passes.
-Physical row j then represents logical row (j+2) mod 4. This shift commutes
-with P, and the same row operation applies everywhere except for its row
-constant. For rounds r = 4 through 7 the constant in slot j is therefore
-`65 + 4*r + ((j+2) mod 4)`. Round 4 uses `83, 84, 81, 82`, and each
-subsequent group adds four. The second pass restores the original layout
-without a separate buffer shuffle.
-
-The 155C Thumb-1 schedule compensates for P⁴ in the stores. Each word's
-last write in a four-round pass targets the opposite half of the 16-word
-state (row j moves to (j+2) mod 4). This cancels the two-row shift, so
-the second pass can add 16 to each first-pass row constant. The C99
-schedule instead shifts the row constants as shown above.
-
-### Permutation test vector
-
-For a zero input block the serialized 64 output bytes are
-
+`normal` (8 rounds):
 ```text
-64ee1a6160ccf50a30c59b33ff488f571c88c553ed5d669ee4293d4775d37dc7
-f3301cb9d847f54111c551a3983cb1d969ded7dfc44cec82f19dc0643517f09f
+7e0743f0c25a6e54cd646505b50802189c0c0c3b9bce05c2acaab83d03f90ebb
+945e3d2de827e593c75ebfa6b708c1e24427f3a4fe4f7a3ad4ce37bbfadc4101
+```
+
+`extra_safe` (12 rounds):
+```text
+7883f04daa0c13707228f48491f10321b624c1b0a44bfbf76c93f710aba6ed53
+2299551ecf91015501e046b262e859f430a79194a137a753ccd016e5b62c5508
 ```
 
 ## 3. Duplex processing
 
 Define `step(d)` to XOR byte d into S[60], then replace all of S with
-`map119(S)`. Every step invokes all eight rounds. The domain markers below
-are hexadecimal bytes. `zeros(k)` means k zero bytes.
+the profile permutation. Every step invokes either eight or twelve countdown
+rounds. The domain markers below are hexadecimal bytes. `zeros(k)` means k
+zero bytes.
+
+| Profile | Rounds | Domain literal | Literal bytes |
+|---|---:|---|---|
+| `normal` | 8 | `J7077-v3` | `4a 37 30 37 37 2d 76 33` |
+| `extra_safe` | 12 | `J7077-x3` | `4a 37 30 37 37 2d 78 33` |
 
 ### Initialization and associated data
 
 ```text
-S = ASCII("J7077-v2") || zeros(8) || N || zeros(4) || K
+S = ASCII(domain) || zeros(8) || N || zeros(4) || K
+pre-mix: w[k] += ROR32(w[k+8], 13) for k = 0..7
 step(0x71)
 step(0x72)
 S[32:64] ^= K
@@ -127,8 +134,9 @@ S[p] ^= 0x01
 step(0x74)
 ```
 
-The eight literal prefix bytes are `4a 37 30 37 37 2d 76 32`. They preserve
-wire compatibility with J7. There is no terminating zero in the literal.
+The eight literal prefix bytes select the profile. There is no terminating
+zero in either literal. The default C API uses `normal`. `extra_safe` is
+selected by `plaque256_init_extra_safe` or `plaque256_init_ex(..., 12)`.
 
 ### Message
 
@@ -162,13 +170,17 @@ tag = S[32:48] XOR K[0:16]
 
 The padding byte is always applied, including when input is empty or ends
 on a 32-byte boundary. Then p is zero. The upper length bytes are zero for
-this API. Sealing takes `5 + floor(a/32) + floor(n/32)` calls to map119.
+this API. Sealing takes `5 + floor(a/32) + floor(n/32)` calls to the
+profile permutation.
 
 ## 4. API behavior
 
 The format is independent of buffer placement and the local usage counter.
 
-- Initialize a context with a key and an existing usage count. The local
+- Initialize a context with a key, an existing usage count and a profile.
+  The stored round count is 8 or 12. Compile with
+  `-DPLAQUE256_DEFAULT_ROUNDS=12`, `-DPLAQUE256_ONLY_NORMAL` or
+  `-DPLAQUE256_ONLY_EXTRA_SAFE` for a single-profile build. The local
   byte budget is `2^50 − 1`. A successful seal or open adds a+n once.
   A failed call does not increment the count. The budget is an implementation
   limit. It does not quantify security or manage nonces or replay.

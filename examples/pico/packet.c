@@ -4,7 +4,7 @@
 #define API __attribute__((noinline, used, externally_visible))
 #define ARGS p->iv, p->aad, p->an, p->src, p->n, p->dst, p->tag
 #include "plaque256.h"
-_Static_assert(sizeof(plaque256_ctx) == 40, "PLAQUE context");
+_Static_assert(sizeof(plaque256_ctx) == 48, "PLAQUE context");
 API int init(packet *p) {
     return plaque256_init(p->ctx, p->key, 0);
 }

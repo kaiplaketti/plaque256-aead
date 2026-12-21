@@ -6,17 +6,19 @@ ARM_CC := $(ARM_PREFIX)gcc
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 CFLAGS ?= -O2
 WARN := -std=c99 -Wall -Wextra -Wpedantic
-INC := -Iinclude
+INC := -DSAVE_STATE -DSHORT_REPLAY -DWORD_TAIL -Iinclude
 C_SRC := src/plaque256.c src/plaque256_perm.c
 HDR := include/plaque256.h include/j7.h
 ASM := src/arch/cortex_m0/plaque256_perm.s
 M0 := build/m0
-M0FLAGS := $(INC) $(WARN) -Os -mcpu=cortex-m0 -mthumb -ffreestanding \
+# Host builds keep SAVE_STATE. Cortex-M0 C frames stay inside 168 B without
+# that snapshot. The Thumb-1 V2 permutation itself uses 20 B.
+M0FLAGS := -Iinclude $(WARN) -Os -mcpu=cortex-m0 -mthumb -ffreestanding \
            -frename-registers -fno-tree-loop-distribute-patterns -fno-move-loop-invariants
 SAN := -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined \
        -fno-sanitize-recover=all -fno-pie -no-pie
-LWC := vectors/LWC_AEAD_KAT_256_96.txt
-FIX := vectors/experiment_158.txt
+LWC := vectors/LWC_AEAD_KAT_256_96_v020_normal.txt
+FIX := vectors/LWC_AEAD_KAT_256_96_v020_extra_safe.txt
 
 .PHONY: all test check-python normal portable sanitize m0 measured pico clean
 all: build/libplaque256.a
@@ -41,8 +43,8 @@ build/san_%: tests/test_%.c $(C_SRC) $(HDR) | build
 
 define run_suite
 	build/$(1)_aead
-	build/$(1)_kat $(LWC) 1089
-	build/$(1)_kat $(FIX) 14
+	build/$(1)_kat $(LWC) 1089 8
+	build/$(1)_kat $(FIX) 1089 12
 endef
 normal: build/test_aead build/test_kat
 	$(call run_suite,test)
@@ -54,7 +56,7 @@ test: check-python normal portable sanitize
 
 $(M0)/plaque256.o: src/plaque256.c $(HDR) | $(M0)
 	$(ARM_CC) $(M0FLAGS) -DPLAQUE256_THUMB_TAKE -c $< -o $@
-$(M0)/perm.o: $(ASM) | $(M0)
+$(M0)/perm.o: src/arch/cortex_m0/plaque256_perm.s | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@
 $(M0)/take.o: src/arch/cortex_m0/plaque256_take.s | $(M0)
 	$(ARM_CC) -mcpu=cortex-m0 -mthumb -c $< -o $@

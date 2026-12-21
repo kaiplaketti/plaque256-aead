@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * PLAQUE-256, experiment 160. Small-stack profile with the 155C packet format.
+ * PLAQUE-256 v0.2.0. V2 countdown profiles with the 155C packet format.
  */
 #include "plaque256.h"
 #include <stddef.h>
@@ -20,7 +20,7 @@
 
 typedef uint8_t B;
 typedef uint32_t W;
-extern void map119(W state[16]);
+extern void map119(W state[16], unsigned rounds);
 static void wipe(void *ptr, W n) {
     volatile B *b = (volatile B *)ptr;
 #if defined(__GNUC__) || defined(__clang__)
@@ -50,7 +50,7 @@ void plaque256_forget(plaque256_ctx *c) {
 }
 
 /* s always points at the aligned W[16] state owned by generic(). */
-static INLINE void transform(B *s, B mark) {
+static INLINE void transform(B *s, B mark, unsigned rounds) {
     s[60] ^= mark;
 #ifdef PORTABLE_WORDS
     /* Map the wire bytes to little-endian numeric words on any host. */
@@ -59,12 +59,12 @@ static INLINE void transform(B *s, B mark) {
         const B *q = s + 4 * j;
         state[j] = (W)q[0] | (W)q[1] << 8 | (W)q[2] << 16 | (W)q[3] << 24;
     }
-    map119(state);
+    map119(state, rounds);
     for (unsigned j = 0; j < 64; ++j)
         s[j] = (B)(state[j / 4] >> (8 * (j % 4)));
     wipe(state, sizeof(state));
 #else
-    map119((W *)s);
+    map119((W *)s, rounds);
 #endif
 }
 #ifndef PORTABLE_WORDS
@@ -78,9 +78,19 @@ static INLINE void put4(B *p, W x) {
     __builtin_memcpy(__builtin_assume_aligned(p, 4), &x, 4);
 }
 #endif
-int plaque256_init(plaque256_ctx *c, const B key[32], uint64_t used) {
+int plaque256_init_ex(plaque256_ctx *c, const B key[32], uint64_t used, unsigned rounds) {
     if (!c || !key || used > PLAQUE256_MAX_USED)
         return -2;
+    if (rounds != PLAQUE256_ROUNDS_NORMAL && rounds != PLAQUE256_ROUNDS_EXTRA_SAFE)
+        return -2;
+#ifdef PLAQUE256_ONLY_NORMAL
+    if (rounds != PLAQUE256_ROUNDS_NORMAL)
+        return -2;
+#endif
+#ifdef PLAQUE256_ONLY_EXTRA_SAFE
+    if (rounds != PLAQUE256_ROUNDS_EXTRA_SAFE)
+        return -2;
+#endif
     B *p = (B *)c->key;
 #ifndef PORTABLE_WORDS
     if (!((uintptr_t)key & 3u)) {
@@ -93,7 +103,14 @@ int plaque256_init(plaque256_ctx *c, const B key[32], uint64_t used) {
 #endif
         copy(p, key, 32);
     c->used = used;
+    c->rounds = rounds;
     return 0;
+}
+int plaque256_init(plaque256_ctx *c, const B key[32], uint64_t used) {
+    return plaque256_init_ex(c, key, used, PLAQUE256_DEFAULT_ROUNDS);
+}
+int plaque256_init_extra_safe(plaque256_ctx *c, const B key[32], uint64_t used) {
+    return plaque256_init_ex(c, key, used, PLAQUE256_ROUNDS_EXTRA_SAFE);
 }
 static void inject(B *s, const B *k) {
 #ifdef PORTABLE_WORDS
@@ -119,17 +136,18 @@ static void count_le(B *s, W value) {
 #endif
     /* The high 32 bits of the 64-bit length are zero on this one-shot API. */
 }
-static NOINLINE void seed(B *s, const B *k, const B *iv) {
+static NOINLINE void seed(B *s, const B *k, const B *iv, unsigned rounds) {
 #ifdef PORTABLE_WORDS
-    static const B magic[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x76, 0x32};
-    copy(s, magic, 8);
+    static const B magic_n[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x76, 0x33};
+    static const B magic_x[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x78, 0x33};
+    copy(s, rounds == PLAQUE256_ROUNDS_EXTRA_SAFE ? magic_x : magic_n, 8);
     for (W i = 8; i < 32; ++i)
         s[i] = 0;
     copy(s + 16, iv, 12);
     copy(s + 32, k, 32);
 #else
     put4(s, 0x3730374au);
-    put4(s + 4, 0x32762d37u);
+    put4(s + 4, rounds == PLAQUE256_ROUNDS_EXTRA_SAFE ? 0x33782d37u : 0x33762d37u);
     put4(s + 8, 0);
     put4(s + 12, 0);
     put4(s + 28, 0);
@@ -148,10 +166,29 @@ static NOINLINE void seed(B *s, const B *k, const B *iv) {
     put4(s + 60, get4(k + 28));
 #endif
 }
-static INLINE void setup(B *s, const B *k, const B *iv) {
-    seed(s, k, iv);
-    transform(s, 0x71);
-    transform(s, 0x72);
+static void premix(B *s) {
+#ifdef PORTABLE_WORDS
+    for (W k = 0; k < 8; ++k) {
+        W lo = (W)s[4 * k] | (W)s[4 * k + 1] << 8 | (W)s[4 * k + 2] << 16 | (W)s[4 * k + 3] << 24;
+        W hi = (W)s[4 * (k + 8)] | (W)s[4 * (k + 8) + 1] << 8 | (W)s[4 * (k + 8) + 2] << 16 |
+               (W)s[4 * (k + 8) + 3] << 24;
+        lo += (hi >> 13) | (hi << 19);
+        s[4 * k] = (B)lo;
+        s[4 * k + 1] = (B)(lo >> 8);
+        s[4 * k + 2] = (B)(lo >> 16);
+        s[4 * k + 3] = (B)(lo >> 24);
+    }
+#else
+    W *w = (W *)s;
+    for (W k = 0; k < 8; ++k)
+        w[k] += (w[k + 8] >> 13) | (w[k + 8] << 19);
+#endif
+}
+static INLINE void setup(B *s, const B *k, const B *iv, unsigned rounds) {
+    seed(s, k, iv, rounds);
+    premix(s);
+    transform(s, 0x71, rounds);
+    transform(s, 0x72, rounds);
     inject(s, k);
 }
 /* Share the aligned and byte AAD paths. Keep map119 outside this frame. */
@@ -171,12 +208,12 @@ static NOINLINE void absorb(B *s, const B *ad, W an) {
         an--;
     }
 }
-static INLINE void associated(B *s, const B *ad, W an) {
+static INLINE void associated(B *s, const B *ad, W an, unsigned rounds) {
     for (;;) {
         absorb(s, ad, an < 32 ? an : 32);
         if (an < 32)
             break;
-        transform(s, 0x73);
+        transform(s, 0x73, rounds);
         ad += 32;
         an -= 32;
     }
@@ -210,7 +247,7 @@ static NOINLINE void full_words(B *s, const B *src, B *dst, int dec) {
     }
 }
 #endif
-static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify) {
+static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify, unsigned rounds) {
     W pos = 0;
 #ifdef PORTABLE_WORDS
     (void)verify;
@@ -223,7 +260,7 @@ static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify) {
                     put4(s + i, get4(src + i));
             } else
                 copy(s, src, 32);
-            transform(s, 0x75);
+            transform(s, 0x75, rounds);
             len -= 32;
             src += 32;
         }
@@ -234,7 +271,7 @@ static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify) {
     if (!(((uintptr_t)src | (uintptr_t)dst) & 3u)) {
         while (len >= 32) {
             full_words(s, src, dst, dec);
-            transform(s, 0x75);
+            transform(s, 0x75, rounds);
             len -= 32;
             src += 32;
             dst += 32;
@@ -247,7 +284,7 @@ static INLINE W body(B *s, const B *src, W len, B *dst, int dec, int verify) {
         if (dst)
             *dst++ = out;
         if (pos == 32) {
-            transform(s, 0x75);
+            transform(s, 0x75, rounds);
             pos = 0;
         }
     }
@@ -311,32 +348,80 @@ static NOINLINE void plaque256_copyout(B *dst, const B *scratch, W n) {
 #endif
     copy(dst, scratch, n);
 }
-static INLINE int generic(const W *key, const B *iv, const B *ad, W an, const B *src, W n, B *dst,
+static INLINE int generic(plaque256_ctx *ctx, const B *iv, const B *ad, W an, const B *src, W n, B *dst,
                           B *tag, const B *expected, B *scratch, int verify_first) {
+    const W *key = ctx->key;
+    unsigned rounds = ctx->rounds;
     W buf[16];
     B *s = (B *)buf;
     const B *k = (const B *)key;
+#ifdef SAVE_STATE
+    W saved[16];
+    setup(s, k, iv, rounds);
+    associated(s, ad, an, rounds);
+    transform(s, 0x74, rounds);
+    if (verify_first) {
+        for (W i = 0; i < 16; ++i)
+            saved[i] = buf[i];
+    }
+    W pos = body(s, src, n, expected ? scratch : dst, expected != NULL, verify_first, rounds);
+    s[pos] ^= 1;
+    inject(s, k);
+    count_le(s + 32, an);
+    count_le(s + 40, n);
+    transform(s, 0x76, rounds);
+    transform(s, 0x77, rounds);
+    int rc = plaque256_finish(s, k, tag, expected);
+    if (verify_first) {
+        B *rate = (B *)saved;
+        if (!rc && n) {
+#ifdef SHORT_REPLAY
+            W prefix = (n - 1u) & ~31u;
+            if (prefix)
+                body(rate, src, prefix, dst, 1, 0, rounds);
+            src += prefix;
+            dst += prefix;
+            n -= prefix;
+            W i = 0;
+#ifdef WORD_TAIL
+#ifndef PORTABLE_WORDS
+            if (!(((uintptr_t)src | (uintptr_t)dst) & 3u))
+                for (; i + 3 < n; i += 4)
+                    put4(dst + i, get4(src + i) ^ get4(rate + i));
+#endif
+#endif
+            for (; i != n; ++i)
+                dst[i] = src[i] ^ rate[i];
+#else
+            body(rate, src, n, dst, 1, 0, rounds);
+#endif
+        }
+        wipe(rate, 64);
+    }
+#else
     /* Only ordinary open needs a second pass. For n == 0 a null work
        pointer is valid on every path. No message bytes are read or written. */
     int replay = 0, rc = 0;
     for (;;) {
-        setup(s, k, iv);
-        associated(s, ad, an);
-        transform(s, 0x74);
-        W pos = body(s, src, n, (replay || !expected) ? dst : scratch, expected != NULL, verify_first);
+        setup(s, k, iv, rounds);
+        associated(s, ad, an, rounds);
+        transform(s, 0x74, rounds);
+        W pos = body(s, src, n, (replay || !expected) ? dst : scratch, expected != NULL, verify_first,
+                     rounds);
         if (replay)
             break;
         s[pos] ^= 1;
         inject(s, k);
         count_le(s + 32, an);
         count_le(s + 40, n);
-        transform(s, 0x76);
-        transform(s, 0x77);
+        transform(s, 0x76, rounds);
+        transform(s, 0x77, rounds);
         rc = plaque256_finish(s, k, tag, expected);
         if (!verify_first || rc || !n)
             break;
         replay = 1;
     }
+#endif
     if (expected && !rc && scratch && scratch != dst)
         plaque256_copyout(dst, scratch, n);
     if (scratch && scratch != dst)
@@ -356,7 +441,9 @@ static INLINE int process(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
         return -2;
     if (!budget_ok(ctx, an, n))
         return -2;
-    int rc = generic(ctx->key, iv, ad, an, src, n, dst, tag, expected, scratch, verify_first);
+    if (ctx->rounds != PLAQUE256_ROUNDS_NORMAL && ctx->rounds != PLAQUE256_ROUNDS_EXTRA_SAFE)
+        return -2;
+    int rc = generic(ctx, iv, ad, an, src, n, dst, tag, expected, scratch, verify_first);
     if (!rc)
         ctx->used += (uint64_t)an + n;
     else
