@@ -16,39 +16,37 @@ extern "C" {
 #define PLAQUE256_TAG_BYTES 16u
 #define PLAQUE256_MAX_USED ((UINT64_C(1) << 50) - 1)
 #define PLAQUE256_VERSION_MAJOR 0
-#define PLAQUE256_VERSION_MINOR 1
-#define PLAQUE256_VERSION_PATCH 1
-#define PLAQUE256_VERSION_STRING "0.1.1"
+#define PLAQUE256_VERSION_MINOR 2
+#define PLAQUE256_VERSION_PATCH 0
+#define PLAQUE256_VERSION_STRING "0.2.0"
+
+#define PLAQUE256_ROUNDS_NORMAL 8u
+#define PLAQUE256_ROUNDS_EXTRA_SAFE 12u
+
+#if defined(PLAQUE256_ONLY_NORMAL) && defined(PLAQUE256_ONLY_EXTRA_SAFE)
+#error "PLAQUE256_ONLY_NORMAL and PLAQUE256_ONLY_EXTRA_SAFE are mutually exclusive"
+#endif
+#if defined(PLAQUE256_ONLY_EXTRA_SAFE)
+#undef PLAQUE256_DEFAULT_ROUNDS
+#define PLAQUE256_DEFAULT_ROUNDS 12
+#elif !defined(PLAQUE256_DEFAULT_ROUNDS)
+#define PLAQUE256_DEFAULT_ROUNDS 8
+#endif
+#if PLAQUE256_DEFAULT_ROUNDS != 8 && PLAQUE256_DEFAULT_ROUNDS != 12
+#error "PLAQUE256_DEFAULT_ROUNDS must be 8 or 12"
+#endif
 
 enum { PLAQUE256_OK = 0, PLAQUE256_AUTH_FAILED = -1, PLAQUE256_INVALID = -2 };
 
-/* A separate link namespace catches a mismatch between library and caller.
- * Keep the replay context private and outside the task stack. */
-#ifdef PLAQUE256_CTX_REPLAY
-#define plaque256_init plaque256_r_init
-#define plaque256_forget plaque256_r_forget
-#define plaque256_seal plaque256_r_seal
-#define plaque256_open plaque256_r_open
-#define plaque256_open_private plaque256_r_open_private
-#define plaque256_open_work plaque256_r_open_work
-#define plaque256_open_take plaque256_r_open_take
-#endif
 typedef struct {
     uint32_t key[8];
     uint64_t used;
-#ifdef PLAQUE256_CTX_REPLAY
-    uint32_t replay[16];
-#endif
+    uint32_t rounds;
 } plaque256_ctx;
 
 /* Negative array bounds give C99 and older C++ a compile-time ABI check. */
 typedef char plaque256_key_offset_check[(offsetof(plaque256_ctx, key) % 4 == 0) ? 1 : -1];
-#ifdef PLAQUE256_CTX_REPLAY
-#define PLAQUE256_CTX_BYTES 104u
-#else
-#define PLAQUE256_CTX_BYTES 40u
-#endif
-typedef char plaque256_ctx_size_check[(sizeof(plaque256_ctx) == PLAQUE256_CTX_BYTES) ? 1 : -1];
+typedef char plaque256_ctx_size_check[(sizeof(plaque256_ctx) == 48) ? 1 : -1];
 
 /* An aligned member offset alone cannot rule out a packed context.
  * The word-copy fast path requires a suitably aligned base address too. */
@@ -67,8 +65,13 @@ typedef char plaque256_ctx_alignment_check[(PLAQUE256_CTX_ALIGN % 4 == 0) ? 1 : 
 #endif
 
 /* Use separate contexts for sending and receiving. The caller manages nonce
- * uniqueness, persists the byte counter and never shares an active context. */
+ * uniqueness, persists the byte counter and never shares an active context.
+ * plaque256_init selects the compile-time default profile (8 rounds unless
+ * PLAQUE256_DEFAULT_ROUNDS or PLAQUE256_ONLY_EXTRA_SAFE says otherwise). */
 int plaque256_init(plaque256_ctx *ctx, const uint8_t key[32], uint64_t already_used);
+int plaque256_init_extra_safe(plaque256_ctx *ctx, const uint8_t key[32], uint64_t already_used);
+int plaque256_init_ex(plaque256_ctx *ctx, const uint8_t key[32], uint64_t already_used,
+                      unsigned rounds);
 void plaque256_forget(plaque256_ctx *ctx);
 
 /* Inputs must remain stable until return. src and dst may be identical or

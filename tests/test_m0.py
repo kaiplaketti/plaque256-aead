@@ -1,6 +1,5 @@
 """Run linked Thumb code with Unicorn. Checks functionality, not wall-clock cycles."""
 
-import csv
 import hashlib
 from pathlib import Path
 import struct
@@ -18,10 +17,10 @@ from unicorn.arm_const import (
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "vectors"))
-from check import records, LWC, LEGACY
+from check import records, NORMAL, EXTRA
 
-sys.path.insert(0, str(ROOT / "examples/pico"))
-from build_image import GOLDEN
+sys.path.insert(0, str(ROOT / "ref"))
+from plaque256_ref import seal
 
 if not __debug__:
     raise RuntimeError("test_m0 requires Python assertions")
@@ -32,13 +31,20 @@ FLASH = 0x10000000
 RETURN = FLASH + 0xF000
 CTX, KEY, IV, AD, PT, CT, DST, TAG, WORK, PACKET = [RAM + i * 4096 for i in range(10)]
 SAVED = [0x12340000 + i for i in range(8)]
-EXPECTED_CORE = "eb949654a41afc8aafd0319a94a9823a56cf6f49a11cddb33cc9697a255264f8"
+PERM8 = (
+    "7e0743f0c25a6e54cd646505b50802189c0c0c3b9bce05c2acaab83d03f90ebb"
+    "945e3d2de827e593c75ebfa6b708c1e24427f3a4fe4f7a3ad4ce37bbfadc4101"
+)
+PERM12 = (
+    "7883f04daa0c13707228f48491f10321b624c1b0a44bfbf76c93f710aba6ed53"
+    "2299551ecf91015501e046b262e859f430a79194a137a753ccd016e5b62c5508"
+)
 
 
 class Board:
-    def __init__(self, path):
+    def __init__(self, path, model=UC_CPU_ARM_CORTEX_M0):
         cpu = self.cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
-        cpu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M0)
+        cpu.ctl_set_cpu_model(model)
         cpu.mem_map(FLASH, 65536, UC_PROT_READ | UC_PROT_EXEC)
         cpu.mem_map(RAM, 131072)
         self.read, self.write = cpu.mem_read, cpu.mem_write
@@ -47,14 +53,9 @@ class Board:
             self.fn = {
                 s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
             }
-            for name, addr in list(self.fn.items()):
-                if name.startswith("plaque256_r_"):
-                    self.fn[name.replace("plaque256_r_", "plaque256_", 1)] = addr
             for section in elf.iter_sections():
                 if section["sh_flags"] & 2 and section.data_size:
                     self.write(section["sh_addr"], section.data())
-        core = self.read(self.fn["map119"] & ~1, 696)
-        assert hashlib.sha256(core).hexdigest() == EXPECTED_CORE, "155C core mismatch"
 
     def call(self, name, *args, fill=0xA5):
         c = self.cpu
@@ -67,7 +68,7 @@ class Board:
             c.reg_write(UC_ARM_REG_R0 + i, v)
         if len(args) > 4:
             self.write(SP, struct.pack("<" + "I" * len(args[4:]), *args[4:]))
-        c.emu_start(self.fn[name] | 1, RETURN, count=1000000)
+        c.emu_start(self.fn[name] | 1, RETURN, count=4000000)
         assert c.reg_read(UC_ARM_REG_PC) == RETURN and c.reg_read(UC_ARM_REG_SP) == SP, name
         assert [c.reg_read(UC_ARM_REG_R0 + i) for i in range(4, 12)] == SAVED, name
         return c.reg_read(UC_ARM_REG_R0)
@@ -86,12 +87,12 @@ def full_api(b):
         return b.call("plaque256_" + fn, *args)
 
     cases = 0
-    for path in (LWC, LEGACY):
+    for path, rounds in ((NORMAL, 8), (EXTRA, 12)):
         for k, iv, pt, ad, ct, tag in records(path):
             offset = cases % 4
             n = len(pt)
             b.inputs(k, iv, pt, ad, offset)
-            assert call("init", CTX, KEY + offset, 0, 0) == 0
+            assert call("init_ex", CTX, KEY + offset, 0, 0, rounds) == 0
             base = (CTX, IV + offset, AD + offset, len(ad))
             assert call("seal", *base, PT + offset, n, CT + offset, TAG + offset) == 0
             assert b.read(CT + offset, n) == ct and b.read(TAG + offset, 16) == tag
@@ -108,19 +109,21 @@ def full_api(b):
             assert call("open", *base, CT + offset, n, DST + offset, TAG + offset) == 0xFFFFFFFF
             assert b.read(DST + offset, n) == bytes(n)
             call("forget", CTX)
-            assert b.read(CTX, 104) == bytes(104)
+            assert b.read(CTX, 48) == bytes(48)
             cases += 1
-    assert cases == 1103
-    print("M0 Thumb: 1103 KAT, all seven API functions, rejection, ABI PASS")
+    assert cases == 2178
+    print("Thumb: 2178 KAT, both profiles, all seven API functions, rejection, ABI PASS")
 
 
 def empty_packet(b):
-    k, iv, pt, ad, ct, tag = list(records(LEGACY))[-3]
-    b.inputs(k, iv, pt, ad)
+    key, nonce, ad = bytes(range(32)), bytes(range(12)), bytes(range(16))
+    pt = b""
+    ct, tag = seal(key, nonce, ad, pt, "normal")
+    b.inputs(key, nonce, pt, ad)
     assert b.call("plaque256_init", CTX, KEY) == 0
     base = (CTX, IV, AD, len(ad))
     assert b.call("plaque256_seal", *base, 0, 0, 0, TAG) == 0
-    assert b.read(TAG, 16).hex() == "649819a70f82e998214fb470c5adddc5"
+    assert b.read(TAG, 16) == tag
     for bad in (False, True):
         if bad:
             b.write(TAG, b"X")
@@ -131,86 +134,166 @@ def empty_packet(b):
                 expected = (0 if bad else WORK) if method == "open_take" else (0xffffffff if bad else 0)
                 assert rc == expected, (method, rc)
                 assert b.watermark(fill) <= 168, (method, b.watermark(fill))
-    b.write(CT, ct)
-    b.write(TAG, tag)
-    for dst, cap in ((WORK, len(pt)-1), (CT, len(pt)), (CT+1, len(pt)), (0, len(pt))):
-        assert b.call("plaque256_open_take", *base, CT, len(pt), dst, TAG, cap) == 0
-        assert b.read(CT, len(ct)) == ct
     print("Empty packet success/rejection <=168 B and take argument checks PASS")
 
 
 def measured(b):
-    packets = []
-    k, iv, pt, ad, ct, tag = list(records(LEGACY))[-3]
-    packets.append((k, iv, b"", ad, b"", bytes.fromhex("649819a70f82e998214fb470c5adddc5")))
-    packets.extend(list(records(LEGACY))[-3:])
-    for k, iv, pt, ad, ct, tag in packets:
-        n = len(pt)
-        b.inputs(k, iv, pt if n else b"\x00", ad)
-        if n:
-            b.write(CT, ct)
+    key, nonce, ad = bytes(range(32)), bytes(range(12)), bytes(range(16))
+    for n in (8, 64, 1024):
+        pt = bytes(i & 255 for i in range(n))
+        ct, tag = seal(key, nonce, ad, pt, "normal")
+        b.inputs(key, nonce, pt, ad)
+        b.write(CT, ct)
         b.write(TAG, tag)
         sizes = []
         for method in ("open_msg", "open_work", "open_private"):
-            work = WORK if method == "open_work" and n else 0
-            src = CT if n else 0
-            dst = DST if n else 0
+            work = WORK if method == "open_work" else 0
             b.write(
                 PACKET,
                 struct.pack(
-                    "<11I", CTX, KEY, IV, AD, src, dst, TAG, len(ad), n, work, n if work else 0
+                    "<11I", CTX, KEY, IV, AD, CT, DST, TAG, len(ad), n, work, n if work else 0
                 ),
             )
             assert b.call("init", PACKET) == 0
             used = []
             for fill in (0x5A, 0xA5):
-                if n:
-                    b.write(DST, b"X" * n)
-                    b.write(CT, ct)
-                b.write(TAG, tag)
-                rc = b.call(method, PACKET, fill=fill)
-                assert rc == 0 and (not n or b.read(DST, n) == pt)
+                b.write(DST, b"X" * n)
+                assert b.call(method, PACKET, fill=fill) == 0 and b.read(DST, n) == pt
                 used.append(b.watermark(fill))
             sizes.append(max(used))
-        assert max(sizes) <= 168, (n, sizes)
-        if hashlib.sha256((OUT / "measured.bin").read_bytes()).hexdigest() == GOLDEN:
-            assert sizes == ([160, 160, 152] if n else [152, 160, 152]), (n, sizes)
-        if n:
-            for method, dest, limit in (("open_work", DST, 168), ("open_private", CT, 168)):
-                b.write(CT, ct)
-                b.write(PACKET, struct.pack("<11I", CTX, KEY, IV, AD, CT, dest, TAG, len(ad), n, 0, 0))
-                assert b.call("init", PACKET) == 0
-                assert b.call(method, PACKET) == 0 and b.read(dest, n) == pt
-                assert b.watermark(0xA5) <= limit
-            b.write(PACKET, struct.pack("<11I", CTX, KEY, IV, AD, CT, DST, TAG, len(ad), n, 0, 1))
-            assert b.call("open_work", PACKET) == 0xfffffffe
+            assert max(used) <= 168, (n, method, used)
         print(f"RP2040 image: {n} B open/work/private PASS, stack writes {sizes} B")
+
+
+def stack_paths(b):
+    peaks = {}
+    for rounds in (8, 12):
+        for offset in range(4):
+            for n in (0, 1, 31, 32, 33, 64, 1024):
+                an = 33 if offset else 16
+                pt = bytes(i & 255 for i in range(n))
+                b.inputs(bytes(range(32)), bytes(range(12)), pt, bytes(range(an)), offset)
+                assert b.call("plaque256_init_ex", CTX, KEY+offset, 0, 0, rounds) == 0
+                base = CTX, IV+offset, AD+offset, an
+                ct, dst, tag, work = (addr+offset for addr in (CT, DST, TAG, WORK))
+                assert b.call("plaque256_seal", *base, PT+offset, n, ct, tag) == 0
+                peaks["seal"] = max(peaks.get("seal", 0), b.watermark(0xa5))
+                ciphertext, mac = bytes(b.read(ct, n)), bytes(b.read(tag, 16))
+                for method, out, extra in (
+                    ("open_private", ct, ()), ("open_private", dst, ()),
+                    ("open_work", dst, (0, 0)), ("open_work", ct, (0, 0)),
+                    ("open_work", dst, (work, n)), ("open_work", ct, (work, n)),
+                    ("open_take", dst, (n,)), ("open", ct, ()), ("open", dst, ()),
+                ):
+                    for bad in (False, True):
+                        b.write(ct, ciphertext)
+                        b.write(tag, bytes([mac[0] ^ bad]) + mac[1:])
+                        fill = 0x5a if bad else 0xa5
+                        rc = b.call("plaque256_" + method, *base, ct, n, out, tag, *extra, fill=fill)
+                        want = (0 if bad else out) if method == "open_take" else (0xffffffff if bad else 0)
+                        assert rc == want, (method, n, rc)
+                        assert b.read(out, n) == (bytes(n) if bad else pt)
+                        peaks[method] = max(peaks.get(method, 0), b.watermark(fill))
+    print("M0 stack writes including aliases, NULL work and rejection:", peaks)
+    assert max(peaks.values()) <= 168
+
+
+def packet_boundaries(b):
+    """Cover multi-block tails and independently aligned public buffers."""
+    cases = 0
+    key, iv = bytes(range(32)), bytes(range(12))
+    for rounds, profile in ((8, "normal"), (12, "extra_safe")):
+        for n in (7, 8, 15, 16, 33, 36, 47, 48, 63, 65, 68, 127, 1027):
+            pt = bytes((i * 37 + n) & 255 for i in range(n))
+            ad = bytes(range(48))
+            ct, tag = seal(key, iv, ad, pt, profile)
+            for x, y, z in ((0, 0, 0), (0, 1, 0), (1, 0, 2), (3, 2, 1)):
+                b.inputs(key, iv, pt, ad, x)
+                assert b.call("plaque256_init_ex", CTX, KEY+x, 0, 0, rounds) == 0
+                base = (CTX, IV+x, AD+x, len(ad))
+                # Encrypt in place. Check both ends of all variable-size writes.
+                b.write(PT+x-1, b"L" + pt + b"R")
+                assert b.call("plaque256_seal", *base, PT+x, n, PT+x, TAG+y) == 0
+                assert b.read(PT+x-1, n+2) == b"L" + ct + b"R"
+                assert b.read(TAG+y, 16) == tag
+                for bad in (False, True):
+                    b.write(TAG+y, bytes([tag[0] ^ bad]) + tag[1:])
+                    for addr in (DST+y, WORK+z):
+                        b.write(addr-1, b"L" + b"X"*n + b"R")
+                    rc = b.call("plaque256_open_work", *base, PT+x, n, DST+y, TAG+y, WORK+z, n)
+                    assert rc == (0xffffffff if bad else 0)
+                    assert b.read(DST+y-1, n+2) == b"L" + (bytes(n) if bad else pt) + b"R"
+                    assert b.read(WORK+z-1, n+2) == b"L" + bytes(n) + b"R"
+                    assert b.watermark(0xa5) <= 168
+                cases += 1
+    print(f"Multi-block tails, independent alignment, copy and wipe bounds: {cases} PASS")
+
+
+def check_trace(b):
+    """Regression check only: compare instruction and data addresses, never data."""
+    from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
+    events = []
+    b.cpu.hook_add(UC_HOOK_CODE, lambda cpu, pc, size, data: events.append(pc))
+    b.cpu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE,
+                   lambda cpu, kind, addr, size, val, data: events.append((kind, addr, size)))
+    for r in (8, 12):
+        for i in range(16):
+            b.write(PT, hashlib.sha512(bytes([i])).digest())
+            events.clear()
+            b.call("map119", PT, r)
+            if i == 0:
+                reference = events.copy()
+            assert events == reference, (r, i)
+        print(f"map119 {r} rounds: identical PC and memory address traces for 16 inputs")
+
+
+def direct_core(b):
+    from plaque256_ref import permute
+    for rounds in (8, 12):
+        for i in range(1024):
+            block = hashlib.sha512(struct.pack("<I", i)).digest()
+            b.write(PT, block)
+            b.call("map119", PT, rounds)
+            assert b.read(PT, 64) == permute(block, rounds), (rounds, i)
+            assert b.watermark(0xa5) <= 32
+    print("M0 map119 vs Python: 1024 states per profile PASS")
+
+
+def take_arguments(b):
+    for rounds in (8, 12):
+        assert b.call("plaque256_init_ex", CTX, KEY, 0, 0, rounds) == 0
+        for work, capacity in ((0, 32), (CT, 32), (WORK, 31), (CT+1, 32), (TAG, 32)):
+            before = bytes(b.read(CTX, 48))
+            assert b.call("plaque256_open_take", CTX, IV, AD, 16, CT, 32,
+                          work, TAG, capacity) == 0
+            assert b.read(CTX, 48) == before
+            assert b.watermark(0xa5) <= 168
+    print("M0 open_take NULL, alias, short capacity and overlap rejection PASS")
 
 
 def permutation(b):
     b.write(PT, bytes(64))
-    b.call("map119", PT)
-    assert b.watermark(0xA5) == 32
-    assert b.read(PT, 64).hex() == (
-        "64ee1a6160ccf50a30c59b33ff488f571c88c553ed5d669ee4293d4775d37dc7"
-        "f3301cb9d847f54111c551a3983cb1d969ded7dfc44cec82f19dc0643517f09f"
-    )
-    print("155C: exact 696-byte core, 32 B stack, known state PASS")
-    if len(sys.argv) > 2:
-        with open(sys.argv[2], newline="") as stream:
-            rows = csv.reader(stream)
-            next(rows)
-            for i, (src, dst) in enumerate(rows, 1):
-                b.write(PT, bytes.fromhex(src))
-                b.call("map119", PT)
-                assert b.read(PT, 64).hex() == dst, i
-            assert i == 3075
-            print(f"{i} archived permutation vectors PASS")
+    b.call("map119", PT, 8)
+    assert b.watermark(0xA5) <= 32
+    assert b.read(PT, 64).hex() == PERM8
+    b.write(PT, bytes(64))
+    b.call("map119", PT, 12)
+    assert b.read(PT, 64).hex() == PERM12
+    print("V2 countdown map119: 8- and 12-round zero-input vectors PASS")
 
 
 if __name__ == "__main__":
+    if "--m4" in sys.argv:
+        from unicorn.arm_const import UC_CPU_ARM_CORTEX_M4
+        full_api(Board(OUT / "library.elf", UC_CPU_ARM_CORTEX_M4))
+        sys.exit(0)
     board = Board(OUT / "library.elf")
     permutation(board)
+    direct_core(board)
+    take_arguments(board)
     full_api(board)
     empty_packet(board)
+    stack_paths(board)
+    packet_boundaries(board)
+    check_trace(board)
     measured(Board(OUT / "measured.elf"))

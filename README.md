@@ -1,30 +1,26 @@
-# PLAQUE-256
+# PLAQUE-256 v0.2.0
 
-**PLAKETTI-256** in Finnish · Experimental authenticated encryption with associated data (AEAD) · MIT
+**PLAKETTI-256** · Experimental AEAD · MIT
 
-This branch implements the eight-round packet format in C99 and Thumb-1.
-[Experiment 167](#experiment-167-private-context-profile) moves the 64-byte
-replay state into a private context. Its Cortex-M0 timings are estimates.
-The [RP2040 results](#rp2040-results) are physical measurements of earlier
-builds from experiments 157 and 158.
+V2_C supports `normal` (8 rounds) and `extra_safe` (12 rounds). The C99
+library, Python model and Thumb-1 builds share **2,178 known-answer vectors**.
+Both endpoints must choose the same profile. Packets from v0.1.x are
+incompatible. Rebuild callers for the 48-byte context.
+
+[Release notes](CHANGELOG.md) · [Cortex-M0 estimates](#cortex-m0-estimates) · [Archived v0.1.0 paper](paper/plaque256_v0.1.0.pdf)
 
 > **Research software for public test data.** The project has no established
 > security level. The number 256 identifies the key length. Use a reviewed,
 > standardized AEAD for real secrets.
 
-[Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Paper (PDF)](paper/plaque256_v0.1.0.pdf) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
-
-The paper records the `v0.1.0` algorithm, Experiments 157–159 and the
-original board measurements. `v0.1.1` keeps that algorithm, packet format
-and 1,103 known-answer vectors. Current Cortex-M0 flash, context and
-stack figures are in [Experiment 167](#experiment-167-private-context-profile).
+[Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
 
 | Key | Nonce | Detached tag | State | Rate / capacity | Permutation |
 |---:|---:|---:|---:|---:|---|
-| 256 bits | 96 bits | 128 bits | 512 bits | 256 / 256 bits | map119, 8 rounds |
+| 256 bits | 96 bits | 128 bits | 512 bits | 256 / 256 bits | V2_C countdown, 8 or 12 rounds |
 
 The duplex construction uses a Feistel-style ADD/XOR row update with data-selected
-rotations of eight de Bruijn words. The [specification](SPEC.md) defines every
+rotations of cross-coupled sums derived from eight de Bruijn words. The [specification](SPEC.md) defines every
 constant, the routing between rounds, byte order, padding and tag computation.
 
 ## Build and test
@@ -35,6 +31,7 @@ host suite needs no third-party Python packages.
 ```sh
 make                 # build/libplaque256.a
 make test            # Python, C99, explicit byte order and ASan/UBSan
+                     # both normal (8) and extra_safe (12) v0.2.0 corpora
 ```
 
 The Cortex-M0 target also needs Arm GNU Toolchain and two Python packages.
@@ -46,40 +43,32 @@ python3 -m venv .venv
 make m0
 ```
 
-This builds `build/m0/libplaque256.a`, executes all seven entry points in a
-Cortex-M0 emulator and checks the Thumb core against the archived 155C image.
-Run the extended stack checks with the same Python environment.
-
-```sh
-.venv/bin/python -B tests/test_stack167.py
-.venv/bin/python -B tests/test_blocks.py
-.venv/bin/python -B tests/test_replay.py
-```
-
-The [benchmark guide](benchmarks/m0/README.md) explains how to reproduce
-the cycle estimates and read the stack measurements.
+`make m0` builds Compact in `build/m0`. Run `make m0-fast` for Fast in
+`build/m0-fast`. Both archives support both packet profiles.
 
 ### Known-answer tests
 
-| Corpus | Cases | What is checked |
+| Corpus | Cases | Coverage |
 |---|---:|---|
-| [LWC-style vectors](vectors/LWC_AEAD_KAT_256_96.txt) | 1,089 | Every pair of message and AAD lengths from 0 to 32 bytes |
-| [Experiment fixtures](vectors/experiment_158.txt) | 14 | Eleven original J7-146 cases and three Pico packets through 1,024 bytes |
-| [C API tests](tests/test_aead.c) | 504 combinations | Length boundaries, four alignments, in-place operation, wiping, error handling and quotas |
+| [normal](vectors/LWC_AEAD_KAT_256_96_v020_normal.txt) | 1,089 | Every message and AAD length pair from 0 to 32 bytes |
+| [extra_safe](vectors/LWC_AEAD_KAT_256_96_v020_extra_safe.txt) | 1,089 | Same lengths with the twelve-round profile |
+| [Additional JSON cases](vectors/wycheproof_plaque256_v020.json) | 20 | Valid and invalid packets |
+| [C API tests](tests/test_aead.c) | 504 combinations | Lengths, alignments, in-place operation, wiping, error handling and quotas |
 
-Run `python3 -B vectors/check.py` to check both files. Use `--write` to
-regenerate only the first file. Each group uses `Count, Key, Nonce, PT, AD, CT`.
-CT contains ciphertext followed by the 16-byte tag. LWC describes the file
-convention. These are project vectors. Public fixtures deliberately repeat
-test inputs and must never be used for traffic.
+`python3 -B vectors/check.py` verifies the Python model. The LWC-style
+records store ciphertext followed by the 16-byte tag in `CT`. Test inputs
+are public and deliberately reused.
 
 ## Using the library
 
+`plaque256_init(&ctx, key, already_used)` selects `normal` by default.
+For `extra_safe`, use `plaque256_init_extra_safe` at both ends. To select
+explicitly, call `plaque256_init_ex(&ctx, key, already_used, rounds)` with
+8 or 12. The counter tracks AAD and message **bytes**. The profile is
+external to the packet and independent of Compact or Fast code generation.
+
 Include [plaque256.h](include/plaque256.h) and link the appropriate archive.
-For the archive built by `make m0`, compile **every** client translation unit
-with `-DPLAQUE256_CTX_REPLAY`. Omit that flag for the default host archive.
-The example keeps both contexts outside the stack and uses public inputs
-for one packet. The static contexts belong to this single caller.
+The following example uses public test inputs for a single packet.
 
 ```c
 #include <stdint.h>
@@ -90,7 +79,7 @@ int main(void) {
     const uint8_t key[32] = {0}, nonce[12] = {0};
     const uint8_t msg[] = {1, 2, 3}, ad[] = {0x42};
     uint8_t ct[sizeof msg], pt[sizeof msg], tag[16];
-    static plaque256_ctx tx, rx;
+    plaque256_ctx tx, rx;
     if (plaque256_init(&tx, key, 0) != 0) return 1;
     int rc = plaque256_seal(&tx, nonce, ad, sizeof ad, msg, sizeof msg, ct, tag);
     plaque256_forget(&tx);
@@ -109,9 +98,7 @@ rejects destinations overlapping the context, nonce, AAD or tag. The pointer
 API `open_take` returns NULL for invalid storage.
 Check the return value before reading output.
 
-The table excludes context storage and the call stack. Here `n` is the message length.
-
-| Opening function | Caller workspace | When to use it |
+| Opening function | Extra working storage | When to use it |
 |---|---:|---|
 | `plaque256_open` | 0 | Default. Verifies first, then writes plaintext. |
 | `plaque256_open_work` | n bytes | A private scratch buffer is available. Copies to the destination after verification. |
@@ -128,7 +115,34 @@ The header supplies `j7_*` source aliases and a `j7.h` forwarding header.
 Define `PLAQUE256_NO_J7` to disable those aliases. Recompile existing callers.
 Private output always requires an explicit function call.
 
+## Cortex-M0 estimates
+
+These v0.2.0 figures use Unicorn instruction traces and a zero-wait-state
+cost model with one-cycle multiplication. Unicorn does not measure hardware
+cycles. The calls use aligned buffers and 16 bytes of AAD, excluding key
+setup. Throughput uses the 1,024-byte seal estimate at 125 MHz.
+
+| Build | Profile | Permutation cycles | Seal 8 B | Seal 64 B | Seal 1,024 B | MB/s | MiB/s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Fast | normal | 1,022 | 5,924 | 8,132 | 41,972 | 3.05 | 2.91 |
+| Fast | extra_safe | 1,588 | 8,753 | 12,093 | 62,913 | 2.03 | 1.94 |
+| Compact | normal | 1,730 | 10,003 | 13,505 | 69,515 | 1.84 | 1.76 |
+| Compact | extra_safe | 2,586 | 14,283 | 19,497 | 101,187 | 1.26 | 1.21 |
+
+| Dual-profile build | Library Flash | Permutation object | Maximum observed library stack |
+|---|---:|---:|---:|
+| [Compact](benchmarks/v020_m0.csv) | 4,004 B | 368 B | 160 B |
+| [Fast](benchmarks/v020_m0_fast.csv) | 6,580 B | 2,564 B | 168 B |
+
+Reproduce the CSVs with `.venv/bin/python -B tests/measure_m0.py build/m0`
+and the same command with `build/m0-fast`. The files include the 32-cycle
+multiplier model. Stack figures exclude caller buffers and interrupt frames.
+See the [implementation notes](ROADMAP_v0.2.0.md) for toolchains and tests.
+
 ## RP2040 results
+
+**Archived v0.1.0 hardware measurements.** Experiments 157 and 158 used
+the earlier 155C core. Physical v0.2.0 results are pending.
 
 These are the project's recorded measurements on a Raspberry Pi Pico at
 125 MHz. Each row uses software only, 16 bytes of AAD, a 16-byte tag and
@@ -193,13 +207,11 @@ make pico
 make check-pico
 ```
 
-The output is `build/pico/pico_167.uf2`. Installing it replaces the program on
+The output is `build/pico/pico_160.uf2`. Installing it replaces the program on
 the board. Connect while holding BOOTSEL, copy the UF2 to RPI-RP2 and open
-the USB CDC serial port. Each run reports 24 opening rows and eight
-sealing rows for XIP and SRAM. The fallback and in-place stack probes run
-outside the timing loop. Check the peak against 168 B and the packet image
-against the strict limit of 4,096 B. The program repeats after a three-second
-pause. This focused example builds just the PLAQUE variants. The historical
+the USB CDC serial port. The program validates public fixtures and reports
+six XIP/SRAM variants, 24 timing rows and a final PASS or FAIL every three
+seconds. This focused example builds just the PLAQUE variants. The historical
 comparisons with other libraries are in the CSV files. The check-pico target
 checks the UF2 payload and runs one reporting loop with simulated SDK I/O
 and timer values. It produces no hardware timing results.
@@ -213,101 +225,24 @@ ctest --test-dir build/host --output-on-failure
 ```
 
 CMake consumers can use `add_subdirectory` and link `plaque256::plaque256`.
-With an ARM bare-metal toolchain, pass `-DPLAQUE256_CORTEX_M0=ON` to select
-Thumb-1. Set `-DPLAQUE256_PORTABLE=ON` to force explicit little-endian word
-conversion on the host. [PlatformIO](library.json) selects only the two C99
-files for portability. Use `lib_deps = symlink://../plaque256-aead` in a
-neighboring project. Do not link both permutation backends together.
+Select a matching cross-toolchain and one backend. Sizes refer to the
+permutation object alone.
 
-## Experiment 167: private context profile
+| Target | Make | CMake options | Bytes |
+|---|---|---|---:|
+| Cortex-M0 Compact | `make m0` | `-DPLAQUE256_CORTEX_M0=ON` | 368 |
+| Cortex-M0 Fast | `make m0-fast` | `-DPLAQUE256_CORTEX_M0=ON -DPLAQUE256_M0_FAST=ON` | 2,564 |
+| Cortex-M4 | `make m4` | `-DPLAQUE256_CORTEX_M4=ON` | 1,640 |
+| RV32I | `make rv32 PLAQUE256_RV_ARCH=rv32i` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32i` | 6,812 |
+| RV32IM | `make rv32 PLAQUE256_RV_ARCH=rv32im` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32im` | 1,944 |
+| RV32IM + Zbb | `make rv32` | `-DPLAQUE256_RISCV32=ON` | 1,560 |
 
-The default open verifies the tag before writing plaintext. Keeping a copy
-of the post-AAD state avoids repeating initialization. Experiment 167 stores
-that copy in the context. The packet format and known-answer vectors are
-unchanged.
-
-| Build | Context | Client configuration |
-|---|---:|---|
-| Host Make and default host CMake | 40 B | Leave `PLAQUE256_CTX_REPLAY` undefined |
-| `make m0` and Pico example | 104 B | Define `PLAQUE256_CTX_REPLAY` |
-| CMake with `PLAQUE256_CORTEX_M0=ON` | 104 B by default | Link the CMake target to inherit its setting |
-
-CMake offers `-DPLAQUE256_CTX_REPLAY=OFF` for the smaller context. Rebuild
-the library and all clients together. The extended profile exports
-`plaque256_r_*` symbols. Use the same public C names in either profile.
-See [context layout and ownership](SPEC.md#context-layout-and-ownership).
-
-**RAM trade-off.** For a nonempty default open through the packet wrapper,
-the stack fell from 224 to 160 B and the context grew from 40 to 104 B.
-The sum stayed at 264 B. Budget one private context per concurrent user.
-For paths that already used little stack, the larger context can increase
-total RAM. Caller buffers, optional workspace and interrupt frames are extra.
-
-### Modeled Cortex-M0 cycles per packet
-
-The baseline is experiment 165 rebased on v0.1.1 (`33efc7a`). The table
-uses aligned, disjoint buffers, 16 B of AAD and the fast multiplier model.
-Initialization of the key context is excluded.
-
-| Packet operation | 8 B | 64 B | 1,024 B |
-|---|---:|---:|---:|
-| Seal | 5,041 | 6,601 | 33,481 |
-| Open | 5,144 | 7,962 | 62,862 |
-| Open with workspace | 5,442 | 7,098 | 35,748 |
-| Open to private output | 5,273 | 6,847 | 33,937 |
-
-The largest observed stack writes were 144 B for direct library calls
-and 168 B for packet wrappers, including the null-workspace fallback.
-With Arm GCC 13.2.1 the complete library ELF used 4,088 B and the packet
-image used 4,092 B. These are separate link targets. Neither size includes
-the Pico SDK or USB harness. See the [full comparison](benchmarks/m0/experiment167.csv)
-and [test procedure](benchmarks/m0/README.md). Physical RP2040 timings
-for experiment 167 are pending.
-
-## Earlier builds
-
-### Experiment 165 on the v0.1.1 base
-
-This performance branch retains a 64-byte state after processing associated
-data. Default opening still authenticates before writing plaintext. Both
-states are cleared. The Thumb adapter selects the replay path before
-allocating a C stack frame for a missing workspace or in-place private open.
-
-The original 168-byte packet stack target is exceeded on nonempty default
-open. The Pico example reports that target separately from the experiment
-profile. With Arm GCC 13.2.1 the emulated packet stack peaks were 224 bytes
-for default open, 168 for open with a workspace and 152 for disjoint private
-open. The null-workspace fallback needs 232 bytes including its packet wrapper.
-The linked packet image occupies 4,092 bytes. These figures exclude caller
-buffers and interrupt stack use. See [the benchmark scripts](benchmarks/m0/README.md).
-
-### Maintenance release v0.1.1 (2026-12-21)
-
-`v0.1.1` keeps the `v0.1.0` algorithm, packet format and all 1,103 test
-vectors byte-identical. It is a maintenance release from review findings:
-
-- `plaque256_open_work` with a NULL workspace and `plaque256_open_private`
-  with an empty or exact in-place message now enter the shared internal
-  two-pass helper directly instead of nesting the public `plaque256_open()`.
-  This removes 272 B stack spikes so every open path stays within the 168 B
-  stack cap, including empty packets.
-- The static-archive recipes delete the previous `.a` before `ar rcs`, so a
-  rebuild can never inherit object files from another branch.
-- The Pico/Unicorn verification now measures and enforces the 168 B stack
-  watermark for 0 / 8 / 64 / 1,024 B messages on all six open paths, and the
-  Unicorn M0 suite additionally exercises empty-packet seal/open success,
-  rejection and stack use on all four open entry points. The packet wrappers
-  in the measurement image keep the same 168 B cap by sending empty or
-  in-place packets through the two-pass open path.
-- Version identifiers: `PLAQUE256_VERSION_*` macros in
-  [plaque256.h](include/plaque256.h), `library.json` and `CMakeLists.txt`.
-
-The recorded RP2040 board tables above remain `v0.1.0` measurements; this
-release changes no permutation, padding or tag computation, but the M0 call
-graph differs, so fresh on-board cycle counts may differ slightly. Re-run
-`make pico && make check-pico` on hardware before citing new numbers.
+[PlatformIO](library.json) selects portable C99. Use
+`-DPLAQUE256_PORTABLE=ON` in CMake for explicit little-endian conversion.
 
 ## Buffer validation update
+
+The following build figures are historical v0.1.x results.
 
 At commit `8baf70f` with Arm GCC 13.2.1, the full library test ELF used
 4,692 bytes and the packet benchmark uses 4,148 bytes. Emulated stack writes
@@ -344,58 +279,12 @@ both builds. A Cortex-M0 zero-wait model predicts 0.81–5.46% fewer cycles
 across the twelve seal and opening cases compared with `8baf70f`. Actual
 RP2040 timings for experiment 159 are pending.
 
-## Historical release checks (6fa17c1)
+## Release verification
 
-The experiment 157 and 158 tables preserve the original board runs. The release-candidate
-checks below were run on commit `6fa17c1bfce9f71d7908eb6f8c2804069af35a08`
-(`make test` and `make m0`). An emulated run cannot fill the physical board
-row.
-
-| Release check | Version or commit | Result | Evidence |
-|---|---|---|---|
-| Final C99, Python and KAT run | Commit `6fa17c1`, host `cc` GCC 16.2.0, Python `.venv` | PASS | Python model and C99 (native + `-DPLAQUE256_PORTABLE`) match all 1,089 LWC KAT and 14 experiment KAT vectors (1,103 total); 504 length/alignment combinations plus API checks pass in both C99 builds; both KAT files regenerate byte-identically and reject forged tags |
-| Final ASan and UBSan run | Same commit, `-O1 -fsanitize=address,undefined -fno-sanitize-recover=all` | PASS | `san_aead` (504 combinations + API) and `san_kat` (1,103 vectors, all entry points and rejection checks) completed with zero sanitizer reports |
-| Final Thumb-1 interoperability run | Same commit, `arm-none-eabi-gcc` 13.2.1, Unicorn 2.1.4 Cortex-M0 | PASS | Assembly `map119` is the exact 696-byte 155C core (32 B stack) and matches Python and C99 on all 1,103 KAT vectors through all seven API entry points, ABI checks and rejection; `library.elf` links 4,576 B Flash (`text` 4,576, `data`/`bss` 0), `measured.elf` 4,020 B |
-| Final RP2040 board run | — | Pending | Not re-run on physical hardware; recorded 125 MHz board results remain in the tables above |
-| Independent review | — | Pending | — |
-
-Flash, stack and emulator measurements from `make m0` (GCC 13.2.1 flags
-`-Os -mcpu=cortex-m0 -mthumb -ffreestanding -frename-registers
--fno-tree-loop-distribute-patterns`, assembly core 696 B / 32 B stack):
-
-- Linked Flash: `build/m0/library.elf` = 4,576 B (`text`), `build/m0/measured.elf`
-  = 4,020 B (`data` and `bss` are 0 in both). SHA-256 of `measured.bin` is
-  `8a04c948aaa9e5fc8b24a437d2a09f768716e1397c069f714c35dfbd5fe31fb6`
-  (matches the experiment 158 golden image) and of the LWC KAT file
-  `2f2f8436c5499572bc0c460eab36553c288078bdf2be675628c0293ac141cace`.
-- Maximum stack observed by direct calls to `library.elf` (16 B AAD, 8 / 64 /
-  1,024 B messages): `seal` 136 B, `open` 144 B, `open_work` 168 B,
-  `open_private` 152 B. The `measured.elf` packet wrappers used 168 B for
-  `open` and 160 B for `open_work` / `open_private` at all three sizes.
-- Unicorn is not cycle-accurate, so `make m0` reports no hardware clock cycles.
-  Retired Thumb instructions per call (`library.elf`, 16 B AAD) for
-  seal / open / open_work / open_private: 8 B = 4,087 / 6,497 / 4,345 / 4,129;
-  64 B = 5,399 / 9,183 / 5,803 / 5,433; 1,024 B = 27,239 / 52,413 / 30,283 /
-  27,273. Board cycle figures are the recorded warm-XIP minima in the tables
-  above.
-
-The release suite checks packet compatibility, error handling and memory
-behavior. It establishes no cryptographic security level.
-
-## Future work and cryptanalysis
-
-PLAQUE-256 `v0.1.0` is released in its original eight-round form for independent
-cryptanalysis. Whether the findings support the design or reveal its limits,
-they will guide development of `v0.2.0` and later releases.
-
-The [Experiment 159 cryptanalysis report](CRYPTANALYSIS.md) and
-reproducible OpenMP test suite in `cryptanalysis/` record cube-summation,
-differential/parity and wordwise boomerang measurements of the eight-round
-`map119` core. In those tests the six-round boomerang signal attenuates to
-the random noise floor at round seven. This narrow two-round margin informs
-the planned `v0.2.0` 12-round (`4+4+4`) profile. These self-tests do not
-replace independent security review. Adoption of the proposed profile
-depends on the review findings.
+The host suite checks native and portable C99, ASan and UBSan. Both
+Cortex-M0 builds passed 2,178/2,178 vectors, ABI checks, rejection tests
+and stack checks. The [archived report](CRYPTANALYSIS.md) concerns the
+previous format. Independent review of V2_C remains open.
 
 ## License
 

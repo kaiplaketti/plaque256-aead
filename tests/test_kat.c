@@ -38,11 +38,13 @@ static int field(FILE *fp, const char *prefix, uint8_t *out, size_t limit) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3)
+    if (argc != 3 && argc != 4)
         return 2;
+    unsigned rounds = argc == 4 ? (unsigned)strtoul(argv[3], NULL, 10) : PLAQUE256_DEFAULT_ROUNDS;
     unsigned count = 0;
     FILE *fp = fopen(argv[1], "r");
     CHECK(fp != NULL);
+    CHECK(rounds == 8u || rounds == 12u);
     char line[64];
     while (fgets(line, sizeof line, fp)) {
         if (*line == '\n' || *line == '\r')
@@ -56,7 +58,8 @@ int main(int argc, char **argv) {
         int n = field(fp, "PT = ", pt, MAX_PT), an = field(fp, "AD = ", ad, MAX_AD);
         CHECK(n >= 0 && an >= 0 && field(fp, "CT = ", combined, sizeof combined) == n + 16);
         plaque256_ctx enc, dec;
-        CHECK(plaque256_init(&enc, key, 0) == 0 && plaque256_init(&dec, key, 0) == 0);
+        CHECK(plaque256_init_ex(&enc, key, 0, rounds) == 0 &&
+              plaque256_init_ex(&dec, key, 0, rounds) == 0);
         CHECK(plaque256_seal(&enc, nonce, ad, an, pt, n, ct, tag) == 0);
         CHECK(!memcmp(ct, combined, n) && !memcmp(tag, combined + n, 16));
         CHECK(plaque256_open(&dec, nonce, ad, an, combined, n, out, tag) == 0 &&

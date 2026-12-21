@@ -1,8 +1,8 @@
 @ SPDX-License-Identifier: MIT
-@ AAPCS32 plaque256_open_take(ctx, iv, ad, an, src, n, work, tag, capacity).
-@ Forward to open_private using 16 bytes below SP. After validating the
-@ stacked arguments, exchange the four incoming argument slots with our
-@ saved registers. AAPCS32 permits a callee to modify stacked arguments.
+@ AAPCS32 open_take(ctx, iv, ad, an, src, n, work, tag, capacity).
+@ Forward to open_private with 8 bytes of stack. After validation, retain
+@ work in r4 and move the two saved registers into the unused incoming
+@ argument slots above the four words passed to open_private.
 .syntax unified
 .cpu cortex-m0
 .thumb
@@ -12,41 +12,46 @@
 .type plaque256_open_take, %function
 .thumb_func
 plaque256_open_take:
-    push {r4-r6, lr}
-    ldr r6, [sp, #24]       @ work must be non-null even for empty packets
-    cmp r6, #0
+    push {r4,lr}
+    mov ip,r3
+    ldr r4,[sp,#16]          @ work
+    cmp r4,#0
     beq .Lfail
-    ldr r4, [sp, #20]       @ n
-    ldr r5, [sp, #32]       @ capacity
-    cmp r4, r5
-    bhi .Lfail
-    cmp r4, #0
+    ldr r3,[sp,#12]          @ n
+    cmp r3,#0
     beq .Lcall
-    ldr r5, [sp, #16]       @ reject exact alias for nonempty take
-    cmp r5, r6
+    ldr r4,[sp,#24]          @ capacity
+    cmp r3,r4
+    bhi .Lfail
+    ldr r4,[sp,#16]
+    ldr r3,[sp,#8]
+    cmp r3,r4
     beq .Lfail
 .Lcall:
-    @ r0-r3 pass through. r6 retains work across the call.
-    .irp slot, 0, 4, 8, 12
-        ldr r4, [sp, #\slot]
-        ldr r5, [sp, #(16+\slot)]
-        str r5, [sp, #\slot]
-        str r4, [sp, #(16+\slot)]
-    .endr
+    ldr r3,[sp]
+    str r3,[sp,#24]          @ saved r4
+    ldr r3,[sp,#4]
+    str r3,[sp,#16]          @ saved lr
+    ldr r3,[sp,#8]
+    str r3,[sp]              @ src
+    ldr r3,[sp,#12]
+    str r3,[sp,#4]           @ n
+    str r4,[sp,#8]           @ work
+    ldr r3,[sp,#20]
+    str r3,[sp,#12]          @ tag
+    mov r3,ip
     bl plaque256_open_private
-    cmp r0, #0
+    cmp r0,#0
     beq .Lok
-    movs r6, #0
+    movs r4,#0
 .Lok:
-    mov r0, r6
-    ldr r4, [sp, #16]
-    ldr r5, [sp, #20]
-    ldr r6, [sp, #24]
-    ldr r3, [sp, #28]
-    add sp, #16
+    mov r0,r4
+    ldr r4,[sp,#24]
+    ldr r3,[sp,#16]
+    add sp,#8
     bx r3
 .Lfail:
-    movs r0, #0
-    pop {r4-r6, pc}
+    movs r0,#0
+    pop {r4,pc}
 .size plaque256_open_take, .-plaque256_open_take
 .section .note.GNU-stack,"",%progbits
