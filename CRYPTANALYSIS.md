@@ -159,3 +159,32 @@ profile, which increases the permutation to 12 rounds in three four-round
 passes (`4+4+4`). The additional four-round pass is intended to widen
 the gap between the reduced-round distinguishers observed here and the
 full permutation before any production security claims are considered.
+
+## 7. Experiment 164: v0.2.0 full audit (summary)
+
+The released v0.2.0 dual profile (`normal` = 8 rounds, `extra_safe` =
+12 rounds) was audited end to end; see
+[`cryptanalysis/EXP164_V020_AUDIT.md`](cryptanalysis/EXP164_V020_AUDIT.md)
+for methods and full tables.
+
+- **Boomerang:** 60 chunks, `N = 2×10^9` per configuration
+  (R8/R12 × MSB/LSB/`0xdeadbeef`): zero full-state returns, per-word
+  maximum 2 against expectation 0.4657/word (99 % Poisson `[0, 3]`).
+  No signal at either profile, consistent with the round-6 signal
+  above attenuating by round 7.
+- **Diffusion:** `N = 10^9`; max bit bias 0.0000477 (R8) /
+  0.0000533 (R12), 0/512 bits and 0/32 parities over the `4.5σ`
+  threshold.
+- **SAC / integral:** SAC means 0.500004 (R8) / 0.500002 (R12) with
+  over-threshold counts matching the null expectation; integral
+  `d = 16` zero-sum bits 239–263/512 (null ≈ 256).
+- **PractRand:** AEAD ciphertext clean to 4 GiB for both profiles
+  (one non-persisting "mildly suspicious" result for R8 at 1 GiB).
+- **dudect:** `N = 10^6`/class, three runs; no reproducible
+  `|t| > 4.5` cell.
+- **Cortex-M0 RAM (Unicorn):** static RAM 0; Compact stack max
+  160 bytes and Fast library max 168 bytes on GCC 15.2.1, but the
+  Fast LTO packet image reaches 176 bytes on `open_private`,
+  exceeding the 168-byte budget by 8 bytes with that compiler. The
+  bound is toolchain-sensitive and should be re-verified per
+  deployment compiler.
