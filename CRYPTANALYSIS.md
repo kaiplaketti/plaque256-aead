@@ -4,11 +4,13 @@
 
 Experiment 159 evaluates the algebraic degree, differential and parity
 diffusion, and wordwise boomerang behavior of the eight-round `map119`
-permutation used in PLAQUE-256 `v0.1.0`. The same 696-byte Thumb-1 core
-and packet format remain in `v0.1.1` after Experiments 160–167, so these
-permutation measurements still apply. Later work changes Cortex-M0
-calling, state reuse and context layout; it does not change `map119`,
-the KAT vectors or the claims below. The project uses its own
+permutation used in PLAQUE-256 `v0.1.0`. Those measurements apply to
+`v0.1.1`. They do not apply to `v0.2.0`: that version replaces the round
+function, counts rounds downward, and adds the initialization pre-mix.
+The `v0.2.0` full-round audit is Experiment 164
+([cryptanalysis/EXP164_V020_FULL_AUDIT.md](cryptanalysis/EXP164_V020_FULL_AUDIT.md)).
+Experiment 170 is the smaller reduced-round break attempt
+([cryptanalysis/EXP170_V020_BREAK.md](cryptanalysis/EXP170_V020_BREAK.md)). The project uses its own
 statistical and algebraic test harnesses for these measurements.
 These results do not constitute an independent security audit or establish
 suitability for production use. PLAQUE-256 remains experimental research

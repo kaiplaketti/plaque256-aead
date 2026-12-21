@@ -36,21 +36,29 @@ Physical benchmarks on Raspberry Pi Pico (RP2040)}
 \begin{document}
 \maketitle
 \begin{abstract}
-We specify the two packet profiles of PLAQUE-256 v0.2.0 and measure
-sealing and authenticated opening on a 125\,MHz RP2040. For eight-byte messages and
-an exclusive destination, the eight-round Compact build took 27,888
-cycles with a cold flash cache, compared with 40,128 for Fast. A warm
-cache reversed the ranking to 10,112 and 6,119 cycles, respectively.
+PLAQUE-256 is an experimental permutation-based AEAD construction with
+a 256-bit key, 96-bit nonce and 128-bit tag, specified in two packet
+profiles: \code{normal} (8 permutation rounds) and \xs{} (12 rounds).
+Its interface separates three opening methods by buffer ownership:
+verify-first opening, a staged workspace, and direct writing to an
+exclusive destination that no other reader, including DMA, may
+observe before the tag checks. We measure sealing and opening of two
+builds (Compact and Fast) on a 125\,MHz RP2040 with cold and warm
+execute-in-place flash cache. Cache state reverses the build ranking:
+for eight-byte messages the eight-round Compact build took 27,888
+cycles cold against 40,128 for Fast, but 10,112 against 6,119 warm.
 At 1,024 bytes, Fast reached 3.04\,MB/s with an exclusive destination
-and 1.58\,MB/s when verifying before writing plaintext. The corresponding
-twelve-round rates were 2.03 and 1.05\,MB/s. On a 32-byte grid with cold flash, Fast first
-outperformed Compact at 544 bytes for eight-round sealing and 704 bytes
-for twelve-round sealing. For verify-first opening the corresponding
-lengths were 256 and 320 bytes. We compare seven software builds under
-the same cache protocol. Neither profile has an established security level.
+and 1.58\,MB/s verifying before writing plaintext; the twelve-round
+rates were 2.03 and 1.05\,MB/s. A 32-byte sweep locates the cold-cache
+crossover between the builds for each operation, and a common harness
+compares seven software builds. Author-run cryptanalysis (wordwise
+boomerang, diffusion, SAC, integral and output-statistics tests)
+found no distinguisher at either round count at the tested sample
+sizes. Neither profile has an established security level; the
+construction is a research prototype for public test data.
 \end{abstract}
 
-\noindent\small\textbf{Keywords}\quad authenticated encryption, embedded software,
+\noindent\small\textbf{Keywords}\quad authenticated encryption, symmetric cryptography, implementation, embedded software,
 RP2040, flash cache, buffer ownership\normalsize
 \section{Introduction and contributions}
 A sensor may handle one message after unrelated work or a burst of
@@ -62,7 +70,7 @@ Compact and Fast produce identical packets within each profile. The
 two profiles use different initialization strings and round counts.
 The previous PLAQUE-256 (PLAKETTI-256) format is incompatible~\cite{old}.
 We exclude its timings. This experimental software is for public test
-data. The number 256 denotes key length. The name \xs{} conveys no
+data. The number 256 denotes key length. The name \xs{} implies no
 established security advantage.
 
 \paragraph{Contributions.}
@@ -195,6 +203,39 @@ Only initialization performs the pre-mix.}{packet}
 Figure~\ref{fig:packet} shows the processing order. Verification is the
 decision to accept output. Its position does not specify when a particular
 implementation first writes candidate bytes.
+
+\subsection{Design choices and round margin}
+The state is 512 bits with a 256-bit rate and 256-bit capacity, so
+the capacity alone does not limit a 128-bit tag target; no formal
+security bound is claimed from this accounting. The permutation
+reuses the row routing of the earlier format but replaces its static
+rotation word with the cross-coupled dynamic rotations $L_b$ and
+$L_d$: each rotation amount and rotated sum depend on state words
+from the same row, so a one-word input difference cannot cancel in
+both rotation steps independently. Counting rounds down makes the
+round constants $q=65+4r+j$ and table words $T[r\bmod 8]$ depend on
+the distance to the end of the permutation, so the 8- and 12-round
+profiles share their final rounds and differ in the leading ones;
+the distinct initialization strings $D$ separate the profiles
+regardless. The constants are the golden-ratio multiplier
+$\phi=\code{0x9e3779b9}$ and a fixed eight-word table $T$; both are
+nothing-up-my-sleeve style choices, not optimized parameters, and
+their selection is not argued to be optimal. Domain markers
+\code{71}--\code{77} separate initialization, absorption, encryption
+and finalization steps, and the explicit length encoding binds the
+tag to $(a,n)$. The cumulative $2^{50}-1$ byte quota is an
+implementation limit that keeps counters far from wraparound; it is
+not a derived security bound, and nonce misuse resistance is not
+claimed.
+
+The round counts follow reduced-round experiments on the earlier
+permutation: a wordwise boomerang signal at six rounds attenuated to
+the noise floor by round seven, and differential and parity
+diffusion saturated by round six. The \code{normal} profile keeps a
+two-round margin over that signal and \xs{} a six-round margin.
+Section~\ref{sec:cryptanalysis} re-tests the final permutation at
+both round counts.
+
 \section{Implementation and API contract}
 \subsection{Three opening methods}
 The verification pass needs ciphertext but can omit the plaintext XOR.
@@ -264,7 +305,7 @@ The four PLAQUE builds run all four operations at each multiple of
 repeat run (four builds, four operations and 33 lengths). All 527 pairs
 of minima available in the initial capture matched the repeat run.
 Across the two experiments, all 48 common PLAQUE combinations agree in
-both cold and warm minima. This checks transcription and consistency
+both cold and warm minima. This cross-checks transcription and consistency
 under the two harnesses. The experiments share hardware and code.
 
 \subsection{Build settings}
@@ -349,7 +390,7 @@ Operation & Interval (B) & Gain (cycles) & Interval (B) & Gain (cycles)\\
 \bottomrule
 \end{tabular}
 \end{center}
-The board reported no later reversal. With warm XIP, Fast won from
+No later reversal was observed. With warm XIP, Fast won from
 zero bytes onward. The sweep samples full blocks only. A 74-cycle
 lead at 512 bytes illustrates why these endpoints should not be used
 as universal dispatch thresholds. At 800 bytes, eight-round Fast
@@ -413,8 +454,12 @@ AES-256-GCM & 33,285 & 33,545 & 54,083 & 54,343 & 578,423 & 578,683\\
 \end{center}
 At 64 bytes with cold XIP, Compact 8 led in sealing and Ascon in
 opening. At 1,024 bytes with warm XIP, Fast 8 led in both operations.
-Against this AES build the ratios were $13.87\times$ for sealing and
-$7.14\times$ for ordinary opening.
+Against this AES build---software AES on a core without AES
+instructions, with a prepared context---the ratios were
+$13.87\times$ for sealing and $7.14\times$ for ordinary opening.
+Ascon-AEAD128 uses a 128-bit key and 16-byte nonce and processes
+the key inside the timed interval; PLAQUE-256 and AES reuse
+prepared contexts.
 
 \paragraph{Exclusive output changes the comparison.}
 In Experiment 169, eight-round Fast took 42,169 warm cycles with
@@ -475,6 +520,42 @@ on page~\pageref{stackaudit} for the packet-image budget overrun.
 
 
 \clearpage
+
+\section{Cryptanalysis status}\label{sec:cryptanalysis}
+All cryptanalysis below is author-run; there is no independent
+evaluation. Negative results bound only the tested families at the
+stated sample sizes and do not establish a security level.
+
+\paragraph{Experiment 164 (final v0.2.0 permutation).}
+Wordwise boomerang tests at $N=2\times10^9$ pairs for each of the
+two round counts and three input differences
+(\code{0x80000000}, \code{0x00000001}, \code{0xdeadbeef}) produced
+no full-state return and per-word maxima of 2 hits against a random
+expectation of $0.466$ per word (99\,\% Poisson interval $[0,3]$).
+Differential and parity diffusion with a $\phi^{-1}$ input
+difference at $N=10^9$ pairs kept all 512 bit biases and all 32
+parity biases below the $4.5\sigma$ threshold at both round counts
+(maximum bit bias $4.8\times10^{-5}$ at 8 rounds,
+$5.3\times10^{-5}$ at 12). The full $512\times512$ strict avalanche
+matrix over $10^5$ base states had mean flip probability $0.50000$
+with 1 (8 rounds) and 3 (12 rounds) of 262,144 entries beyond
+$|z|=4.5$, against a null expectation of about 1.8. Integral tests
+with cube dimension 16 gave 239--263 zero-sum bits of 512
+(null expectation $256\pm11$). PractRand's core battery found no
+anomalies in 4\,GiB of AEAD ciphertext for either profile. Dudect
+timing tests ($10^6$ operations per class, three runs) showed no
+reproducible $|t|>4.5$ leakage on the test host. The audit program
+and full report are in the source repository
+(\code{cryptanalysis/EXP164\_V020\_FULL\_AUDIT.md}); the stack-budget
+findings are summarized in the reproducibility section.
+
+\paragraph{What is not covered.}
+No algebraic, linear-trail, related-key, nonce-misuse, fault or
+power/EM side-channel analysis is reported. The boomerang and
+diffusion tests address single-word input differences; they do not
+bound multi-word differential trails. A formal differential or
+linear probability bound for the permutation remains open.
+
 \section{Security status and limitations}
 \paragraph{What the checks establish.}
 The known-answer tests check byte-level agreement with the reference
@@ -488,8 +569,9 @@ round profile has an established security level.
 \paragraph{Version boundary and independent review.}
 The earlier manuscript~\cite{old} concerns a different packet format
 and permutation. We do not transfer its experimental findings or any
-claimed margins to v0.2.0. This paper reports no independent security
-evaluation of either current profile. Functional agreement across
+claimed margins to v0.2.0. The cryptanalysis of
+Section~\ref{sec:cryptanalysis} is author-run; this paper reports
+no independent security evaluation of either current profile. Functional agreement across
 architectures is distinct from independent review of the construction.
 Use only public test data with this research implementation.
 
@@ -520,7 +602,9 @@ test whether the ranking persists on other memory systems.
 
 \clearpage
 \section*{Reproducibility and data availability}
-Use the Pico fixture correction at revision \code{4e39078}~\cite{code}.
+Use revision \code{559991a} or later~\cite{code}, which includes
+the Pico fixture correction, the SUPERCOP/eBAEAD wrappers, the
+complete Experiment 169 data and the paper figures.
 The original v0.2.0 tag predates that correction. The firmware generator
 derives both input patterns and expected packets from the Python reference.
 Use Arm GCC 13.2.1, Pico SDK 2.2.0, GNU Make, CMake and Ninja. Set
@@ -551,7 +635,7 @@ tectonic paper/plaque256_v0.2.0.tex
 The plot script requires NumPy and Matplotlib. The checker compares the
 tables with the CSVs, checks the 48 shared cases and reads the 16 board
 summaries. The Experiment 168 CSV was transcribed from serial output.
-The original placement commands alone cannot regenerate the later
+The original placement commands alone do not regenerate the later
 firmware. The SHA-256 values below identify local UF2 files. We did not
 read back the flashed images.
 \begin{small}
@@ -595,7 +679,7 @@ the difference to the compiler alone.
 \bibitem{old} K. Plaketti. \emph{PLAQUE-256}, v0.1.0, December 2026.
 Archived manuscript, \nolinkurl{paper/plaque256_v0.1.0.pdf}.
 \bibitem{code} K. Plaketti. \emph{PLAQUE-256 source and Pico firmware}.
-\href{https://github.com/kaiplaketti/plaque256-aead/tree/4e39078c53fda3498a926dbcae47cff8bdc827db}{Git revision \code{4e39078}}.
+\href{https://github.com/kaiplaketti/plaque256-aead/tree/559991a9229006d1136fd3fa822e0d9ec4237332}{Git revision \code{559991a}}.
 \bibitem{data} K. Plaketti. \emph{Original RP2040 placement data and manuscript}.
 \href{https://github.com/kaiplaketti/plaque256-aead/tree/dbc6d2f16cc52bf6333f55e185d369802a02beb8}{Git revision \code{dbc6d2f}}.
 \bibitem{rfc5116} D. McGrew. \emph{An Interface and Algorithms for Authenticated Encryption}.
@@ -623,7 +707,7 @@ National Institute of Standards and Technology.
 \bibitem{asconc}
 Ascon team.
 \newblock Reference and optimized implementations of Ascon.
-\newblock \url{https://github.com/ascon/ascon-c}.
+\newblock \url{https://github.com/ascon/ascon-c}, accessed December 2026.
 \bibitem{xoodyak}
 J. Daemen, S. Hoffert, M. Peeters, G. Van Assche and R. Van Keer.
 \newblock Xoodyak, a lightweight cryptographic scheme.
@@ -644,7 +728,7 @@ Y. Nir and A. Langley.
 \bibitem{monocypher}
 L. Vaillant.
 \newblock Monocypher: An easy-to-use cryptographic library in C.
-\newblock \url{https://monocypher.org/}.
+\newblock \url{https://monocypher.org/}, accessed December 2026.
 \bibitem{aesgcm}
 M. Dworkin.
 \newblock Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC.
@@ -652,7 +736,7 @@ M. Dworkin.
 \bibitem{bearssl}
 T. Pornin.
 \newblock BearSSL: A smaller SSL/TLS library for embedded systems.
-\newblock \url{https://bearssl.org/}.
+\newblock \url{https://bearssl.org/}, accessed December 2026.
 \bibitem{armv6m}
 ARM Limited.
 \newblock \emph{ARMv6-M Architecture Reference Manual} ARM DDI 0419.
