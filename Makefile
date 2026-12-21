@@ -105,6 +105,14 @@ check-pico:
 clean:
 	$(RM) -r build
 
+SUPERCOP := supercop/crypto_aead
+build/sup_%: tests/test_supercop.c $(SUPERCOP)/plaque256v20%/ref/encrypt.c $(SUPERCOP)/plaque256v20%/ref/plaque256.c $(SUPERCOP)/plaque256v20%/ref/plaque256_perm.c $(SUPERCOP)/plaque256v20%/ref/plaque256.h $(SUPERCOP)/plaque256v20%/ref/api.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(SAN) -I$(SUPERCOP)/plaque256v20$*/ref $< $(SUPERCOP)/plaque256v20$*/ref/encrypt.c $(SUPERCOP)/plaque256v20$*/ref/plaque256.c $(SUPERCOP)/plaque256v20$*/ref/plaque256_perm.c $(LDFLAGS) -o $@
+.PHONY: supercop
+supercop: build/sup_normal build/sup_extrasafe
+	build/sup_normal vectors/LWC_AEAD_KAT_256_96_v020_normal.txt 1089
+	build/sup_extrasafe vectors/LWC_AEAD_KAT_256_96_v020_extra_safe.txt 1089
+
 .PHONY: m0-fast m4 rv32
 m0-fast:
 	$(MAKE) m0 M0=build/m0-fast CORE_FLAGS=-DPLAQUE256_M0_FAST IMAGE_FLAGS=--fast PACKET_OBJ=build/m0-fast/ops.o
