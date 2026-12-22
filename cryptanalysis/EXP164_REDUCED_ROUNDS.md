@@ -1,4 +1,4 @@
-# Experiment 164 addendum: V2_C reduced-round margin scan (2026-12-22)
+# Experiment 164 addendum: V2_C reduced-round scan (2026-12-22)
 
 Same harness as the full audit (`koe164_v020_full_audit.c`, calling
 `src/plaque256_perm.c` `map119(s, rounds)` directly), run at rounds
@@ -27,7 +27,7 @@ N=2x10^9 give per-word maxima of 2 and 1 against expectation 0.466
 (99% Poisson [0,3]), no full-state return.
 
 Boomerang and diffusion reach the noise floor at 4 rounds; SAC is
-the limiting test at 5 rounds. The first round count at which all
-three tests are at the noise floor is therefore X=5, giving margins
-of 8-5=3 rounds for `normal` and 12-5=7 rounds for `extra_safe`
-against these test families at these sample sizes.
+the limiting test at 5 rounds. The first tested round count at which
+all three tests are at the noise floor is therefore X=5. The 8- and
+12-round profiles are 3 and 7 rounds above this empirical threshold.
+This is distance from these tests' noise floor, not a security margin.

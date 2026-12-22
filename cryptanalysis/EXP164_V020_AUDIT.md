@@ -2,19 +2,20 @@
 
 ## 1. Scope
 
-This audit covers the released v0.2.0 V2_C implementation on the `main`
-branch (dual profile: `normal` = 8 rounds, `extra_safe` = 12 rounds) at
-commit `c991cb8`. It re-tests the reduced-round margins reported for
-Experiment 159 against the v0.2.0 permutation and adds implementation-level
-checks (PractRand output statistics, dudect timing, Cortex-M0 RAM use).
+This audit covers the released v0.2.0 permutation on the `main` branch
+(dual profile: `normal` = 8 rounds, `extra_safe` = 12 rounds) at commit
+`c991cb8`. It re-tests the earlier reduced-round observations reported
+for Experiment 159 and adds implementation-level checks (PractRand
+output statistics, host dudect timing, Cortex-M0 RAM use).
 
-The cryptographic results below are negative: no distinguisher, output
-bias, or timing leakage was found at the tested margins. The single
-exception is implementation-level: the Fast Cortex-M0 LTO packet image
-exceeds the 168-byte stack budget by 8 bytes on `open_private` with
-GCC 15.2.1 (§7.2). Negative statistical results do not prove security;
-they bound the advantage of the specific test families at the stated sample
-sizes.
+The cryptographic results below report no distinguisher or output bias
+above the stated thresholds for the tested families and sample sizes.
+Host dudect found no reproducible timing leakage, but did not test the
+delivered Cortex-M0 assembly. The single exception is
+implementation-level: the large Cortex-M0 LTO packet image exceeds
+the 168-byte stack budget by 8 bytes on `open_private` with GCC 15.2.1
+(§7.2). Negative statistical results do not prove security; they bound
+only the specific tests at their stated sample sizes.
 
 ## 2. Build and run
 
@@ -199,9 +200,10 @@ crossover checks passing.
 ## 9. Conclusions
 
 - No boomerang, differential/parity, SAC, or integral distinguisher was
-  found at 8 or 12 rounds at the tested sample sizes. The v0.2.0
-  `normal` profile retains the two-round margin over the Experiment 159
-  round-6 signal; `extra_safe` widens it to six rounds.
+  found at 8 or 12 rounds at the tested sample sizes. The earlier
+  six-round boomerang observation was a single-word coincidence, not a
+  full-state return; the reduced-round noise-floor scans are reported
+  separately in `EXP164_REDUCED_ROUNDS.md` and `EXP164B_REDUCED_ROUNDS.md`.
 - AEAD ciphertext passes PractRand's core battery to 4 GiB for both
   profiles.
 - No reproducible dudect timing leakage at `N = 10^6` per class.

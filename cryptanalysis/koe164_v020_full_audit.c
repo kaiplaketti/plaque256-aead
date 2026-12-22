@@ -8,7 +8,7 @@
  *   boomerang rounds delta_hex N chunk
  *   diffusion rounds N chunk
  *   sac rounds bases
- *   integral rounds d cubes
+ *   integral rounds d cubes [high]
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -188,23 +188,27 @@ static int sac(unsigned rounds,uint64_t bases){
          rounds,(unsigned long long)bases,sum/(512.0*512.0),maxz,over,omp_get_wtime()-t0);
   return 0;
 }
-static int integral(unsigned rounds,int d,int cubes){
+static int integral(unsigned rounds,int d,int cubes,int high){
+  if(d<1||d>32||cubes<1){fprintf(stderr,"integral requires 1<=d<=32 and cubes>=1\n");return 2;}
   double t0=omp_get_wtime();
   for(int c=0;c<cubes;c++){
     uint64_t seed=0xABCDEF0123456789ULL^((uint64_t)rounds*777+c);
     W base[16],cur[16],acc[16]={0};
     for(int k=0;k<16;k++)base[k]=(W)splitmix64(&seed);
-    int bits[24];for(int b=0;b<d;b++)bits[b]=(c*29+b*21)%512;
+    int bits[32];for(int b=0;b<d;b++)bits[b]=high?512-d+b:(c*29+b*21)%512;
     memcpy(cur,base,sizeof cur);
-    for(uint32_t mask=0;mask<(1u<<d);mask++){
-      if(mask){unsigned b=__builtin_ctz(mask);cur[bits[b]>>5]^=1u<<(bits[b]&31);}
+    uint64_t total=UINT64_C(1)<<d;
+    for(uint64_t mask=0;mask<total;mask++){
+      if(mask){unsigned b=__builtin_ctzll(mask);cur[bits[b]>>5]^=1u<<(bits[b]&31);}
       W st[16];memcpy(st,cur,sizeof st);map119(st,rounds);
       for(int k=0;k<16;k++)acc[k]^=st[k];
     }
     int zero=0;for(int k=0;k<16;k++)zero+=32-__builtin_popcount(acc[k]);
-    printf("integral rounds=%u d=%d cube=%d zero_bits=%d/512\n",rounds,d,c,zero);
+    printf("integral rounds=%u d=%d cube=%d selection=%s zero_bits=%d/512\n",
+           rounds,d,c,high?"high":"distributed",zero);
   }
-  printf("integral rounds=%u d=%d cubes=%d time=%.1fs\n",rounds,d,cubes,omp_get_wtime()-t0);
+  printf("integral rounds=%u d=%d cubes=%d selection=%s time=%.1fs\n",
+         rounds,d,cubes,high?"high":"distributed",omp_get_wtime()-t0);
   return 0;
 }
 int main(int argc,char**argv){
@@ -216,6 +220,7 @@ int main(int argc,char**argv){
   if(!strcmp(argv[1],"diffusion"))
     return diffusion(atoi(argv[2]),strtoull(argv[3],0,10),strtoull(argv[4],0,10));
   if(!strcmp(argv[1],"sac"))return sac(atoi(argv[2]),strtoull(argv[3],0,10));
-  if(!strcmp(argv[1],"integral"))return integral(atoi(argv[2]),atoi(argv[3]),atoi(argv[4]));
+  if(!strcmp(argv[1],"integral"))
+    return integral(atoi(argv[2]),atoi(argv[3]),atoi(argv[4]),argc>5&&!strcmp(argv[5],"high"));
   fprintf(stderr,"unknown subcommand %s\n",argv[1]);return 2;
 }

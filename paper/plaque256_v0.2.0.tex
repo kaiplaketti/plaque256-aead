@@ -19,7 +19,6 @@
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\rot}{\operatorname{ROR}_{32}}
 \newcommand{\xs}{\code{extra\_safe}}
-\newcommand{\vc}{\code{V2\_C}}
 \newcommand{\priv}{\code{open\_private}}
 \newcommand{\work}{\code{open\_work}}
 \newcommand{\repo}{\url{https://github.com/kaiplaketti/plaque256-aead}}
@@ -42,21 +41,19 @@ profiles: \code{normal} (8 permutation rounds) and \xs{} (12 rounds).
 Its interface separates three opening methods by buffer ownership:
 verify-first opening, a staged workspace, and direct writing to an
 exclusive destination that no other reader, including DMA, may
-observe before the tag checks. We measure sealing and opening of two
-builds (Compact and Fast) on a 125\,MHz RP2040 with cold and warm
-execute-in-place flash cache. Cache state reverses the build ranking:
-for eight-byte messages the eight-round Compact build took 27,888
-cycles cold against 40,128 for Fast, but 10,112 against 6,119 warm.
-At 1,024 bytes, Fast reached 3.04\,MB/s with an exclusive destination
-and 1.58\,MB/s verifying before writing plaintext; the twelve-round
-rates were 2.03 and 1.05\,MB/s. A 32-byte sweep locates the cold-cache
-crossover between the builds for each operation, and a common harness
-compares seven software builds. Author-run cryptanalysis (wordwise
-boomerang, diffusion, SAC, integral and output-statistics tests)
-found no distinguisher at either round count at the tested sample
-sizes; in reduced-round scans the test families reach their noise
-floor at five rounds. Neither profile has an established security level; the
-construction is a research prototype for public test data.
+observe before the tag checks. On one 125\,MHz RP2040, an eight-byte
+\priv{} call with cold XIP took 27,888 cycles for the smaller 8-round
+image and 40,128 for the larger image. With warm XIP at 1,024 bytes,
+the larger 8-round image reached 3.04\,MB/s with an exclusive
+destination and 1.58\,MB/s with verify-first opening; the 12-round
+rates were 2.03 and 1.05\,MB/s. Against Ascon-AEAD128 on this board,
+the larger 8-round image delivered 2.66$\times$ the sealing
+throughput, 1.38$\times$ the ordinary-opening throughput and
+2.65$\times$ the private-opening throughput at that length. Ascon is
+standardized with a 128-bit key; PLAQUE has no established security
+level. A 32-byte payload sweep measures crossover intervals between
+the two code-size builds. Author-run tests reach their measured noise
+floor at five rounds, but do not establish security.
 \end{abstract}
 
 \noindent\small\textbf{Keywords}\quad authenticated encryption, symmetric cryptography, implementation, embedded software,
@@ -67,12 +64,14 @@ packets with code already in cache. It may also share its destination
 with a DMA engine. How do these constraints affect the choice of
 implementation and the cost of verifying a packet before release?
 
-Compact and Fast produce identical packets within each profile. The
-two profiles use different initialization strings and round counts.
-The previous PLAQUE-256 (PLAKETTI-256) format is incompatible~\cite{old}.
-We exclude its timings. This experimental software is for public test
-data. The number 256 denotes key length. The name \xs{} implies no
-established security advantage.
+The smaller- and larger-code-size builds produce identical packets
+within each profile. The two profiles use different initialization
+strings and round counts. PLAQUE is the English rendering of the
+Finnish word \emph{plaketti} (an award plaque); the earlier working
+name was PLAKETTI-256, and 256 denotes the key length. The previous
+packet format is incompatible~\cite{old}; we exclude its timings.
+This experimental software is for public test data. The name \xs{}
+implies no established security advantage.
 
 \paragraph{Contributions.}
 We specify a dual-profile construction and measure two builds per profile. We
@@ -114,6 +113,20 @@ Ascon and Xoodyak among the finalists~\cite{finalists}. Our comparison
 uses Ascon-AEAD128 as specified in SP~800-232~\cite{ascon}, with the
 ARMv6-M implementation from ascon-c~\cite{asconc}.
 
+\subsection{ARX and data-dependent rotations}
+SPARKLE and its Schwaemm AEAD suite are the closest comparison in
+construction style: Schwaemm256-256 uses a 256-bit key and a 512-bit
+state, and SPARKLE was a NIST lightweight-cryptography finalist
+\cite{sparkle,finalists}. Its ARX design and analyzed permutation
+differ substantially from PLAQUE; finalist status is not a security
+comparison between the two schemes. RC5 and RC6 are earlier block
+ciphers whose rounds use data-dependent rotation amounts
+\cite{rc5,rc6}; they are direct precedents for that operation, not
+for PLAQUE's surrounding state update. Knuth's multiplicative
+hashing discussion includes the Fibonacci multiplier
+\cite{knuth}. This is a historical precedent for multiplication-based
+index selection, not cryptographic evidence for the permutation.
+
 \subsection{Software comparisons on a small processor}
 ChaCha20-Poly1305 combines a stream cipher with a one-time authenticator
 under the IETF packet convention~\cite{chacha2008,rfc8439}. We use
@@ -139,7 +152,7 @@ $n$ ciphertext bytes and a detached 16-byte tag. Both endpoints select
 the profile externally. All indices start at zero and slices exclude the
 upper bound.
 
-\subsection{The \vc{} permutation}
+\subsection{The final permutation}
 Interpret the 64-byte state $S$ as little-endian words $w_{4j+h}=X[j,h]$
 for $0\le j,h<4$. Reduce all word sums and products modulo $2^{32}$.
 Write $\rot(x,i)$ for a right rotation by $i$ bits, with zero denoting
@@ -176,6 +189,17 @@ bytes. Let $Z_m$ denote $m$ zero bytes. Load
 \]
 Apply the initialization pre-mix
 $w_k\gets w_k+\rot(w_{k+8},13)$ for $k=0,\ldots,7$ once per packet.
+This folds the corresponding key words from the initial upper half
+into the first eight, rate-side words before the domain-separation
+permutations; the later capacity-key injection remains unchanged.
+No independent security effect is claimed for this pre-mix. There is
+also an exact cancellation in the first rotation index:
+$a_1\oplus q=a_0\oplus d_0$, so $i(a_1)=i(a_0\oplus d_0)$.
+This cancellation is deliberate in the equation as specified, not an
+implementation accident; it is not a separate security property.
+The round constant still enters the
+first rotated sum through $k_{r,j}$ and $a_1$, and influences the
+second rotation through $b_1$ and $c_1$.
 Define $\mathrm{step}(d)$ to XOR byte $d$ into $S[60]$ and then permute
 $S$. With markers written in hexadecimal, apply steps \code{71} and
 \code{72}, then XOR $K$ into $S[32:64]$.
@@ -205,7 +229,7 @@ Figure~\ref{fig:packet} shows the processing order. Verification is the
 decision to accept output. Its position does not specify when a particular
 implementation first writes candidate bytes.
 
-\subsection{Design choices and round margin}
+\subsection{Design choices and empirical noise floor}
 The state is 512 bits with a 256-bit rate and 256-bit capacity, so
 the capacity alone does not limit a 128-bit tag target; no formal
 security bound is claimed from this accounting. The permutation
@@ -228,20 +252,29 @@ tag to $(a,n)$. The cumulative $2^{50}-1$ byte quota is an
 implementation limit that keeps counters far from wraparound; it is
 not a derived security bound, and nonce misuse resistance is not
 claimed.
+The one-time initialization pre-mix folds key words into the
+rate-side words before the domain steps; its separate security
+contribution has not been measured or proved.
 
-The earlier permutation showed a wordwise boomerang signal at six
-rounds. For the final permutation, reduced-round scans with the
-Experiment 164 harness (Section~\ref{sec:cryptanalysis}) locate its
-own noise floor: boomerang and differential/parity diffusion reach
-it at four rounds and the strict avalanche test at five, so the
-first round count at which all tests reach the noise floor is
-five; the integral test ($d=16$) also reaches it at five. Rounds 4
-and 5 were confirmed at the audit sample sizes (diffusion
-$N=10^9$, boomerang $N=2\times10^9$). The \code{normal} profile
-therefore retains a three-round margin and \xs{} a seven-round
-margin against these test families at the tested sample sizes. This
-is a distance from the tested families' noise floor, not a security
-margin against a best known attack.
+In v0.1.0~\cite{old}, each lookup-derived rotation output belonged to the
+32-element set $\{\rot(T,i):0\le i<32\}$ for its selected fixed word.
+The earlier six-round boomerang observation was a single-word
+coincidence in $w_{11}$; full-state return counts were zero from four
+rounds upward. It was not a full-state distinguisher. The current
+round function instead rotates sums that depend on the row data,
+$k_{r,j}+a_1+d_0$ and $k_{r,j}+c_1+a_1$. This removes that restricted
+lookup-output structure, but is a design change rather than a
+security argument.
+
+Reduced-round scans of the final permutation put boomerang and
+single-word diffusion at the measured noise floor by four rounds;
+SAC and integral tests do so by five. Additional all-word diffusion and linear-correlation screens stayed
+below their stated $4.5\sigma$ threshold, and the differential-weight
+screen had no reported anomaly, at five rounds in the tested sets. Thus five
+rounds is the first tested count at which all reported families are
+at their measured noise floor. The production profiles are three and
+seven rounds above that empirical threshold; this is distance from
+the tested noise floor, not a security margin.
 
 \section{Implementation and API contract}
 \subsection{Three opening methods}
@@ -290,13 +323,13 @@ The deepest observed write excludes interrupt frames and caller storage.
 The reported RAM total adds the 48-byte context, workspace and any SRAM
 code copy to this watermark. It excludes input, output and harness memory.
 
-\subsection{Three data sets}
+\subsection{Benchmark data sets}
 The placement study covers two builds, two profiles, two locations,
 three opening paths and four lengths (0, 8, 64 and 1,024 bytes).
 We used the placement records to compare SRAM execution with both
 warm and cold XIP. The two subsequent experiments use XIP only.
 
-\paragraph{Experiment 168.}
+\paragraph{Seven-implementation comparison.}
 The seven builds each seal and open packets at 0, 8, 64, 128, 256,
 512 and 1,024 bytes. These 98 records exclude the five separately timed
 initializations. PLAQUE and AES reuse a prepared context. The ascon-c
@@ -306,7 +339,7 @@ and 32 bytes for the other builds. The nonce is 16 bytes for Ascon and
 12 bytes otherwise. Repeated inputs are fixed public fixtures confined
 to the benchmark.
 
-\paragraph{Experiment 169.}
+\paragraph{Payload-length sweep.}
 The four PLAQUE builds run all four operations at each multiple of
 32 bytes through 1,024 bytes. The reported data come from one complete
 repeat run (four builds, four operations and 33 lengths). All 527 pairs
@@ -324,7 +357,7 @@ images use the following compiler options.
 -fno-move-loop-invariants -fno-tree-loop-distribute-patterns
 \end{verbatim}
 \end{small}
-Fast also selects \code{PLAQUE256\_M0\_FAST}. The comparison builds
+The larger-code-size build selects \code{PLAQUE256\_M0\_FAST}. The comparison builds
 use \code{-O2 -flto}. AES uses BearSSL's \code{aes\_ct} and
 \code{ghash\_ctmul32}. Code sizes exclude the USB and timing harness.
 
@@ -339,49 +372,50 @@ use \code{-O2 -flto}. AES uses BearSSL's \code{aes\_ct} and
 \cmidrule(lr){2-3}\cmidrule(l){4-6}
 Build / rounds & Cold & Warm & Open & Work & Private\\
 \midrule
-Compact / 8 & 27,888 & 10,112 &132,503&73,698&68,696\\
-Fast / 8 &40,128&6,119&81,082&43,804&42,169\\
-Compact / 12 &32,328&14,352&193,559&105,074&100,072\\
-Fast / 12 &54,132&8,943&121,760&64,708&63,073\\
+Small image / 8 & 27,888 & 10,112 &132,503&73,698&68,696\\
+Large image / 8 &40,128&6,119&81,082&43,804&42,169\\
+Small image / 12 &32,328&14,352&193,559&105,074&100,072\\
+Large image / 12 &54,132&8,943&121,760&64,708&63,073\\
 \bottomrule
 \end{tabular}\\[4pt]
 Minimum cycles per successful opening. Appendix A lists the 96 placement records.
 \end{center}
 
 \paragraph{Cache state changes the ranking.}
-For all tested lengths through 64 bytes, Compact wins each matched
-cold-XIP comparison. For 1,024 bytes Fast wins all six. With eight rounds
-and an eight-byte private packet, the cold penalty relative to warm XIP
-is 17,776 cycles for Compact and 34,009 for Fast. The larger Fast image
-is consistent with a greater instruction-fetch cost. The measurements
+For all tested lengths through 64 bytes, the small image wins each
+matched cold-XIP comparison. For 1,024 bytes the large image wins all
+six. With eight rounds and an eight-byte private packet, the cold
+penalty relative to warm XIP is 17,776 cycles for the small image and
+34,009 for the large image. The larger image is consistent with a
+greater instruction-fetch cost. The measurements
 do not isolate code size from layout or instruction mix. The sweep below narrows the crossover intervals.
 
 \paragraph{Memory cost.}
-The Compact and Fast packet images occupy 3,932 and 6,524 bytes.
-For a 1,024-byte eight-round Fast packet, private opening saves 1,635
+The small- and large-code-size packet images occupy 3,932 and 6,524 bytes.
+For a 1,024-byte eight-round large-image packet, private opening saves 1,635
 warm cycles relative to work mode and removes 1,024 bytes of workspace.
 The trade-off is exclusive destination ownership. If another reader
 cannot be excluded, ordinary opening defers plaintext writes.
-Moving Fast to SRAM saves the cold XIP penalty at a cost of 6,524 bytes
+Moving the large image to SRAM saves the cold XIP penalty at a cost of 6,524 bytes
 of RAM. It yields no further improvement over warm XIP in these records.
 
-\chart{footprint}{Sealing latency for two packet image sizes in Experiment 168.
+\chart{footprint}{Sealing latency for two packet image sizes in the benchmark.
 Squares indicate a cold cache and circles a warm cache. Solid lines
 connect the eight-round builds and dashed lines the twelve-round builds.
 The lines join measured alternatives only.}{footprint}
 Figure~\ref{fig:footprint} shows the cost of the extra 2,592 bytes
-in Fast for short cold calls. For eight-byte sealing at eight rounds,
-Compact saves 12,104 cold cycles. Fast saves 3,949 warm cycles.
-At 1,024 bytes the eight-round Fast build saves 10,936 cycles even
+in the large image for short cold calls. For eight-byte sealing at eight rounds,
+the small image saves 12,104 cold cycles. The large image saves 3,949 warm cycles.
+At 1,024 bytes the eight-round large image saves 10,936 cycles even
 when the cache starts cold.
 
 \clearpage
-\subsection{When does Fast overtake Compact?}
-Experiment 169 varied the payload from 0 to 1,024 bytes in 32-byte steps.
+\subsection{When does the larger image overtake the smaller one?}
+The payload-length sweep varied messages from 0 to 1,024 bytes in 32-byte steps.
 For each operation we compared the minimum cycles of the two builds
 at the same length and round count. The cold-cache intervals below run
-from the last sampled Compact win to the first Fast win. The gain is
-Compact cycles minus Fast cycles at the upper endpoint.
+from the last sampled small-image win to the first large-image win. The gain is
+small-image cycles minus large-image cycles at the upper endpoint.
 
 \begin{center}\small
 \begin{tabular}{@{}lrrrr@{}}
@@ -397,29 +431,40 @@ Operation & Interval (B) & Gain (cycles) & Interval (B) & Gain (cycles)\\
 \bottomrule
 \end{tabular}
 \end{center}
-No later reversal was observed. With warm XIP, Fast won from
+No later reversal was observed. With warm XIP, the large image won from
 zero bytes onward. The sweep samples full blocks only. A 74-cycle
 lead at 512 bytes illustrates why these endpoints should not be used
-as universal dispatch thresholds. At 800 bytes, eight-round Fast
+as universal dispatch thresholds. At 800 bytes, the eight-round large image
 \work{} took 71,948 cold cycles and 35,572 warm cycles. These values
 come directly from the repeat run.
 
-\chart{cold-crossover}{Cold XIP in Experiment 169. Positive values indicate
-a Fast win. Each series includes all 33 measured lengths from 0 to
+\chart{cold-crossover}{Cold XIP in the payload-length sweep. Positive values indicate
+a large-image win. Each series includes all 33 measured lengths from 0 to
 1,024 bytes in 32-byte steps.}{cold}
 \paragraph{Why the interface matters.}
 Ordinary opening processes a nonempty payload twice. It can therefore
 recover the cost of loading a larger image at a shorter length than
-the single-pass interfaces. At eight rounds, Fast first wins ordinary
-opening at 256 bytes but private opening at 608 bytes
+the single-pass interfaces. At eight rounds, the large image first wins
+ordinary opening at 256 bytes but private opening at 608 bytes
 (Figure~\ref{fig:cold}). At 576 bytes the private calls differ by only
-18 cycles in favor of Compact. Warm execution removes the initial
+18 cycles in favor of the small image. Warm execution removes the initial
 flash-fetch disadvantage. These measurements do not resolve behavior
 within a 32-byte block.
 
+The released ordinary-open path verifies, then replays the message and
+recomputes initialization and the post-AAD state. An unmerged
+Cortex-M0 instruction-cost model that reuses the saved post-AAD state
+it reduced modeled ordinary-open cost by about 39\% for 8-byte and
+33\% for 64-byte messages. This is not a physical Pico measurement
+and is not included in the tables. The current 8-byte warm figures
+(9,388 cycles for ordinary open and 6,119 for \priv{}) therefore
+include a replay implementation cost, not an inherent cost of
+verify-first opening.
+
 \clearpage
 \subsection{Comparison with other Pico implementations}
-Experiment 168 compares sealing and ordinary opening at matched lengths.
+The seven-implementation comparison measures sealing and ordinary
+opening at matched lengths.
 The two panels give minimum cycles on the same board. Each pair of
 columns lists sealing first. The ordinary opening column uses each
 implementation's public packet call. The time at which those calls
@@ -432,10 +477,10 @@ write output may differ.
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
 Implementation & Seal & Open & Seal & Open & Seal & Open\\
 \midrule
-Compact / 8 & 25,042 & 32,296 & 29,628 & 40,392 & 84,918 & 150,282\\
-Fast / 8 & 37,146 & 42,124 & 40,352 & 47,934 & 73,982 & 115,284\\
-Compact / 12 & 29,482 & 39,280 & 35,764 & 50,768 & 116,494 & 211,538\\
-Fast / 12 & 51,148 & 57,820 & 55,484 & 65,890 & 106,064 & 167,140\\
+Small image / 8 & 25,042 & 32,296 & 29,628 & 40,392 & 84,918 & 150,282\\
+Large image / 8 & 37,146 & 42,124 & 40,352 & 47,934 & 73,982 & 115,284\\
+Small image / 12 & 29,482 & 39,280 & 35,764 & 50,768 & 116,494 & 211,538\\
+Large image / 12 & 51,148 & 57,820 & 55,484 & 65,890 & 106,064 & 167,140\\
 Ascon-AEAD128 & 22,412 & 23,143 & 30,286 & 31,273 & 127,306 & 129,073\\
 ChaCha20-Poly1305 & 49,077 & 51,235 & 51,797 & 53,955 & 186,977 & 189,135\\
 AES-256-GCM & 84,947 & 86,015 & 103,833 & 104,901 & 628,173 & 629,241\\
@@ -449,39 +494,47 @@ AES-256-GCM & 84,947 & 86,015 & 103,833 & 104,901 & 628,173 & 629,241\\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
 Implementation & Seal & Open & Seal & Open & Seal & Open\\
 \midrule
-Compact / 8 & 9,826 & 15,577 & 13,304 & 22,613 & 68,594 & 132,503\\
-Fast / 8 & 5,877 & 9,388 & 8,071 & 13,732 & 41,701 & 81,082\\
-Compact / 12 & 14,066 & 22,361 & 19,240 & 32,789 & 99,970 & 193,559\\
-Fast / 12 & 8,701 & 13,906 & 12,025 & 20,510 & 62,605 & 121,760\\
+Small image / 8 & 9,826 & 15,577 & 13,304 & 22,613 & 68,594 & 132,503\\
+Large image / 8 & 5,877 & 9,388 & 8,071 & 13,732 & 41,701 & 81,082\\
+Small image / 12 & 14,066 & 22,361 & 19,240 & 32,789 & 99,970 & 193,559\\
+Large image / 12 & 8,701 & 13,906 & 12,025 & 20,510 & 62,605 & 121,760\\
 Ascon-AEAD128 & 7,669 & 7,698 & 14,045 & 14,121 & 111,065 & 111,921\\
 ChaCha20-Poly1305 & 15,288 & 15,483 & 19,315 & 19,510 & 154,495 & 154,690\\
 AES-256-GCM & 33,285 & 33,545 & 54,083 & 54,343 & 578,423 & 578,683\\
 \bottomrule
 \end{tabular}
 \end{center}
-At 64 bytes with cold XIP, Compact 8 led in sealing and Ascon in
-opening. At 1,024 bytes with warm XIP, Fast 8 led in both operations.
-Against this AES build---software AES on a core without AES
-instructions, with a prepared context---the ratios were
-$13.87\times$ for sealing and $7.14\times$ for ordinary opening.
-Ascon-AEAD128 uses a 128-bit key and 16-byte nonce and processes
-the key inside the timed interval; PLAQUE-256 and AES reuse
-prepared contexts.
+At 64 bytes with cold XIP, the small 8-round image led in sealing and
+Ascon in opening. At 1,024 bytes with warm XIP, the large 8-round
+image led in both operations. Relative to Ascon-AEAD128, its measured
+throughput was $2.66\times$ for sealing and $1.38\times$ for ordinary
+opening. Ascon-AEAD128 uses a 128-bit key and 16-byte nonce, is
+standardized in NIST SP~800-232, and processes its key inside the
+timed interval; PLAQUE reuses a prepared context and has no
+established security level. These one-device implementation ratios
+are not comparisons of security.
+
+The AES-256-GCM row is specifically BearSSL's software
+\code{aes\_ct} and \code{ghash\_ctmul32} on a core without AES
+instructions, with a prepared context. The result characterizes this
+implementation only, not AES-GCM generally; no AES throughput ratio
+is used as a headline comparison.
 
 \paragraph{Exclusive output changes the comparison.}
-In Experiment 169, eight-round Fast took 42,169 warm cycles with
-\priv{}, compared with 81,082 for ordinary opening. The former gives
-$13.72\times$ the throughput of the AES opening call above, conditional
-on exclusive access to the destination. The staged alternative took
-43,804 cycles and 1,024 bytes of scratch space.
+At 1,024 bytes, the large 8-round image took 42,169 warm cycles with
+\priv{}, compared with 81,082 for ordinary opening. Relative to
+Ascon-AEAD128, this private path delivered $2.65\times$ the measured
+throughput, conditional on exclusive access to the destination. The
+staged alternative took 43,804 cycles and 1,024 bytes of scratch space.
 
 For the comparison in Figure~\ref{fig:rates}, we exclude both single-pass
 PLAQUE interfaces. With warm XIP, Ascon opens eight bytes in 7,698
-cycles against 9,388 for Fast 8. At 64 bytes Fast 8 leads by 389 cycles.
+cycles against 9,388 for the large 8-round image. At 64 bytes the
+large image leads by 389 cycles.
 
 \clearpage
 \subsection{Opening throughput and portability}
-\chart{ordinary-open}{Ordinary opening at 1,024 bytes in Experiment 168.
+\chart{ordinary-open}{Ordinary opening at 1,024 bytes in the benchmark.
 Higher values indicate greater throughput. Both panels use the same
 scale. The conversion uses the minimum cycles in each series.}{rates}
 \subsection{Implementation checks and portability}
@@ -490,8 +543,8 @@ scale. The conversion uses the minimum cycles in each series.}{rates}
 \toprule
 Target & Core bytes & Verification & Cases per build\\
 \midrule
-Cortex-M0 Compact &368& Unicorn & 2,178\\
-Cortex-M0 Fast &2,564& Unicorn & 2,178\\
+Cortex-M0 small image &368& Unicorn & 2,178\\
+Cortex-M0 large image &2,564& Unicorn & 2,178\\
 Cortex-M4 &1,640& Unicorn & 2,178\\
 RV32I &6,812& QEMU & 2,178\\
 RV32IM &1,944& QEMU & 2,178\\
@@ -511,19 +564,36 @@ format. These are local fixtures, without external certification.
 \toprule
 Configuration & Ordinary & Work & Private\\
 \midrule
-Pico Compact, Arm GCC 13.2.1 &152&160&160\\
-Pico Fast, Arm GCC 13.2.1 &160&168&168\\
-Unicorn Compact, GCC 15.2.1 &144&144&152\\
-Unicorn Fast, GCC 15.2.1 &152&152&160\\
+Pico small image, Arm GCC 13.2.1 &152&160&160\\
+Pico large image, Arm GCC 13.2.1 &160&168&168\\
+Unicorn small image, GCC 15.2.1 &144&144&152\\
+Unicorn large image, GCC 15.2.1 &152&152&160\\
 \bottomrule
 \end{tabular}\\[4pt]
 Observed stack writes in bytes. Direct library calls omit the Pico adapters.
 \end{center}
 The additional direct \code{open\_take} entry point reached 160 bytes
-on Compact and 168 on Fast in Unicorn. The packet harness exercises
+on the small image and 168 on the large image in Unicorn. The packet harness exercises
 only the three paths above. Direct-call stack measurements and board
 watermarks refer to different entry points. See the build comparison
 on page~\pageref{stackaudit} for the packet-image budget overrun.
+
+\paragraph{Compiler-dependent stack use.}
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Packet image & GCC 15.2.1, LTO & Clang 23.1.8\\
+\midrule
+Small code size & 160 & 208\\
+Large code size & 176 & 200\\
+\bottomrule
+\end{tabular}\\[4pt]
+Peak stack writes in bytes; the budget is 168 bytes.
+\end{center}
+The large image exceeds the budget by 8 bytes with GCC and both
+images exceed it with Clang. These values depend on compiler and
+build flags; the detailed build conditions are in the reproducibility
+appendix.
 
 
 \clearpage
@@ -533,40 +603,100 @@ All cryptanalysis below is author-run; there is no independent
 evaluation. Negative results bound only the tested families at the
 stated sample sizes and do not establish a security level.
 
-\paragraph{Experiment 164 (final v0.2.0 permutation).}
-Wordwise boomerang tests at $N=2\times10^9$ pairs for each of the
-two round counts and three input differences
-(\code{0x80000000}, \code{0x00000001}, \code{0xdeadbeef}) produced
-no full-state return and per-word maxima of 2 hits against a random
-expectation of $0.466$ per word (99\,\% Poisson interval $[0,3]$).
-Differential and parity diffusion with a $\phi^{-1}$ input
-difference at $N=10^9$ pairs kept all 512 bit biases and all 32
-parity biases below the $4.5\sigma$ threshold at both round counts
-(maximum bit bias $4.8\times10^{-5}$ at 8 rounds,
-$5.3\times10^{-5}$ at 12). The full $512\times512$ strict avalanche
-matrix over $10^5$ base states had mean flip probability $0.50000$
-with 1 (8 rounds) and 3 (12 rounds) of 262,144 entries beyond
-$|z|=4.5$, against a null expectation of about 1.8. Integral tests
-with cube dimension 16 gave 239--263 zero-sum bits of 512
-(null expectation $256\pm11$). PractRand's core battery found no
-anomalies in 4\,GiB of AEAD ciphertext for either profile; the
-eight-round profile showed one mildly suspicious result at 1\,GiB
-($p=1.0\times10^{-5}$) that did not persist at 2 or 4\,GiB and is
-consistent with a false alarm among the 200+ results per length. Dudect
-timing tests ($10^6$ operations per class, three runs) showed no
-reproducible $|t|>4.5$ leakage on the test host. The audit program
-and full report are in the source repository
-(\code{cryptanalysis/EXP164\_V020\_AUDIT.md}); the stack-budget
-findings are summarized in the reproducibility section.
+\paragraph{Reduced-round and statistical permutation tests.}
+At 8 and 12 rounds, boomerang tests at $N=2\times10^9$ pairs for
+three input differences (\code{0x80000000}, \code{0x00000001},
+\code{0xdeadbeef}) produced no full-state return and per-word maxima
+of 2 hits against a random expectation of $0.466$ (99\,\% Poisson
+interval $[0,3]$). At 4 and 5 rounds, the two additional deltas
+\code{0x00000001} and \code{0xdeadbeef} gave maxima of 1 at
+$N=2\times10^8$ (expectation $0.047$ per word).
+
+The $\phi^{-1}$ diffusion test at $N=10^9$ pairs kept all 512 bit
+biases and all 32 parity biases below $4.5\sigma$ at 8 and 12 rounds
+(maximum bit biases $4.8\times10^{-5}$ and $5.3\times10^{-5}$).
+The full $512\times512$ strict-avalanche matrix over $10^5$ base
+states had mean flip probability $0.50000$, with 1 (8 rounds) and 3
+(12 rounds) of 262,144 entries beyond $|z|=4.5$; the null expects
+about 1.8. A separate all-word diffusion scan used $\phi^{-1}$ input
+differences at $N=10^7$ pairs per input word. At 4 rounds, inputs in
+the $a$ and $d$ columns produced 0/512 bit biases over $4.5\sigma$,
+while $b$-column inputs produced 31/512 and $c$-column inputs
+98--109/512 (maximum absolute bias $0.500$). At 5 and 8 rounds all
+16 input words produced 0/512 such biases. At 4 rounds, the
+word-level SAC scan also found mean flip probabilities of
+0.055--0.074 from $b/c$ inputs to $d$-column outputs.
+
+Integral tests report zero-sum output bits for each cube; the null is
+approximately $256\pm11$ of 512 bits. The $d=16$ test used four
+cubes, while $d=20,24,28$ used two each. A supplementary $d=24$
+test selected the highest 24 input-bit positions (bits 488--511).
+\begin{center}\small
+\begin{tabular}{@{}clllll@{}}
+\toprule
+$d$ and selection & 3 rounds & 4 rounds & 5 rounds & 6 rounds & 8 rounds\\
+\midrule
+16 (4 cubes) & 448,459,448,454 & 317,302,314,329 & 254,227,246,247 & 267,255,257,253 & --\\
+20 (2 cubes) & -- & 320,308 & 247,245 & 272,278 & 224,257\\
+24 (2 cubes) & -- & 320,303 & 257,248 & 233,263 & 261,266\\
+28 (2 cubes) & -- & 318,322 & 265,252 & 258,251 & 229,258\\
+24 (bits 488--511) & -- & 253,265 & 230,273 & -- & --\\
+\bottomrule
+\end{tabular}\\[4pt]
+Zero-sum bits per cube, out of 512.
+\end{center}
+For the distributed-coordinate cubes, $d=20,24,28$ were outside the
+one-standard-deviation null interval at 4 rounds and within it at 5
+rounds. The highest-bit $d=24$ cubes stayed below a $4.5\sigma$
+threshold at both tested round counts. These are observations for
+the selected cubes, not degree claims.
+
+A linear-correlation screen tested 32 input masks against 64 output
+masks ($N=4\times10^6$; 2,048 mask pairs). Maximum absolute
+correlations were 0.0019, 0.0019, 0.0016, 0.0019, 0.0017 and 0.0022
+at 3, 4, 5, 6, 8 and 12 rounds. The null standard deviation was
+0.0005, with an expected maximum of about $3.5$--$4\sigma$; the
+largest observed value was $4.4\sigma$. This restricted screen is
+not a linear-trail search. A differential-weight screen with
+\code{0x80000000} in input word 0 and $N=4\times10^6$ pairs found
+mean output Hamming weight 241.0 (minimum 184) at 3 rounds and mean
+256.0 (minimum 197--199) at 4--12 rounds; all 16 output words were
+active from 3 rounds.
+
+PractRand's core battery found no anomalies in 4\,GiB of AEAD
+ciphertext for either profile; the 8-round profile had one mildly
+suspicious result at 1\,GiB ($p=1.0\times10^{-5}$) that did not
+persist at 2 or 4\,GiB. Host dudect tests ($10^6$ operations per
+class, three runs) showed no reproducible $|t|>4.5$ on an x86 host;
+they did not test the delivered Cortex-M0 assembly. The harness and
+full audit are in the repository (\code{cryptanalysis/}); the
+additional test variants are summarized in the reproducibility
+appendix.
 
 \paragraph{What is not covered.}
 No algebraic, linear-trail, related-key, nonce-misuse, fault or
-power/EM side-channel analysis is reported. The boomerang and
-diffusion tests address single-word input differences; they do not
-bound multi-word differential trails. A formal differential or
-linear probability bound for the permutation remains open.
+power/EM side-channel analysis is reported. The mask screen above is
+not a trail search; the boomerang and diffusion tests do not bound
+multi-word differential trails. No dudect test was run on the
+delivered assembly, and no constant-time proof or physical leakage
+measurement is available. Power and electromagnetic leakage remain
+open. A formal differential or linear probability bound for the
+permutation remains open.
 
 \section{Security status and limitations}
+\paragraph{Threat model and goals.}
+The intended usage is nonce-respecting: each nonce is unique for a
+given key. The goals are confidentiality of plaintext and
+authentication of the ciphertext, associated data and nonce under
+that assumption; nonce-misuse resistance is not a goal. These are
+design goals, not established guarantees. \priv{} additionally
+requires the destination to remain exclusive and unread by other
+cores, DMA or concurrent code until tag verification succeeds. The
+tag is $S[32:48]\oplus K[0:16]$; an attacker who recovers the
+corresponding final capacity bytes can XOR them with the tag and
+recover the first 128 key bits. No resistance to such state recovery
+is established.
+
 \paragraph{What the checks establish.}
 The known-answer tests check byte-level agreement with the reference
 model. The board harness also exercises rejection of modified tags
@@ -579,7 +709,7 @@ round profile has an established security level.
 \paragraph{Version boundary and independent review.}
 The earlier manuscript~\cite{old} concerns a different packet format
 and permutation. We do not transfer its experimental findings or any
-claimed margins to v0.2.0. The cryptanalysis of
+noise-floor distances to v0.2.0. The cryptanalysis of
 Section~\ref{sec:cryptanalysis} is author-run; this paper reports
 no independent security evaluation of either current profile. Functional agreement across
 architectures is distinct from independent review of the construction.
@@ -600,7 +730,7 @@ For a receiver processing short packets after a cache flush, the smaller
 image can reduce latency. For repeated packets with resident code,
 the larger image consistently reduced cycles in the measured sweep.
 The correct comparison also depends on buffer ownership. At 1,024 bytes
-with warm XIP, the eight-round Fast build delivered 1.58\,MB/s with
+with warm XIP, the large 8-round image delivered 1.58\,MB/s with
 verification before output and 3.04\,MB/s with an exclusive destination.
 A system unable to isolate that destination should budget for the
 ordinary path or provide a private workspace.
@@ -610,12 +740,13 @@ runs, include partial blocks near the observed transitions and measure
 energy on the target board. Physical M4 and RISC-V measurements would
 test whether the ranking persists on other memory systems. The
 author-run test families reach their noise floor at five rounds,
-three and seven rounds below the two profiles; independent
+three and seven rounds below the two production profiles. These are
+distances from an empirical noise floor, not security margins; independent
 cryptanalysis remains the open step.
 
 \clearpage
 \section*{Reproducibility and data availability}
-Use the repository state tagged \code{paper-v0.2.0-eprint2}~\cite{code},
+Use the repository state tagged \code{paper-v0.2.0-eprint3}~\cite{code},
 which includes the Pico fixture correction, the SUPERCOP/eBAEAD
 wrappers, the complete Experiment 169 data, the paper figures and
 the Experiment 164 audit.
@@ -648,7 +779,7 @@ tectonic paper/plaque256_v0.2.0.tex
 \end{small}
 The plot script requires NumPy and Matplotlib. The checker compares the
 tables with the CSVs, checks the 48 shared cases and reads the 16 board
-summaries. The Experiment 168 CSV was transcribed from serial output.
+summaries. The seven-implementation CSV was transcribed from serial output.
 The original placement commands alone do not regenerate the later
 firmware. The SHA-256 values below identify local UF2 files. We did not
 read back the flashed images.
@@ -665,6 +796,15 @@ The directory \code{benchmarks/} contains
 \nolinkurl{rp2040_169.csv} (length sweep) and
 \nolinkurl{rp2040_169.txt} (serial log).
 The checker requires all 528 records and all 16 crossover summaries.
+The reduced-round results and cube selections are documented in
+\code{cryptanalysis/EXP164B\_REDUCED\_ROUNDS.md}; the audit harness is
+\code{cryptanalysis/koe164\_v020\_full\_audit.c}. The added
+all-word diffusion, linear-correlation and differential-weight
+screens used author-run variants; their source variants and exact
+mask lists are not archived in this repository.
+The separate Cortex-M0 ordinary-open model is on branch
+\code{performance/experiments-163-165} at commit \code{c4f90ab}; its
+modeled reductions are 39\% for 8-byte and 33\% for 64-byte messages.
 
 \subsection*{Stack budget across builds}\label{stackaudit}
 Experiment 164 (release \code{c991cb8}, Section 7.2, reproduced in
@@ -675,14 +815,14 @@ optimization. The Clang column gives the reported overall peak.
 \begin{center}\small
 \begin{tabular}{@{}lrrr@{}}
 \toprule
-Build & GCC 15.2.1 library & GCC 15.2.1 packet & Clang 23.1.8\\
+Image size & GCC 15.2.1 library & GCC 15.2.1 packet & Clang 23.1.8\\
 \midrule
-Compact & 160 & 160 & 208\\
-Fast & 168 & 176 & 200\\
+Small & 160 & 160 & 208\\
+Large & 168 & 176 & 200\\
 \bottomrule
 \end{tabular}
 \end{center}
-For Fast, the packet \priv{} call reached 176 bytes at 8, 64 and
+For the large image, the packet \priv{} call reached 176 bytes at 8, 64 and
 1,024 bytes. This failed the 168-byte stack assertion despite passing
 the functional tests. The later Pico harness and GCC version both
 differ from this configuration.
@@ -690,8 +830,8 @@ differ from this configuration.
 \paragraph{Toolchain sensitivity of the stack bound.}
 The 168-byte bound is a property of the reference GCC build, not of
 the source alone. With GCC~15.2.1 and the reference frame-tuning
-flags, the Compact packet image peaks at 160 bytes and the Fast
-library image at 168. The Fast LTO packet image reaches 176 bytes on
+flags, the small packet image peaks at 160 bytes and the large
+library image at 168. The large LTO packet image reaches 176 bytes on
 \priv{} because GCC~15's interprocedural value-range propagation
 (IPA-VRP) enlarges the inlined frame in the packet adapter; building
 the same image with \code{-fno-ipa-vrp} restores the 168-byte peak
@@ -709,7 +849,7 @@ cryptographic weakness.
 \bibitem{old} K. Plaketti. \emph{PLAQUE-256}, v0.1.0, December 2026.
 Archived manuscript, \nolinkurl{paper/plaque256_v0.1.0.pdf}.
 \bibitem{code} K. Plaketti. \emph{PLAQUE-256 source and Pico firmware}.
-\href{https://github.com/kaiplaketti/plaque256-aead/tree/paper-v0.2.0-eprint2}{Git tag \code{paper-v0.2.0-eprint2}}.
+\href{https://github.com/kaiplaketti/plaque256-aead/tree/paper-v0.2.0-eprint3}{Git tag \code{paper-v0.2.0-eprint3}}.
 \bibitem{data} K. Plaketti. \emph{Original RP2040 placement data and manuscript}.
 \href{https://github.com/kaiplaketti/plaque256-aead/tree/dbc6d2f16cc52bf6333f55e185d369802a02beb8}{Git revision \code{dbc6d2f}}.
 \bibitem{rfc5116} D. McGrew. \emph{An Interface and Algorithms for Authenticated Encryption}.
@@ -747,6 +887,26 @@ J. Daemen, S. Hoffert, M. Peeters, G. Van Assche and R. Van Keer.
 D. J. Bernstein, S. Kölbl, S. Lucks, P. M. C. Massolino, F. Mendel, K. Nawaz, T. Schneider, P. Schwabe, F.-X. Standaert, Y. Todo, and B. Viguier.
 \newblock Gimli: A cross-platform permutation.
 \newblock \emph{CHES 2017}. \url{https://www.iacr.org/archive/ches2017/10529207/10529207.pdf}.
+\bibitem{sparkle}
+Christof Beierle, Alex Biryukov, Luan Cardoso dos Santos, Johann Großschädl,
+Léo Perrin, Aleksei Udovenko, Vesselin Velichkov, and Qingju Wang.
+\newblock Lightweight AEAD and Hashing using the Sparkle Permutation Family.
+\newblock \emph{IACR Transactions on Symmetric Cryptology}, 2020(S1),
+pp. 208--261. \url{https://doi.org/10.13154/tosc.v2020.iS1.208-261}.
+\bibitem{rc5}
+R. L. Rivest.
+\newblock The RC5 encryption algorithm.
+\newblock In \emph{Fast Software Encryption}, LNCS 1008, pp. 86--96.
+Springer, 1995. \url{https://doi.org/10.1007/3-540-60590-8_7}.
+\bibitem{rc6}
+R. L. Rivest, M. J. B. Robshaw, R. Sidney, and Y. L. Yin.
+\newblock The RC6 Block Cipher.
+\newblock AES submission, 1998.
+\bibitem{knuth}
+D. E. Knuth.
+\newblock \emph{The Art of Computer Programming}, Volume 3:
+Sorting and Searching, 2nd edition.
+\newblock Addison-Wesley, 1998, Section 6.4.
 \bibitem{chacha2008}
 D. J. Bernstein.
 \newblock ChaCha, a variant of Salsa20.
@@ -780,7 +940,7 @@ Raspberry Pi Ltd.
 \section{Physical RP2040 opening measurements}
 % BEGIN RP2040 V020
 
-\subsection{Compact packet image}
+\subsection{Small-code-size packet image}
 Each row combines one XIP and one SRAM record. Cold and Avg are
 the XIP cold minimum and integer average in cycles. Common gives
 the warm XIP minimum and average as well as both SRAM minima and
@@ -841,7 +1001,7 @@ Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
 \end{tabular*}
 \end{center}
 \clearpage
-\subsection{Fast packet image}
+\subsection{Large-code-size packet image}
 Each row combines one XIP and one SRAM record. Cold and Avg are
 the XIP cold minimum and integer average in cycles. Common gives
 the warm XIP minimum and average as well as both SRAM minima and
