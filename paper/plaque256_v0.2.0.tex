@@ -54,7 +54,8 @@ crossover between the builds for each operation, and a common harness
 compares seven software builds. Author-run cryptanalysis (wordwise
 boomerang, diffusion, SAC, integral and output-statistics tests)
 found no distinguisher at either round count at the tested sample
-sizes. Neither profile has an established security level; the
+sizes; in reduced-round scans the test families reach their noise
+floor at five rounds. Neither profile has an established security level; the
 construction is a research prototype for public test data.
 \end{abstract}
 
@@ -228,13 +229,19 @@ implementation limit that keeps counters far from wraparound; it is
 not a derived security bound, and nonce misuse resistance is not
 claimed.
 
-The round counts follow reduced-round experiments on the earlier
-permutation: a wordwise boomerang signal at six rounds attenuated to
-the noise floor by round seven, and differential and parity
-diffusion saturated by round six. The \code{normal} profile keeps a
-two-round margin over that signal and \xs{} a six-round margin.
-Section~\ref{sec:cryptanalysis} re-tests the final permutation at
-both round counts.
+The earlier permutation showed a wordwise boomerang signal at six
+rounds. For the final permutation, reduced-round scans with the
+Experiment 164 harness (Section~\ref{sec:cryptanalysis}) locate its
+own noise floor: boomerang and differential/parity diffusion reach
+it at four rounds and the strict avalanche test at five, so the
+first round count at which all tests reach the noise floor is
+five; the integral test ($d=16$) also reaches it at five. Rounds 4
+and 5 were confirmed at the audit sample sizes (diffusion
+$N=10^9$, boomerang $N=2\times10^9$). The \code{normal} profile
+therefore retains a three-round margin and \xs{} a seven-round
+margin against these test families at the tested sample sizes. This
+is a distance from the tested families' noise floor, not a security
+margin against a best known attack.
 
 \section{Implementation and API contract}
 \subsection{Three opening methods}
@@ -601,11 +608,14 @@ ordinary path or provide a private workspace.
 Further measurements should record individual timings across independent
 runs, include partial blocks near the observed transitions and measure
 energy on the target board. Physical M4 and RISC-V measurements would
-test whether the ranking persists on other memory systems.
+test whether the ranking persists on other memory systems. The
+author-run test families reach their noise floor at five rounds,
+three and seven rounds below the two profiles; independent
+cryptanalysis remains the open step.
 
 \clearpage
 \section*{Reproducibility and data availability}
-Use the repository state tagged \code{paper-v0.2.0-eprint1}~\cite{code},
+Use the repository state tagged \code{paper-v0.2.0-eprint2}~\cite{code},
 which includes the Pico fixture correction, the SUPERCOP/eBAEAD
 wrappers, the complete Experiment 169 data, the paper figures and
 the Experiment 164 audit.
@@ -699,7 +709,7 @@ cryptographic weakness.
 \bibitem{old} K. Plaketti. \emph{PLAQUE-256}, v0.1.0, December 2026.
 Archived manuscript, \nolinkurl{paper/plaque256_v0.1.0.pdf}.
 \bibitem{code} K. Plaketti. \emph{PLAQUE-256 source and Pico firmware}.
-\href{https://github.com/kaiplaketti/plaque256-aead/tree/paper-v0.2.0-eprint1}{Git tag \code{paper-v0.2.0-eprint1}}.
+\href{https://github.com/kaiplaketti/plaque256-aead/tree/paper-v0.2.0-eprint2}{Git tag \code{paper-v0.2.0-eprint2}}.
 \bibitem{data} K. Plaketti. \emph{Original RP2040 placement data and manuscript}.
 \href{https://github.com/kaiplaketti/plaque256-aead/tree/dbc6d2f16cc52bf6333f55e185d369802a02beb8}{Git revision \code{dbc6d2f}}.
 \bibitem{rfc5116} D. McGrew. \emph{An Interface and Algorithms for Authenticated Encryption}.
