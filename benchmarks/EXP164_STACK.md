@@ -55,3 +55,31 @@ open_work/open_take 208) and Fast at 200 bytes — because the
 `-fno-tree-loop-distribute-patterns`). Deployments that must hold the
 168-byte bound should use the reference GCC build and re-verify the
 watermark for their exact compiler version.
+
+## Addendum (2026-12-22): IPA-VRP mechanism and `-fno-ipa-vrp`
+
+The 176-byte Fast packet frame under GCC 15.2.1 is caused by GCC 15's
+interprocedural value-range propagation (IPA-VRP) enlarging the
+inlined `open_private` frame (`push {r4-r7, lr}` 20 B + `sub sp, #124`
++ `map119` 32 B = 176 B). GCC 13.2.1 gives 168 B without any change.
+Adding `-fno-ipa-vrp` to the Fast image recipe in
+`examples/pico/build_image.py` restores the budget under both
+compilers; the Compact recipe is unchanged. Measured with
+`make m0` / `make m0-fast` and `tests/test_m0.py` (Unicorn stack
+watermarks, packet peaks open_msg / open_work / open_private):
+
+| Compiler | Compact | Fast |
+|---|---|---|
+| GCC 13.2.1 | PASS, image 3932 B, peaks [152, 160, 160] | PASS, image 6524 B, peaks [160, 168, 168] |
+| GCC 15.2.1 | PASS, image 3928 B, peaks [160, 160, 160] | PASS, image 6512 B, peaks [160, 168, 168] |
+
+Instruction cost (GCC 15, AAD 16, Unicorn): `seal` identical;
+`open_private` +3 instructions at 8/64/1024 bytes, stack 176 -> 168 B;
+`open_msg` stack 168 -> 160 B. Alternatives that did not work:
+`noinline` on `open_private` (184 B), source-level
+`#pragma GCC optimize` (184 B). Of 21 flags tried, only
+`-fno-ipa-vrp` (-4 B image) and `-fno-gcse` (+24 B) restored the
+budget. The flag covers this repository's measurement-image recipe;
+a user's own LTO recipe with GCC 15 and without the flag can still
+produce the 176-byte frame, so the 168-byte bound remains
+recipe-specific. Clang is unaffected and still exceeds the budget.

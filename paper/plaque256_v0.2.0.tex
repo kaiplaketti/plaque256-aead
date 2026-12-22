@@ -542,7 +542,10 @@ with 1 (8 rounds) and 3 (12 rounds) of 262,144 entries beyond
 $|z|=4.5$, against a null expectation of about 1.8. Integral tests
 with cube dimension 16 gave 239--263 zero-sum bits of 512
 (null expectation $256\pm11$). PractRand's core battery found no
-anomalies in 4\,GiB of AEAD ciphertext for either profile. Dudect
+anomalies in 4\,GiB of AEAD ciphertext for either profile; the
+eight-round profile showed one mildly suspicious result at 1\,GiB
+($p=1.0\times10^{-5}$) that did not persist at 2 or 4\,GiB and is
+consistent with a false alarm among the 200+ results per length. Dudect
 timing tests ($10^6$ operations per class, three runs) showed no
 reproducible $|t|>4.5$ leakage on the test host. The audit program
 and full report are in the source repository

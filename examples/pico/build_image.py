@@ -30,6 +30,9 @@ def build(dest, compiler, fast=False, profile="normal"):
         "-frename-registers",
         "-fno-move-loop-invariants",
         "-fno-tree-loop-distribute-patterns",
+        # GCC 15 IPA-VRP grows the inlined Fast open_private frame by
+        # 8 bytes (176 > 168 budget); GCC 13.2 stays at 168 either way.
+        *(["-fno-ipa-vrp"] if fast else []),
         "-Iinclude",
         "-Wl,-e,seal",
         "-flto",
