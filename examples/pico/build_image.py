@@ -13,12 +13,16 @@ GOLDEN = "221fe82f5e7cf9e2aa7a85830ac59e6ec25752f6e954db9ee3ba8a53d1e7a2c9"
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
-def build(dest, compiler, fast=False, profile="normal"):
+def build(dest, compiler, fast=False, profile="normal", perm="V03"):
+    # perm V04_Y1 / V04_Y2: research cores from src/v04 (not PLAQUE-256 v0.3)
+    # and expected packets from cryptanalysis/v04_m0/ref_v04.py.
+    v04 = {"V03": None, "V04_Y1": 1, "V04_Y2": 2}[perm]
     dest.mkdir(exist_ok=True, parents=True)
     elf = dest / "measured.elf"
     flags = [
         *(["-DPLAQUE256_DEFAULT_ROUNDS=12"] if profile == "extra_safe" else []),
         *(["-DPLAQUE256_M0_FAST"] if fast else []),
+        *([f"-DPLAQUE256_V04={v04}"] if v04 else []),
         "-mcpu=cortex-m0plus",
         "-mthumb",
         "-std=c11",
@@ -46,7 +50,7 @@ def build(dest, compiler, fast=False, profile="normal"):
             *["-Wl,-u," + name for name in CALLS],
             "examples/pico/packet.c",
             "src/plaque256.c",
-            "src/plaque256_m0.S",
+            "src/v04/plaque256_m0_v04.S" if v04 else "src/plaque256_m0.S",
             *(["src/arch/cortex_m0/plaque256_ops.S"] if fast else []),
             "-lgcc",
             "-o",
@@ -102,6 +106,10 @@ def build(dest, compiler, fast=False, profile="normal"):
     # One source for the board inputs, record layout and expected CT || tag.
     sys.path.insert(0, str(ROOT / "ref"))
     from plaque256_ref import seal
+    if v04:
+        sys.path.insert(0, str(ROOT / "cryptanalysis" / "v04_m0"))
+        import ref_v04
+        ref_v04.install(perm)
 
     key = bytes((13 * i + 7) & 255 for i in range(32))
     nonce = bytes((29 * i + 3) & 255 for i in range(12))
@@ -124,8 +132,10 @@ def build(dest, compiler, fast=False, profile="normal"):
         header.append("};")
 
     mode = "Fast" if fast else "Compact"
-    header.append(f'#define BOARD_VARIANT "{profile} {mode}"')
-    header.append(f"#define IMAGE_LIMIT {6580 if fast else 4095}u")
+    header.append(f'#define BOARD_VARIANT "{profile} {mode}{" " + perm if v04 else ""}"')
+    # v0.4 candidate limits: Compact <= 4150 B, Fast <= 6700 B.
+    limit = (6700 if fast else 4150) if v04 else (6580 if fast else 4095)
+    header.append(f"#define IMAGE_LIMIT {limit}u")
     array("lengths", lengths, "unsigned")
     array("offsets", offsets, "unsigned")
     for name, data in (("fixture_key", key), ("fixture_nonce", nonce),
@@ -142,5 +152,6 @@ if __name__ == "__main__":
     parser.add_argument("compiler")
     parser.add_argument("--fast", action="store_true")
     parser.add_argument("--profile", choices=("normal", "extra_safe"), default="normal")
+    parser.add_argument("--perm", choices=("V03", "V04_Y1", "V04_Y2"), default="V03")
     args = parser.parse_args()
-    build(args.dest.resolve(), args.compiler, args.fast, args.profile)
+    build(args.dest.resolve(), args.compiler, args.fast, args.profile, args.perm)

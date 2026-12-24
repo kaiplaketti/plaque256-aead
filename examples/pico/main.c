@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "pico/stdlib.h"
+#include "pico/bootrom.h"
 #include "hardware/clocks.h"
 #include "hardware/structs/systick.h"
 #include "hardware/xip_cache.h"
@@ -282,6 +283,9 @@ int main(void) {
         int ok = run();
         printf("160 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
         fflush(stdout);
-        sleep_ms(3000);
+        /* Between runs only: 'B' from the host reboots into BOOTSEL for the
+         * next image. Same 3 s pause as before when nothing arrives. */
+        if (getchar_timeout_us(3000000) == 'B')
+            reset_usb_boot(0, 0);
     }
 }
