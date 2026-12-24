@@ -1,0 +1,30 @@
+N = 2^23, alpha = 0.01 per family
+chain zero words: cells 640, Poisson lambda 0.00195, flag count >= 2
+chain bits: cells 20480, flag |z| > 5.031
+boomerang zero words: cells 4800, flag count >= 2
+boomerang bits: cells 153600, flag |z| > 5.404
+boomerang full return: flag count >= 1 (null 2^-512 per quartet)
+cube: family 48, constant-bit count flag C >= 14 (Bin(512, 2^-7), mean 4); balance flag |z| > 3.709
+anf: family 32, per (R, d) flag if #(bit, structure) with degree <= d-2 >= k (null p = 2^-(d+1), 16384 trials):
+  d= 1 k=4287 (null mean 4.1e+03)
+  d= 2 k=2195 (null mean 2.05e+03)
+  d= 3 k=1133 (null mean 1.02e+03)
+  d= 4 k=591 (null mean 512)
+  d= 5 k=313 (null mean 256)
+  d= 6 k=169 (null mean 128)
+  d= 7 k=94 (null mean 64)
+  d= 8 k=54 (null mean 32)
+  d= 9 k=32 (null mean 16)
+  d=10 k=20 (null mean 8)
+  d=11 k=13 (null mean 4)
+  d=12 k=9 (null mean 2)
+  d=13 k=7 (null mean 1)
+  d=14 k=5 (null mean 0.5)
+  d=15 k=4 (null mean 0.25)
+  d=16 k=3 (null mean 0.125)
+3a diff: family 1769472 (R = 4, 5, 8), flag |z| > 5.827; any 64-bit tag collision flagged
+3b misuse: family 196608, flag |z| > 5.448; any 64-bit tag collision flagged
+3c domain: family 667648, flag |z| > 5.662; any 64-bit tag collision flagged
+sym: family 24624 row-pair distances (R = 1..4), flag HD <= 35 or HD >= 93 (two-sided alpha 0.01)
+cycle: any return to the start within L, any symmetric iterate, any iterate with two equal rows is flagged
+       (null probabilities about L * 2^-512, L * 2^-384 and 6 L * 2^-128 per start)
