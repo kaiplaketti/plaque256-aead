@@ -105,7 +105,7 @@ endif
 
 PLAQUE256_M0_FAST ?= OFF
 PICO_PROFILE ?= normal
-PICO_DIR := build/pico$(if $(filter ON,$(PLAQUE256_M0_FAST)),-fast)$(if $(filter extra_safe,$(PICO_PROFILE)),-extra_safe)$(V04_SUFFIX)
+PICO_DIR := build/pico$(if $(filter ON,$(PLAQUE256_M0_FAST)),-fast)$(if $(filter extra_safe,$(PICO_PROFILE)),-extra_safe)$(V04_SUFFIX)$(if $(PICO_RIVALS),-rivals)
 
 # Host CFLAGS from a Conda environment (e.g. -march=nocona) break the ARM
 # cross toolchain, so strip them from the CMake invocation.
@@ -114,6 +114,7 @@ PICO_ENV := env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS -u CPATH -u LIBRARY
 pico:
 	$(PICO_ENV) cmake -S examples/pico -B $(PICO_DIR) -G Ninja -DPICO_BOARD=pico -DPLAQUE256_M0_FAST=$(PLAQUE256_M0_FAST) -DPICO_PROFILE=$(PICO_PROFILE) \
 	  -DPICO_PERM=$(if $(PLAQUE256_V04),V04_Y$(PLAQUE256_V04),V03) \
+	  -DPICO_RIVALS="$(PICO_RIVALS)" \
 	  -DPICO_SDK_PATH="$(PICO_SDK_PATH)" \
 	  -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$$($(PYTHON) -c 'import sys; print(sys.executable)')"
 	$(PICO_ENV) cmake --build $(PICO_DIR)

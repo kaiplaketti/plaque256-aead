@@ -27,6 +27,10 @@ set(IMAGE_ARGS --profile "${PICO_PROFILE}" --perm "${PICO_PERM}")
 if(PLAQUE256_M0_FAST)
     list(APPEND IMAGE_ARGS --fast)
 endif()
+set(PICO_RIVALS "" CACHE PATH "Experiment 168 directory: also measure its Ascon, ChaCha and AES kernels")
+if(PICO_RIVALS)
+    list(APPEND IMAGE_ARGS --rivals "${PICO_RIVALS}")
+endif()
 add_custom_command(
     OUTPUT "${CORES}/kernels.s" "${CORES}/kernels.h"
     BYPRODUCTS "${CORES}/measured.elf" "${CORES}/measured.bin"

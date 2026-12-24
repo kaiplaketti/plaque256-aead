@@ -13,7 +13,72 @@ GOLDEN = "221fe82f5e7cf9e2aa7a85830ac59e6ec25752f6e954db9ee3ba8a53d1e7a2c9"
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
-def build(dest, compiler, fast=False, profile="normal", perm="V03"):
+RIVALS = (("ASCON", "Ascon128", 2), ("CHACHA", "ChaChaPoly", 3), ("AES", "AES256GCM", 4))
+RIVAL_LENGTHS = (0, 8, 64, 128, 256, 512, 1024)  # experiment 168 expected.bin layout
+
+
+def rivals_image(src, dest, asm, header):
+    """Embed the experiment 168 Ascon, ChaCha20-Poly1305 and AES-256-GCM XIP
+    kernels byte for byte. Their images and expected packets are checked
+    against the SHA256SUMS of that experiment before use."""
+    import json
+    sums = {}
+    for line in (src / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        sums[name] = digest
+    def checked(name):
+        data = (src / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != sums[name]:
+            raise ValueError(f"{name} does not match experiment 168 SHA256SUMS")
+        return data
+    manifest = json.loads((src / "images" / "kernels.json").read_text())
+    known = checked("images/expected.bin")
+    stride = sum(RIVAL_LENGTHS) + 16 * len(RIVAL_LENGTHS)
+    if len(known) != 5 * stride:
+        raise ValueError("unexpected experiment 168 expected.bin size")
+    rows = []
+    for impl, title, profile in RIVALS:
+        target = impl.lower()
+        data = checked(f"images/{impl}.bin")
+        info = manifest[target]
+        if info["impl"] != impl or info["bytes"] != len(data):
+            raise ValueError(f"kernels.json does not describe {impl}.bin")
+        copy = dest / f"rival_{target}.bin"
+        copy.write_bytes(data)
+        label = "rival_" + target
+        asm.extend([f'.section .text.{label},"ax",%progbits', ".balign 16", label + ":"])
+        cursor = 0
+        for off, addr in sorted((int(k), v) for k, v in info["abs32"].items()):
+            if off > cursor:
+                asm.append(f'.incbin "{copy.as_posix()}",{cursor},{off - cursor}')
+            asm.append(f".word {label}+{addr}")
+            cursor = off + 4
+        if cursor < len(data):
+            asm.append(f'.incbin "{copy.as_posix()}",{cursor},{len(data) - cursor}')
+        calls = []
+        for fn in ("init", "seal", "open_msg"):
+            if fn not in info["api"]:
+                calls.append("NULL")
+                continue
+            sym = f"{label}_{fn}"
+            asm.extend([f".global {sym}", f".type {sym}, %function",
+                        f".thumb_set {sym}, {label}+{info['api'][fn]}"])
+            header.append(f"int {sym}(packet *);")
+            calls.append(sym)
+        rows.append(f'    {{"{title}", {len(data)}u, {profile}u, {", ".join(calls)}}},')
+    header.append("#define RIVALS 1")
+    header.append("static const unsigned rival_lengths[] = {" + ", ".join(map(str, RIVAL_LENGTHS)) + "};")
+    header.append(f"#define RIVAL_STRIDE {stride}u")
+    header.append("#define RIVAL_TABLE \\")
+    header.extend(r + " \\" for r in rows)
+    header.append("")
+    (dest / "rival_expected.bin").write_bytes(known)
+    asm.extend(['.section .rodata.rival_known,"a",%progbits', ".balign 4",
+                ".global rival_known", "rival_known:",
+                f'.incbin "{(dest / "rival_expected.bin").as_posix()}"'])
+
+
+def build(dest, compiler, fast=False, profile="normal", perm="V03", rivals=None):
     # perm V04_Y1 / V04_Y2: research cores from src/v04 (not PLAQUE-256 v0.3)
     # and expected packets from cryptanalysis/v04_m0/ref_v04.py.
     v04 = {"V03": None, "V04_Y1": 1, "V04_Y2": 2}[perm]
@@ -141,6 +206,8 @@ def build(dest, compiler, fast=False, profile="normal", perm="V03"):
     for name, data in (("fixture_key", key), ("fixture_nonce", nonce),
                        ("fixture_ad", ad), ("fixture_plain", plain), ("known", packets)):
         array(name, data, "uint8_t")
+    if rivals:
+        rivals_image(Path(rivals).resolve(), dest, asm, header)
     asm.append('.section .note.GNU-stack,"",%progbits')
     (dest / "kernels.s").write_text("\n".join(asm) + "\n")
     (dest / "kernels.h").write_text("\n".join(header) + "\n")
@@ -153,5 +220,7 @@ if __name__ == "__main__":
     parser.add_argument("--fast", action="store_true")
     parser.add_argument("--profile", choices=("normal", "extra_safe"), default="normal")
     parser.add_argument("--perm", choices=("V03", "V04_Y1", "V04_Y2"), default="V03")
+    parser.add_argument("--rivals", type=Path, default=None,
+                        help="experiment 168 directory: also measure its Ascon, ChaCha and AES kernels")
     args = parser.parse_args()
-    build(args.dest.resolve(), args.compiler, args.fast, args.profile, args.perm)
+    build(args.dest.resolve(), args.compiler, args.fast, args.profile, args.perm, args.rivals)

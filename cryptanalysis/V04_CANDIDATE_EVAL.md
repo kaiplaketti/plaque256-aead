@@ -346,3 +346,84 @@ Fast loses more relative speed than Compact: the extra Y row cost is the same in
 Criterion 2 was a tie (7.4), so the criterion-3 result decides. **The v0.4 candidate is V04_Y1.** This is a selection under the locked criteria and makes no security claim.
 
 **Cost of the choice against v0.3.0.** Y1 costs +12.8…14.8 % cycles in Compact and +25.9…29.7 % in Fast. The Compact image grows by 72 B; the Fast image shrinks by 44 B.
+
+### 9.6 Same-firmware comparison with Ascon, ChaCha20-Poly1305 and AES-256-GCM (2026-12-24)
+
+**Limitations first.**
+
+- **Competitor binaries come from outside the repository.** They are the byte-identical XIP kernels of experiment 168, from `/mnt/c/Users/kaipl/Documents/Codex/2026-12-15/ku/outputs/kevyt_salaus_168` (its `SHA256SUMS` were checked: `images/{ASCON,CHACHA,AES,expected}.bin` OK). They are not rebuilt or committed. `build_image.py --rivals` refuses them if a hash differs.
+- **Expected packets.** The competitors' expected packets come from that experiment's `expected.bin`. `cryptography` is not installed here, so the packets were not recomputed. On the board, every seal output equals them and every open recovers the plaintext. A tampered tag is rejected.
+- **Not the same protocol.** Competitors use a 16 B tag; PLAQUE uses 32 B. Ascon uses a 16 B key and nonce; the others use a 32 B key and 12 B nonce. Ascon and ChaCha process the key inside the timed call. AES and PLAQUE use a context prepared outside the timing. Competitors are measured only from XIP.
+- **Different operations.** PLAQUE `open_private` needs exclusive access to the destination until the tag is verified. The competitors have no such variant. The comparable row is plain `open`.
+- **First attempt EPÄONNISTUI.** All Ascon VERIFY checks failed (logs in `v04_logs/pico_rivals_fail1/`). The cause: the harness copied only the 12 B PLAQUE nonce, while Ascon reads 16 B. The fix is a separate 16 B `rival_iv` (29 i + 3, as in experiment 168). No competitor code or expected value changed.
+- **Run count.** Each capture shows 11 PASS lines but only 10 complete blocks; the serial port opened in the middle of the first one. Only the 10 complete blocks are counted.
+- **No security claim.** These figures are speed and size only. The competitors are standardised or widely analysed designs; V04_Y1 has only the tests in this file.
+
+**Method.**
+
+- **Code** (commit with this section): `examples/pico/build_image.py --rivals DIR`, `main.c` `#ifdef RIVALS`, `CMakeLists.txt` `PICO_RIVALS`, Makefile suffix `-rivals`.
+- **What is shared.** The competitors run in the same firmware and the same run as PLAQUE, with the same `series()`, SysTick calibration, `probe()` stack watermark and fixtures. Their XIP-only rows follow the PLAQUE rows.
+- **Default builds unchanged.** They are byte-identical without `PICO_RIVALS`: `build/pico/pico_160.uf2` keeps sha256 `d1a81b93…`, and `pico-fast` keeps `49969d0d…`.
+- **Build:**
+
+  ```
+  make pico PICO_RIVALS=<exp168 dir> PLAQUE256_V04={,1} PLAQUE256_M0_FAST={OFF,ON}
+  ```
+
+  Log `pico_rivals_build.txt`.
+- **Run:**
+
+  ```
+  PICO_READ=90 cryptanalysis/v04_m0/pico_measure.sh cryptanalysis/v04_logs/pico_rivals v03_compact=build/pico-rivals/pico_160.uf2 v03_fast=build/pico-fast-rivals/pico_160.uf2 y1_compact=build/pico-v04y1-rivals/pico_160.uf2 y1_fast=build/pico-fast-v04y1-rivals/pico_160.uf2
+  ```
+
+  Log `pico_rivals_run.txt`.
+- **Table:**
+
+  ```
+  python3 cryptanalysis/v04_m0/pico_table.py cryptanalysis/v04_logs/pico_rivals v03_compact v03_fast y1_compact y1_fast
+  ```
+
+  Output `pico_rivals_table.txt`.
+- **UF2 sha256:**
+  - V03 Compact `9cb67f09…`
+  - V03 Fast `76860130…`
+  - Y1 Compact `4e1f98d1…`
+  - Y1 Fast `e022e64e…`
+
+**Repeatability (AJETTU).**
+
+- **Competitors.** In all four images, every competitor warm minimum is identical: 3 × 7 lengths × seal/open, min = max over 10 runs. Each equals the experiment 168 value in `benchmarks/rp2040_168.csv`.
+- **PLAQUE.** Every PLAQUE warm minimum equals the 9.4 run: same functions, lengths and values.
+
+RP2040 at 125 MHz, warm XIP minimum in cycles, same firmware and same run. AAD is 16 B.
+
+| Implementation | open 0 B | open 1,024 B | seal 0 B | seal 1,024 B | Code | Stack (open) |
+|---|--:|--:|--:|--:|--:|--:|
+| **V04_Y1 Fast** `open_private` | 4,822 | 51,192 | – | – | 6,296 B | 168 B |
+| **V04_Y1 Fast** `open` | 4,743 | 99,851 | – | – | 6,296 B | 160 B |
+| **V04_Y1 Compact** `open_private` | 5,806 | 60,163 | – | – | 3,876 B | 168 B |
+| **V04_Y1 Compact** `open` | 5,750 | 117,267 | – | – | 3,876 B | 160 B |
+| V03 Fast `open_private` | 3,829 | 39,607 | – | – | 6,340 B | 168 B |
+| V03 Compact `open` | 5,093 | 102,156 | – | – | 3,804 B | 156 B |
+| Ascon-AEAD128 (ascon-c ARMv6-M) | 7,551 | 111,921 | 7,523 | 111,065 | 2,732 B | 172 B |
+| ChaCha20-Poly1305 (Monocypher IETF) | 10,300 | 154,690 | 10,105 | 154,495 | 3,276 B | 716 B |
+| AES-256-GCM (BearSSL aes_ct + ghash_ctmul32) | 18,936 | 578,683 | 18,681 | 578,423 | 4,880 B | 628 B |
+
+PLAQUE seal is not timed by this harness (EI AJETTU).
+
+Speed ratios: competitor cycles divided by V04_Y1 cycles, open at 0 B / 1,024 B.
+
+| V04_Y1 | Ascon | ChaCha-Poly | AES-GCM |
+|---|--:|--:|--:|
+| Fast `open_private` | 1.57 / 2.19 | 2.14 / 3.02 | 3.93 / 11.30 |
+| Fast `open` | 1.59 / 1.12 | 2.17 / 1.55 | 3.99 / 5.80 |
+| Compact `open_private` | 1.30 / 1.86 | 1.77 / 2.57 | 3.26 / 9.62 |
+| Compact `open` | 1.31 / **0.95** | 1.79 / 1.32 | 3.29 / 4.93 |
+
+**Reading (no security claim).**
+
+- **Against Ascon.** V04_Y1 is faster than Ascon-AEAD128 in every measured open row except one: Compact plain `open` at 1,024 B, which is 5 % slower (117,267 vs 111,921). V03 Compact was faster there (102,156).
+- **Against ChaCha and AES.** V04_Y1 is faster than ChaCha20-Poly1305 and AES-256-GCM in every row.
+- **Code size.** Y1 Compact is larger than Ascon and ChaCha, and smaller than AES-GCM.
+- **Stack.** Y1 uses less stack than all three competitors. The comparison excludes interrupt frames, as in the README.
