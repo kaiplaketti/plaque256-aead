@@ -1,0 +1,825 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{figures/v030/}{paper/figures/v030/}}
+\newcommand{\chart}[3]{\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth]{#1.pdf}
+\caption{#2}\label{fig:#3}\end{figure}}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\usepackage{xspace}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={PLAQUE-256 v0.3.0: A Dual-Profile Authenticated Encryption Construction for Resource-Constrained Microcontrollers},pdfauthor={Kai Plaketti}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\rot}{\operatorname{ROR}_{32}}
+\newcommand{\xs}{\code{extra\_safe}}
+\newcommand{\priv}{\code{open\_private}}
+\newcommand{\work}{\code{open\_work}}
+\newcommand{\repo}{\url{https://github.com/kaiplaketti/plaque256-aead}}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+\title{\LARGE\bfseries PLAQUE-256: A Dual-Profile Authenticated Encryption Construction for Resource-Constrained Microcontrollers\\[6pt]
+\large\normalfont v0.3.0 on ARM Cortex-M0+ and Cortex-M4\\
+Physical benchmarks on Raspberry Pi Pico (RP2040)}
+\author{Kai Plaketti\\
+\small Independent Cryptography Researcher, Oulu, Finland\\
+\small \href{mailto:kai.plaketti@gmail.com}{\nolinkurl{kai.plaketti@gmail.com}}\\
+\small \repo}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+PLAQUE-256~v0.3.0 is an experimental permutation-based AEAD construction
+with a 256-bit key, 96-bit nonce and 256-bit authentication tag, specified
+in two packet profiles: \code{normal} (8 permutation rounds) and \xs{}
+(12 rounds). Relative to v0.2.0, v0.3.0 replaces the inter-round word
+routing with the RSSR permutation \code{g2\_best}, doubles the tag from
+16 to 32 bytes, and simplifies both initialization and finalization to a
+single $R$-round permutation call while retaining the initialization
+pre-mix and three buffer-ownership opening interfaces. On one 125\,MHz
+RP2040, an eight-byte \priv{} call with warm XIP took 5,594 cycles for
+the smaller 8-round image (3,804 bytes; $-44.7\%$ vs.\ v0.2.0) and 4,069
+cycles for the larger image (6,340 bytes; $-33.5\%$). With warm XIP at
+1,024 bytes, the larger 8-round image reached 3.23\,MB/s with an
+exclusive destination and 1.66\,MB/s with verify-first opening; the
+12-round rates were 2.16 and 1.11\,MB/s. Against same-board
+Ascon-AEAD128 ordinary-opening baselines from the v0.2.0 study, the
+larger 8-round v0.3.0 image delivered $1.45\times$ the ordinary-opening
+throughput and $2.83\times$ with an exclusive destination. On Cortex-M4,
+assembly optimization reduced the permutation to 719 instructions at 8
+rounds ($-15.1\%$) and 1,096 at 12 rounds ($-13.2\%$). Across author-run
+final-tag, initialization-ablation, rotational-XOR, slide and
+differential-linear tests, \code{g2\_best} improves the empirical noise
+boundary by one full round over v0.2.0 (reaching noise by four rounds
+for tag diffusion, initialization and 1-bit differential-linear masks,
+five rounds for 2-bit MSB-pair differential-linear masks, and two rounds
+for rotational-XOR and slide tests). These author-run tests do not
+establish a security level.
+\end{abstract}
+
+\noindent\small\textbf{Keywords}\quad authenticated encryption, symmetric cryptography, implementation, embedded software,
+RP2040, flash cache, buffer ownership, cryptanalysis\normalsize
+\section{Introduction and contributions}
+A resource-constrained sensor may process a single packet after unrelated
+work, with external flash cache cold, or a burst of packets with code
+already resident. It may also share its receive buffer with a DMA engine,
+preventing tentative plaintext writes before authentication succeeds.
+PLAQUE-256~v0.3.0 addresses both the cryptographic structure of the
+512-bit permutation and the practical cost of verification and code
+placement on small microcontrollers.
+
+Within each profile, the smaller- and larger-code-size builds produce
+identical ciphertexts and 32-byte tags. The two profiles use distinct
+domain strings (\code{PLQ3-n08} and \code{PLQ3-x12}) and round counts
+(8 and 12). PLAQUE is the English rendering of the Finnish word
+\emph{plaketti} (an award plaque), and 256 denotes both the key length
+and, in v0.3.0, the tag length. The v0.1.0~\cite{old} and
+v0.2.0~\cite{v020} packet formats are incompatible with v0.3.0. This
+experimental software is intended for public test data only; the profile
+name \xs{} implies no established security advantage.
+
+\paragraph{Contributions.}
+This manuscript specifies PLAQUE-256~v0.3.0 and reports three groups of
+results. First, we document the design transition from v0.2.0 to v0.3.0:
+replacing the row routing with \code{g2\_best}, expanding the tag to
+256 bits, and removing the redundant second permutation calls from
+initialization (\code{0x72}) and finalization (\code{0x77}). Second, we
+summarize the pre-registered cryptanalytic studies behind these
+decisions, including reduced-round boomerang, final-tag diffusion,
+initialization ablation, word-level MILP lower bounds, rotational-XOR,
+slide and differential-linear tests. Third, we report 96 physical RP2040
+placement measurements for optimized small- and large-code-size Cortex-M0+
+images, together with updated Cortex-M4 instruction counts and SUPERCOP
+v0.3.0 wrappers.
+
+\section{Related work}
+\subsection{Authenticated encryption and buffer ownership}
+Rogaway formalized authenticated encryption with associated data
+(AEAD) for packets whose header must remain readable yet authenticated
+\cite{rogaway2002aead}. RFC~5116 specifies an interface returning either
+plaintext or failure on decryption~\cite{rfc5116}. On embedded targets,
+an implementation must also decide where decrypted bytes reside during
+tag verification. A caller with an exclusive destination buffer can
+permit single-pass writing with wipe-on-failure, whereas a DMA-visible
+queue requires verify-first replay or a separate private workspace. We
+measure all three paths using identical packets and detached 32-byte
+tags.
+
+\subsection{Permutation-based designs and ARX precedents}
+A sponge separates its state into rate and capacity~\cite{bertoni2007sponge},
+and duplexing absorbs and squeezes data across successive calls
+\cite{bertoni2011duplex}. PLAQUE-256~v0.3.0 uses a 64-byte state with a
+32-byte rate and 32-byte capacity. Gimli~\cite{gimli} and
+Xoodyak~\cite{xoodyak} are permutation-based design precedents;
+Ascon-AEAD128~\cite{ascon,asconc} is the standardized lightweight
+reference included in our same-board RP2040 comparison. SPARKLE and
+Schwaemm256-256~\cite{sparkle,finalists} share the 256-bit key and
+512-bit ARX state dimensions, though their permutation and security
+analysis differ substantially from PLAQUE. RC5 and RC6~\cite{rc5,rc6}
+are historical precedents for data-dependent rotations, and Knuth's
+Fibonacci multiplier~\cite{knuth} is the precedent for multiplicative
+index selection; neither constitutes cryptographic evidence for PLAQUE.
+
+\subsection{Software execution on small microcontrollers}
+ChaCha20-Poly1305~\cite{chacha2008,rfc8439,monocypher} and BearSSL's
+constant-time AES-256-GCM~\cite{aesgcm,bearssl} provide additional
+same-board software reference points from our v0.2.0 RP2040 harness.
+The ARMv6-M instruction set constrains register pressure on
+Cortex-M0+~\cite{armv6m}, and the RP2040 execute-in-place (XIP) flash
+cache~\cite{rp2040} creates a measurable trade-off between compact
+routines (fewer cold flash fetches) and unrolled routines (lower warm
+per-block latency).
+
+\clearpage
+\section{Packet specification}
+Use a 32-byte key $K$, a 12-byte nonce $N$ unique per encryption under
+$K$, associated data $A$ of length $a$ and a message $M$ of length $n$,
+with $0\le a,n\le 2^{32}-1$. Output consists of $n$ ciphertext bytes $C$
+and a detached 32-byte authentication tag. Both endpoints select the
+profile externally. All indices start at zero and slices exclude the
+upper bound.
+
+\subsection{The 512-bit countdown permutation}
+Interpret the 64-byte state $S$ as sixteen little-endian 32-bit words
+$w_{4j+h}=X[j,h]$ for $0\le j,h<4$. All word sums and products are
+reduced modulo $2^{32}$. Write $\rot(x,i)$ for right rotation by $i$
+bits ($i=0$ is the identity). The multiplier is $\phi=\code{0x9e3779b9}$,
+and the eight cyclic de Bruijn table words $T[0\ldots7]$ in hexadecimal
+are:
+\begin{center}\ttfamily
+077cb531 \quad fb98b520 \quad a360ae4f \quad 65a9f710\\
+98f95da0 \quad 72df5310 \quad ef89aca0 \quad 05193adf
+\end{center}
+For each permutation call, count down $r=R-1,\ldots,0$. In row $j$ set
+\[
+ q=65+4r+j,\qquad k_{r,j}=T[r\bmod 8]+\phi q,\qquad
+ i(x)=\left\lfloor\frac{(\phi(x\oplus q))\bmod 2^{32}}{2^{27}}\right\rfloor .
+\]
+For input row $(a_0,b_0,c_0,d_0)$ compute in order:
+\begin{align*}
+ a_1 &= a_0\oplus d_0\oplus q,\\
+ L_b &= \rot(k_{r,j}+a_1+d_0,i(a_1)), & b_1 &= b_0+L_b,\\
+ c_1 &= c_0\oplus b_1,\\
+ L_d &= \rot(k_{r,j}+c_1+a_1,i(c_1)), & d_1 &= d_0\oplus L_d .
+\end{align*}
+Set $Y[j,:]=(a_1,b_1,c_1,d_1)$ and write $Y_{\rm flat}[4j+h]=Y[j,h]$.
+After every round, including $r=0$, route all sixteen words
+simultaneously according to the v0.3.0 RSSR permutation \code{g2\_best}:
+\[
+ W_{\rm next}[i] = Y_{\rm flat}[\mathrm{ORDER}[i]],\qquad
+ \mathrm{ORDER} = (7, 2, 8, 13, 11, 14, 4, 1, 15, 10, 0, 5, 3, 6, 12, 9).
+\]
+This routing decomposes into two 8-cycles $(0\ 7\ 1\ 2\ 8\ 15\ 9\ 10)$
+and $(3\ 13\ 6\ 4\ 11\ 5\ 14\ 12)$, and its fourth power swaps the rate
+and capacity halves ($i\leftrightarrow i\oplus 8$). By contrast, v0.2.0
+used $(1,6,11,12,5,10,15,0,9,14,3,4,13,2,7,8)$. Serialize the final
+words in little-endian order.
+
+\subsection{Initialization}
+Choose $(R,D)=(8,\code{PLQ3-n08})$ for \code{normal} or
+$(12,\code{PLQ3-x12})$ for \xs{}, where $D$ is an 8-byte ASCII literal.
+Let $Z_m$ denote $m$ zero bytes. Load
+\[
+ S = D \parallel Z_8 \parallel N \parallel Z_4 \parallel K .
+\]
+Apply the one-time initialization pre-mix
+$w_k\gets w_k+\rot(w_{k+8},13)$ for $k=0,\ldots,7$, folding key words
+from the capacity half into the rate half. As in v0.2.0, the first
+rotation index has the exact cancellation $a_1\oplus q=a_0\oplus d_0$,
+so $i(a_1)=i(a_0\oplus d_0)$; $q$ still enters through $k_{r,j}$, $a_1$,
+$b_1$ and $c_1$. Define $\mathrm{step}(d)$ to XOR byte $d$ into $S[60]$
+and apply the $R$-round permutation to $S$. In v0.3.0, initialization
+applies a single \code{step(0x71)} (removing v0.2.0's \code{0x72}) and
+then XORs $K$ into $S[32:64]$.
+
+\subsection{Absorption, encryption and 256-bit verification}
+Use $S[0:32]$ as the rate. Starting at $p=0$, XOR each byte of $A$ into
+$S[p]$ and increment $p$; whenever $p=32$, apply \code{step(0x73)} and
+reset $p=0$. After the last byte of $A$, XOR \code{0x01} into $S[p]$,
+apply \code{step(0x74)} and reset $p=0$.
+
+For each message byte, output $C_j=M_j\oplus S[p]$ on encryption or
+$M_j=C_j\oplus S[p]$ on decryption, set $S[p]=C_j$ in both directions,
+and increment $p$; whenever $p=32$, apply \code{step(0x75)} and reset
+$p=0$. After the last byte, XOR \code{0x01} into $S[p]$. Both padding
+operations execute even for empty inputs and exact 32-byte multiples.
+
+XOR $K$ into $S[32:64]$, then XOR the little-endian 64-bit encodings of
+$a$ and $n$ into $S[32:40]$ and $S[40:48]$. Apply a single
+\code{step(0x76)} (removing v0.2.0's \code{0x77}). The detached 32-byte
+tag is
+\[
+ \mathrm{tag} = S[32:64] \oplus K[0:32].
+\]
+Opening succeeds if and only if all 32 tag bytes match in constant time.
+
+\chart{packet-flow-v030}{PLAQUE-256~v0.3.0 packet processing. Hexadecimal
+markers \code{71}, \code{73}--\code{76} separate phases; initialization
+and finalization each perform one $R$-round permutation call and output
+a 32-byte tag.}{packet}
+
+\subsection{Design rationale for v0.3.0}
+Four architectural changes distinguish v0.3.0 from v0.2.0:
+\begin{enumerate}
+\item \emph{Routing \code{g2\_best}:} Selected by pre-registered
+Phase~1 screening over candidate 16-word permutations. It breaks the
+four-round multi-word boomerang cluster mechanism ($i_2=0$) down to
+4--5 words (zero clusters of $\ge 8$ words) and yields a consistent
+one-round noise-floor gain over v0.2.0 across final-tag, initialization,
+rotational-XOR, slide and differential-linear tests.
+\item \emph{256-bit tag:} Expanding the tag from 16 to 32 bytes uses
+the full 256-bit capacity slice $S[32:64]\oplus K[0:32]$ without adding
+state or permutation rounds.
+\item \emph{Single-$R$ initialization and finalization:} Removing
+\code{step(0x72)} and \code{step(0x77)} saves two full permutation calls
+per packet (up to $-48.7\%$ cycles on empty packets), while Phase~2
+final-tag tests ($R_{\rm noise}=4$), Phase~3 initialization ablations
+($a+b\ge 4$ in noise, Gate~4.3 PASS) and word-level MILP lower bounds
+support single-$R$ calls at $R=8$ and $R=12$.
+\item \emph{Retained pre-mix and zero words (\code{V0}):} Phase~3
+pre-registered ablations kept both the 14-cycle initialization pre-mix
+(Gate~4.4) and the zero initial words $w_2,w_3,w_7$ (Gate~4.5).
+\end{enumerate}
+
+\section{Implementation and API contract}
+\subsection{Three opening methods}
+The C99 library and ARMv6-M packet images preserve the three opening
+interfaces introduced in v0.2.0:
+\begin{itemize}
+\item \code{open}: verifies the 32-byte tag first without writing
+plaintext, then replays nonempty messages to emit verified plaintext.
+\item \work{}: writes tentative bytes into a caller-supplied exclusive
+$n$-byte workspace, copies to the destination after verification, and
+clears the workspace.
+\item \priv{}: writes tentative plaintext directly to an exclusive
+destination that no other reader (including DMA or another core) may
+observe before verification succeeds, wiping on failure. In-place
+\priv{} calls fall back to ordinary \code{open}.
+\end{itemize}
+Invalid requests return $-2$, authentication failures return $-1$ and
+clear the destination, and \code{plaque256\_forget} erases the key
+context. The cumulative $2^{50}-1$ byte counter limit is an
+implementation safeguard, not a derived security bound. The repository
+also includes updated SUPERCOP~v0.3.0 wrappers
+(\nolinkurl{supercop/plaque256v30normal} and
+\nolinkurl{supercop/plaque256v30extrasafe}, \code{CRYPTO\_ABYTES = 32}).
+
+\section{Experimental methodology}\label{sec:method}
+\subsection{Physical RP2040 setup}
+All v0.3.0 hardware measurements were collected on a physical Raspberry
+Pi Pico (RP2040, ARM Cortex-M0+) running at 125\,MHz with 16-byte AAD
+and 32-byte detached tags, compiled with Arm GCC~13.2.1 and Pico
+SDK~2.2.0 using the reference flags:
+\begin{small}
+\begin{verbatim}
+-mcpu=cortex-m0plus -mthumb -Os -flto -frename-registers
+-fno-move-loop-invariants -fno-tree-loop-distribute-patterns
+\end{verbatim}
+\end{small}
+The larger-code-size build enables \code{PLAQUE256\_M0\_FAST}. Both
+builds embed the packet interface in flash (XIP) and in SRAM. Each
+timed series begins with one untimed call; cold-XIP runs invalidate the
+XIP cache before every timed call, while warm-XIP and SRAM runs do not.
+We subtract the calibrated two-cycle SysTick overhead and report minima
+and integer averages over 64 repetitions. For warm minimum $t$ cycles
+at $n$ payload bytes, throughput is $125n/t$\,MB/s. Stack watermarks
+use a 4\,KiB two-pattern probe region; reported RAM totals add the
+48-byte context, workspace, and SRAM code copy where applicable.
+
+\subsection{Benchmark data sets and comparison boundary}
+The v0.3.0 physical dataset (\nolinkurl{benchmarks/rp2040_v030.csv})
+contains all 96 placement records: 2 builds (Small/Compact and
+Large/Fast) $\times$ 2 profiles (\code{normal} and \xs{}) $\times$ 2
+locations (XIP and SRAM) $\times$ 3 opening paths (\code{open}, \work{},
+\priv{}) $\times$ 4 payload lengths (0, 8, 64 and 1,024 bytes). All 4
+Pico builds passed on-board functional verification (\code{RESULT -> PASS},
+60/60 or 66/66 \code{VERIFY PASS}) and automated Unicorn firmware checks
+(\code{make check-pico}).
+
+The same-board comparator rows for Ascon-AEAD128 (ascon-c ARMv6-M,
+16-byte key, 16-byte nonce), ChaCha20-Poly1305 (Monocypher) and
+AES-256-GCM (BearSSL \code{aes\_ct} + \code{ghash\_ctmul32}) are taken
+directly from the v0.2.0 same-board benchmark
+(\nolinkurl{benchmarks/rp2040_168.csv}) measured on the same RP2040
+hardware and toolchain. We did not re-run the v0.2.0 32-byte sealing
+sweep (\nolinkurl{rp2040_169.csv}) for v0.3.0; all v0.3.0 figures below
+report verified opening measurements only.
+
+\clearpage
+\section{Hardware benchmarks and comparisons}
+\subsection{Code placement, image size and v0.3.0 speedup}
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{8 B private, XIP} & \multicolumn{3}{c}{1,024 B warm XIP or SRAM}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-7}
+Build / rounds & Code (B) & Cold & Warm & Open & Work & Private\\
+\midrule
+Small image / 8 & 3,804 & 22,630 & 5,594 & 102,156 & 57,500 & 52,498\\
+Large image / 8 & 6,340 & 37,200 & 4,069 & 77,012 & 41,242 & 39,607\\
+Small image / 12 & 3,804 & 24,822 & 7,586 & 147,972 & 80,740 & 75,738\\
+Large image / 12 & 6,340 & 49,899 & 5,745 & 115,581 & 60,806 & 59,171\\
+\bottomrule
+\end{tabular}\\[4pt]
+Minimum cycles per successful v0.3.0 opening (RP2040, 125\,MHz). Appendix~A lists all 96 records.
+\end{center}
+
+\paragraph{Combined protocol and assembly gains.}
+Two factors drive the v0.3.0 cycle reductions: removing two fixed
+permutation calls per packet (\code{0x72} and \code{0x77}) and
+optimizing the ARMv6-M assembly back ends. Reworking
+\code{src/plaque256\_m0.S} saved 365 cycles per permutation while
+shrinking the Small packet image from 3,932 to 3,804 bytes ($-128$\,B);
+optimizing \code{plaque256\_fast.inc} and \code{plaque256\_ops.S} saved
+21 cycles per permutation and 2 cycles per block while shrinking the
+Large image from 6,524 to 6,340 bytes ($-184$\,B).
+
+Relative to v0.2.0 on the same board (Figure~\ref{fig:v030v020}), warm
+\priv{} latency drops by 46.7\% at 0 bytes (9,667 $\to$ 5,149 cycles),
+44.7\% at 8 bytes (10,112 $\to$ 5,594) and 23.6\% at 1,024 bytes
+(68,696 $\to$ 52,498; 2.44\,MB/s) for the Small 8-round build. For the
+Large 8-round build, warm \priv{} drops by 34.9\% at 0 bytes (5,879
+$\to$ 3,829), 33.5\% at 8 bytes (6,119 $\to$ 4,069) and 6.1\% at 1,024
+bytes (42,169 $\to$ 39,607; 3.23\,MB/s). For \xs{} (12 rounds), Small
+\priv{} drops by 48.7\% at 0 bytes (13,907 $\to$ 7,141) and 24.3\% at
+1,024 bytes (100,072 $\to$ 75,738; 1.69\,MB/s), while Large \priv{}
+drops by 36.7\% at 0 bytes (8,703 $\to$ 5,505) and 6.2\% at 1,024 bytes
+(63,073 $\to$ 59,171; 2.16\,MB/s).
+
+\chart{v030-vs-v020}{Warm XIP \priv{} latency on RP2040: v0.2.0 (16-byte
+tag) versus v0.3.0 (32-byte tag). Percentage labels show the cycle
+reduction from v0.2.0 to v0.3.0.}{v030v020}
+
+\paragraph{Cache state and the Small-image cold-XIP advantage.}
+Because the Small image became 23.6\% faster per kilobyte while keeping
+its 2,536-byte code-size advantage, the cold-XIP ranking shifted
+notably in v0.3.0 (Figure~\ref{fig:footprint}). For \priv{} at 8 rounds,
+the Small image now beats the Large image under cold XIP not only at
+0, 8 and 64 bytes, but even at 1,024 bytes (70,390 vs.\ 73,952 cold
+cycles; and 93,830 vs.\ 104,540 at 12 rounds). Under warm XIP or SRAM
+placement, the Large image wins at every tested length from 0 bytes
+upward, and under cold XIP ordinary \code{open} (which processes the
+payload twice) the Large image still wins at 1,024 bytes (110,344 vs.\
+119,138 at 8 rounds). As in v0.2.0, SRAM placement matches warm XIP
+cycle-for-cycle while eliminating the cold-cache penalty (17,036 cycles
+for Small 8 and 33,131 for Large 8 at 8-byte \priv{}).
+
+\chart{footprint-v030}{v0.3.0 \priv{} latency versus packet image size
+on RP2040. Squares denote cold XIP, circles warm XIP, solid lines 8
+rounds and dashed lines 12 rounds.}{footprint}
+
+\subsection{Comparison with same-board Pico implementations}
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Cold XIP (\code{open})} & \multicolumn{3}{c}{Warm XIP (\code{open})}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Implementation & 8 B & 64 B & 1,024 B & 8 B & 64 B & 1,024 B\\
+\midrule
+Small image / 8 (v0.3.0) & 24,564 & 31,148 & 119,138 & 8,590 & 14,166 & 102,156\\
+Large image / 8 (v0.3.0) & 38,238 & 43,894 & 110,344 & 6,278 & 10,562 & 77,012\\
+Small image / 12 (v0.3.0) & 28,084 & 37,324 & 165,154 & 11,910 & 20,142 & 147,972\\
+Large image / 12 (v0.3.0) & 52,054 & 59,946 & 159,936 & 9,071 & 15,591 & 115,581\\
+\midrule
+Ascon-AEAD128~\cite{v020} & 23,143 & 31,273 & 129,073 & 7,698 & 14,121 & 111,921\\
+ChaCha20-Poly1305~\cite{v020} & 51,235 & 53,955 & 189,135 & 15,483 & 19,510 & 154,690\\
+AES-256-GCM~\cite{v020} & 86,015 & 104,901 & 629,241 & 33,545 & 54,343 & 578,683\\
+\bottomrule
+\end{tabular}\\[4pt]
+Minimum cycles for ordinary \code{open} on RP2040 (125\,MHz). Comparator rows are from \nolinkurl{rp2040_168.csv}.
+\end{center}
+
+With warm XIP at 8 bytes, the Large 8-round v0.3.0 build now opens
+faster than Ascon-AEAD128 even on verify-first ordinary \code{open}
+(6,278 vs.\ 7,698 cycles; in v0.2.0 Ascon led 7,698 to 9,388). At 1,024
+bytes with warm XIP, Large 8 delivers 1.66\,MB/s on ordinary \code{open}
+($1.45\times$ Ascon's 1.14\,MB/s) and 3.23\,MB/s on \priv{}
+($2.83\times$ Ascon, conditional on exclusive destination ownership).
+Ascon-AEAD128 is standardized (NIST SP~800-232) with a 128-bit key and
+processes its key inside the timed call, whereas PLAQUE reuses a
+prepared context and has no established security level; these
+one-device cycle ratios are not security comparisons.
+
+\chart{ordinary-open-v030}{Ordinary opening throughput at 1,024 bytes on
+RP2040. Blue bars show v0.3.0 physical measurements; gray bars show
+same-board baselines from \nolinkurl{rp2040_168.csv}.}{rates}
+
+\subsection{Implementation verification, Cortex-M4 and portability}
+\begin{center}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrll@{}}
+\toprule
+Target & Bytes & Stack (B) & Verification & Status\\
+\midrule
+Cortex-M0+ Small (packet) & 3,804 & 156 / 164 & Pico + Unicorn & 2,178 KAT PASS\\
+Cortex-M0+ Large (packet) & 6,340 & 160 / 168 & Pico + Unicorn & 2,178 KAT PASS\\
+Cortex-M4 (\code{perm.o}) & 4,252 & 36 & Unicorn + trace & 2,178 KAT PASS\\
+Portable C99 + SUPERCOP & -- & -- & Host + ASan/UBSan & 2,178 KAT, 20 Wych.\\
+RISC-V (\code{rv32}) & -- & -- & Not run locally & Untested for v0.3\\
+\bottomrule
+\end{tabular}\\[4pt]
+Stack column lists \code{open} / \priv{} watermarks on Pico (GCC~13.2.1) and permutation frame on M4.
+\end{center}
+The optimized Cortex-M4 permutation (\code{src/plaque256\_m4.S})
+reduces instruction count from 847 to 719 at 8 rounds ($-15.1\%$) and
+from 1,263 to 1,096 at 12 rounds ($-13.2\%$), with a 36-byte stack
+frame, zero warnings, 2,178 passing KAT vectors, 1,024 random-state
+cross-checks, and verified data-independent PC and memory-address
+traces. Both Pico packet builds stay within the 168-byte stack budget
+under Arm GCC~13.2.1 (156/164\,B for Small, 160/168\,B for Large).
+SUPERCOP~v0.3.0 (\code{plaque256v30normal} and
+\code{plaque256v30extrasafe}) passes all 2,178 v0.3.0 KAT vectors via
+\code{make supercop}. The host C test suite verifies 2$\times$1,089 KAT
+vectors, 2$\times$72,897 single-bit forgery rejections and 20
+Wycheproof-format test cases across normal, portable and sanitizer
+builds. The RISC-V (\code{rv32}) assembly back end has not yet been
+compiled or tested locally for v0.3.0.
+
+\clearpage
+\section{Cryptanalysis status}\label{sec:cryptanalysis}
+All cryptanalysis below is author-run; there is no independent
+evaluation. Negative results bound only the tested attack families at
+the stated sample sizes and do not establish a security level. Full
+pre-registered protocols, seeds and commit references are archived in
+\nolinkurl{cryptanalysis/v03_routing/HANDOFF_REPORT_2026-12-23.md}
+and summarized in \nolinkurl{CRYPTANALYSIS.md}.
+
+\subsection{Phase 1: Routing selection (\code{g2\_best}) and boomerang clusters}
+Candidate 16-word routings were screened on reduced-round boomerang
+aggregates ($16\times 16$ difference pairs), PractRand~0.96, MSB weight
+and orbit/constant robustness. At 5 rounds ($N=2\times 10^7$ and
+$N=2\times 10^8$, MSB and random-bit differences), \code{g2\_best} is
+at the statistical noise floor (aggregates 13/18/22 at $N=2\times 10^7$,
+ideal 19.1; 190/181/197 at $N=2\times 10^8$, ideal 190.7; zero clusters
+of $\ge 8$ words). At 4 rounds, \code{g2\_best} passes PractRand~0.96
+to 4\,GiB with zero failures or suspicious results (1--4\,GiB clean;
+two ``unusual'' flags at 256/512\,MiB), whereas the v0.2.0 control
+routing fails at 256\,MiB (\code{Gap-16:B}, $p=8.1\times 10^{-59}$).
+Across the orbit of 4-round median boomerang aggregates ($N=2\times 10^6$),
+\code{g2\_best} has max/min ratio 3.0 (0 clusters for RSSR/SRRS), and
+1.47 across 8 constant variants (0 clusters).
+
+A pre-registered hypothesis test (H1--H3, committed before execution)
+verified that the 4-round multi-word boomerang cluster phenomenon
+observed in weaker candidates (\code{g4}, \code{cand1}) is causally
+gated by the delta-row rotation index $i_2=0$: 100\% of new clusters
+(114/114 and 118/118) occurred with $i_2=0$, giving a 31.4--33.9$\times$
+enrichment (theoretical $32\times$) and zero clusters across
+$1.49\times 10^{10}$ samples with $i_2\neq 0$. Conditioned on $i_2=0$,
+\code{g2\_best} still produced zero clusters of $\ge 8$ words on all
+three seeds (post-hoc observation: aggregate rises to 827--874 with
+108--123 four-word quartets, completely extinguished by 5 rounds).
+
+\subsection{Phase 2: Final 256-bit tag diffusion}
+Two pre-registered GPU tests evaluated single-bit rate differences
+(\code{w0..w7}) propagating into the 256-bit tag words (\code{w8..w15}):
+F1 (zero-difference returns, $N=2^{32}$ per difference, Bonferroni
+threshold $\ge 12$) and F2 (bit bias, $N=10^8$ per difference,
+$|z|>5.5$). On \code{g2\_best}, both monotone and non-monotone noise
+boundaries are $R_{\rm noise}=4$ (confirmed on exact \code{map119\_4}:
+0 F1 cells $\ge 12$, max cell 5; 0 F2 bits $>5.5\sigma$, max
+$|z|=4.33$), and both exact $R=8$ and $R=12$ are purely in noise. On
+the v0.2.0 control routing, $R_{\rm noise}=5$ (at $k=4$, 8 F1 cells
+and 3,124 deterministic F2 bits remain). Thus \code{g2\_best} provides
+a full one-round margin gain in tag diffusion.
+
+\subsection{Phase 3: Initialization ablation and related-key diagnostics}
+We tested 61 configurations per routing (440 runs) varying initialization
+rounds $a$ (\code{step(0x71)}) and AD-finalization rounds $b$
+(\code{step(0x74)}) across nonce cubes K1 ($d=20,24,28$), 96 nonce
+differentials K2 ($N=10^7$) and 16 diagnostic related-key differences K3
+($N=10^7$). On \code{g2\_best}, all variants (\code{V0}, \code{V1}
+without pre-mix, \code{V2} with SHA-256 NUMS words) reach the noise
+floor for every $a+b\ge 4$ (including $d=28$ cubes and K3); the v0.2.0
+control routing requires $a+b\ge 5$. Under the pre-registered gates on
+\code{g2\_best}: Gate~4.3 (single-$R$ initialization, $b=8$, $a=2\ldots 8$)
+passed; Gate~4.4 retained the pre-mix and Gate~4.5 retained \code{V0}
+zero words (both rested on a single cube out of 64 at the fragile
+boundary $a+b=3$ where \code{V0} is already outside noise on random
+cubes and K2).
+
+\subsection{Word-level algebraic MILP lower bound}
+A deterministic three-class word-level MILP model
+(\nolinkurl{cryptanalysis/v03_routing/src/v03_realistic_milp.py}, HiGHS,
+zero timeouts across all 48 cells) tracks each word as $0$, $M$
+(\code{0x80000000}) or $G$ (any other difference) over 948 algebraically
+feasible row transitions (392 cancellation-free). In \code{fin} mode
+(input difference restricted to rate words \code{w0..w7}, zero
+difference in tag words \code{w8..w15} at input and output):
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Rounds $R$ & \code{g2\_best} \code{gen(A)} & \code{g2\_best} \code{fin(A)} & \code{g2\_best} \code{fin(B)} & v0.2 \code{fin(B)}\\
+\midrule
+2 & 1 & \code{INFEAS} & $1+1\text{c}$ & $2+1\text{c}$\\
+4 & 8 & \code{INFEAS} & $3+4\text{c}$ & $10+4\text{c}$\\
+6 & 16 & \code{INFEAS} & $16+4\text{c}$ & $14+5\text{c}$\\
+8 & 24 & \code{INFEAS} & $24+4\text{c}$ & $22+5\text{c}$\\
+\bottomrule
+\end{tabular}\\[4pt]
+Active non-MSB rows and word cancellations (\code{c}) in the $\{0,M,G\}$ word-level model.
+\end{center}
+Without word cancellations (\code{fin(A)}), tag forgery trails are
+infeasible for every $R=2\ldots 8$. With cancellations minimized first
+(\code{fin(B)}), \code{g2\_best} at $R=8$ requires at least 24 active
+non-MSB rows plus 4 last-round cancellations (full $+4$ rows/round
+saturation from $R=5$). These bounds are exact only within the
+word-level $\{0,M,G\}$ abstraction and are not bit-level probability
+proofs.
+
+\subsection{Rotational-XOR, slide, differential-linear and end-to-end tests}
+All 48 round constants $(q, k_{r,j})$ for $r=0\ldots 11$, $j=0\ldots 3$
+are distinct (zero duplicates). Additional statistical audits confirmed
+the same $+1$-round advantage for \code{g2\_best} over v0.2.0:
+\begin{itemize}
+\item \emph{Rotational-XOR (RX) and slide:} Independent testing at
+$N=5\times 10^6$ pairs ($4.5\sigma$ threshold $0.001006$, rotations
+$1,7,13,16$, $R=2\ldots 6$) produced 0/512 over-threshold bits and 0
+exact word RX hits in every $R\ge 2$ cell, and 0/512 for 1-round slide
+at $R=4$ and $R=8$. In matched $N=2\times 10^5$ comparisons (7
+rotations, pure and $q$-compensated), \code{g2\_best} reaches noise at
+$R=2$, whereas v0.2.0 remains outside noise at $R=2$ (35/21 bits
+$>5.5\sigma$ in RX; 128 bits in 1-round slide).
+\item \emph{Differential-linear (DL) and linear:} Across 24 input
+differences (16 MSB, 4 LSB, 4 $\times$ $(0,M,M,0)$) and 664 output
+masks ($N=2\times 10^5$/diff), 1-bit DL reaches noise on \code{g2\_best}
+at $R=4$ (0/12,288 $>5.5\sigma$, max $|z|=4.18$, vs.\ 36/12,288 on
+v0.2.0). Two-bit MSB-pair masks $\mathrm{MSB}(w_i)\oplus\mathrm{MSB}(w_j)$
+exhibit a deterministic correlation $\pm 1$ at $R=4$ from the row
+equation $c_1=c_0\oplus b_1$, which vanishes completely on \code{g2\_best}
+at $R=5$ (verified at $N=5\times 10^6$ per $(0,M,M,0)$ row: 0/480
+$>5.0\sigma$, max $|z|=3.25$), whereas v0.2.0 still exhibits a
+$\approx 10\sigma$ 5-round DL distinguisher on all four rows
+($\mathrm{corr}\approx +0.0091$--$0.0101$, $z=9.08$--$10.13$). Pure
+linear approximations (768 MSB/LSB/parity masks, $N=10^6$) are in noise
+from $R=1$.
+\item \emph{End-to-end AEAD:} Author-run packet tests ($2\times 10^6$
+packet pairs) showed zero avalanche or bit-balance anomalies, clean tag
+BIC (32,640 pairs), and zero over-$4.5\sigma$ biases for empty-message
+AAD 1-bit flips (max bias $0.001246$) and 64-byte multi-block block-0
+flips (max bias $0.001150$).
+\end{itemize}
+
+\paragraph{What is not covered.}
+No bit-level SAT/SMT differential or linear trail proof, no formal
+algebraic-degree proof, no nonce-misuse or fault analysis, and no
+physical power/EM side-channel measurement have been performed.
+
+\section{Security status and limitations}
+The intended usage is strictly nonce-respecting: every nonce $N$ must
+be unique under a given key $K$. Confidentiality and authenticity are
+design goals, not established guarantees. \priv{} additionally requires
+exclusive destination ownership until verification succeeds. Because
+the 32-byte tag is $S[32:64]\oplus K[0:32]$, an attacker who recovers
+the final capacity words can recover the full 256-bit key; no formal
+resistance to state recovery is established. Use this research
+implementation only on public test data.
+
+\paragraph{Measurement limits.}
+Physical timings come from one RP2040 board at 125\,MHz with fixed
+inputs and 16-byte AAD, preserving minima and integer averages rather
+than per-call distributions or energy. Cortex-M4 results cover
+instruction counts, object size, stack and functional traces under
+Unicorn rather than silicon timing. The \code{rv32} assembly back end
+is untested for v0.3.0.
+
+\section{Conclusion and future work}
+PLAQUE-256~v0.3.0 combines a stronger inter-round routing
+(\code{g2\_best}), a full 256-bit tag and streamlined single-$R$
+initialization and finalization with optimized Cortex-M0+ and Cortex-M4
+implementations. On RP2040, warm \priv{} latency drops by 33.5--48.7\%
+on short packets and up to 24.3\% at 1,024 bytes, reaching 3.23\,MB/s
+(8 rounds) and 2.16\,MB/s (12 rounds) while the Small image drops to
+3,804 bytes and overtakes the Large image under cold XIP \priv{} across
+all tested lengths through 1,024 bytes.
+
+Future work includes compiling and verifying the \code{rv32} assembly
+back end for v0.3.0, collecting physical Cortex-M4 and energy
+measurements, and pursuing bit-level SAT/SMT differential/linear bounds
+and independent third-party cryptanalysis.
+
+\section*{Reproducibility and data availability}
+Use git tag \code{v0.3.0} (commit \code{fbf5af4}) in the public
+repository:\\
+\repo~\cite{code}.
+From the repository root, the host, SUPERCOP, emulated firmware, table
+and paper checks run as:
+\begin{small}
+\begin{verbatim}
+make normal portable sanitize supercop
+python3 vectors/check.py
+python3 benchmarks/check_tables.py
+make pico check-pico PLAQUE256_M0_FAST=OFF PICO_PROFILE=normal
+make pico check-pico PLAQUE256_M0_FAST=ON  PICO_PROFILE=extra_safe
+python3 benchmarks/plot_pico_v030.py
+tectonic paper/plaque256_v0.3.0.tex
+\end{verbatim}
+\end{small}
+Physical RP2040 measurements are archived in
+\nolinkurl{benchmarks/rp2040_v030.csv} (96 records); same-board
+comparator baselines remain in \nolinkurl{benchmarks/rp2040_168.csv}.
+The cryptanalysis scripts and handoff report are in
+\nolinkurl{cryptanalysis/v03_routing/}.
+
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{3pt}
+\bibitem{old} K. Plaketti. \emph{PLAQUE-256}, v0.1.0, December 2026.
+Archived manuscript, \nolinkurl{paper/plaque256_v0.1.0.pdf}.
+\bibitem{v020} K. Plaketti. \emph{PLAQUE-256: A Dual-Profile Authenticated Encryption Construction for Resource-Constrained Microcontrollers (v0.2.0)}, December 2026.
+Archived manuscript, \nolinkurl{paper/plaque256_v0.2.0.pdf}.
+\bibitem{code} K. Plaketti. \emph{PLAQUE-256 v0.3.0 source, cryptanalysis and RP2040 benchmarks}.
+\href{https://github.com/kaiplaketti/plaque256-aead/releases/tag/v0.3.0}{Git tag \code{v0.3.0}}.
+\bibitem{rfc5116} D. McGrew. \emph{An Interface and Algorithms for Authenticated Encryption}.
+\href{https://www.rfc-editor.org/rfc/rfc5116}{RFC 5116}, 2008.
+\bibitem{bertoni2007sponge}
+G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche.
+\newblock Sponge functions. \emph{ECRYPT Hash Workshop}, 2007.
+\bibitem{bertoni2011duplex}
+G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche.
+\newblock Duplexing the sponge: Single-pass authenticated encryption and other applications.
+\newblock In \emph{SAC 2011}, LNCS 7118, pp. 320--337. Springer, 2011.
+\bibitem{rogaway2002aead}
+P. Rogaway.
+\newblock Authenticated-encryption with associated-data.
+\newblock In \emph{ACM CCS 2002}, pp. 98--107, 2002.
+\bibitem{finalists}
+National Institute of Standards and Technology.
+\newblock Lightweight cryptography finalists.
+\newblock \url{https://csrc.nist.gov/projects/lightweight-cryptography/finalists}.
+\bibitem{ascon}
+National Institute of Standards and Technology.
+\newblock Ascon-based lightweight cryptography standards for constrained devices.
+\newblock NIST SP 800-232, 2025. \url{https://doi.org/10.6028/NIST.SP.800-232}.
+\bibitem{asconc}
+Ascon team. \newblock Reference and optimized implementations of Ascon.
+\newblock \url{https://github.com/ascon/ascon-c}, accessed December 2026.
+\bibitem{xoodyak}
+J. Daemen, S. Hoffert, M. Peeters, G. Van Assche and R. Van Keer.
+\newblock Xoodyak, a lightweight cryptographic scheme.
+\newblock \emph{IACR Trans. Symmetric Cryptol.}, 2020(S1), pp. 60--87.
+\bibitem{gimli}
+D. J. Bernstein et al.
+\newblock Gimli: A cross-platform permutation. \emph{CHES 2017}.
+\bibitem{sparkle}
+C. Beierle et al.
+\newblock Lightweight AEAD and Hashing using the Sparkle Permutation Family.
+\newblock \emph{IACR Trans. Symmetric Cryptol.}, 2020(S1), pp. 208--261.
+\bibitem{rc5}
+R. L. Rivest. \newblock The RC5 encryption algorithm.
+\newblock In \emph{FSE 1994}, LNCS 1008, pp. 86--96. Springer, 1995.
+\bibitem{rc6}
+R. L. Rivest, M. J. B. Robshaw, R. Sidney, and Y. L. Yin.
+\newblock The RC6 Block Cipher. AES submission, 1998.
+\bibitem{knuth}
+D. E. Knuth. \newblock \emph{The Art of Computer Programming}, Vol. 3, 2nd ed., Section 6.4. Addison-Wesley, 1998.
+\bibitem{chacha2008}
+D. J. Bernstein. \newblock ChaCha, a variant of Salsa20. \emph{SASC 2008}.
+\bibitem{rfc8439}
+Y. Nir and A. Langley. \newblock ChaCha20 and Poly1305 for IETF protocols. \emph{RFC 8439}, 2018.
+\bibitem{monocypher}
+L. Vaillant. \newblock Monocypher. \url{https://monocypher.org/}, accessed December 2026.
+\bibitem{aesgcm}
+M. Dworkin. \newblock Galois/Counter Mode (GCM) and GMAC. NIST SP 800-38D, 2007.
+\bibitem{bearssl}
+T. Pornin. \newblock BearSSL. \url{https://bearssl.org/}, accessed December 2026.
+\bibitem{armv6m}
+ARM Limited. \newblock \emph{ARMv6-M Architecture Reference Manual}, ARM DDI 0419.
+\bibitem{rp2040}
+Raspberry Pi Ltd. \newblock \emph{RP2040 Datasheet}, Chapter~2.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Physical RP2040 v0.3.0 opening measurements}
+% BEGIN RP2040 V030
+\subsection{Small-code-size packet image}
+Each row combines one XIP and one SRAM record. Cold and Avg are
+the XIP cold minimum and integer average in cycles. Common gives
+the warm XIP minimum and average as well as both SRAM minima and
+averages. All six values coincide at the recorded precision.
+The last two columns give total RAM for XIP and SRAM placement.
+Lengths, stack, workspace and RAM totals are bytes. Rates use the
+warm minimum. Work and private denote \work{} and \priv{}.
+\subsubsection*{\code{normal} (8 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 18,698 & 18,698 & 5,093 & 0.00 & 156 & 0 & 204 & 4,008 \\
+0 & work & 19,342 & 19,342 & 5,125 & 0.00 & 164 & 0 & 212 & 4,016 \\
+0 & private & 19,974 & 19,974 & 5,149 & 0.00 & 164 & 0 & 212 & 4,016 \\
+\addlinespace
+8 & open & 24,564 & 24,564 & 8,590 & 0.12 & 156 & 0 & 204 & 4,008 \\
+8 & work & 23,592 & 23,592 & 5,706 & 0.18 & 164 & 8 & 220 & 4,024 \\
+8 & private & 22,630 & 22,630 & 5,594 & 0.18 & 164 & 0 & 212 & 4,016 \\
+\addlinespace
+64 & open & 31,148 & 31,148 & 14,166 & 0.56 & 156 & 0 & 204 & 4,008 \\
+64 & work & 27,566 & 27,566 & 8,720 & 0.92 & 164 & 64 & 276 & 4,080 \\
+64 & private & 26,170 & 26,170 & 8,278 & 0.97 & 164 & 0 & 212 & 4,016 \\
+\addlinespace
+1,024 & open & 119,138 & 119,138 & 102,156 & 1.25 & 156 & 0 & 204 & 4,008 \\
+1,024 & work & 76,346 & 76,346 & 57,500 & 2.23 & 164 & 1,024 & 1,236 & 5,040 \\
+1,024 & private & 70,390 & 70,390 & 52,498 & 2.44 & 164 & 0 & 212 & 4,016 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+\subsubsection*{\xs{} (12 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 20,890 & 21,143 & 7,085 & 0.00 & 156 & 0 & 204 & 4,008 \\
+0 & work & 21,534 & 21,534 & 7,117 & 0.00 & 164 & 0 & 212 & 4,016 \\
+0 & private & 22,166 & 22,166 & 7,141 & 0.00 & 164 & 0 & 212 & 4,016 \\
+\addlinespace
+8 & open & 28,084 & 28,084 & 11,910 & 0.08 & 156 & 0 & 204 & 4,008 \\
+8 & work & 25,784 & 25,784 & 7,698 & 0.13 & 164 & 8 & 220 & 4,024 \\
+8 & private & 24,822 & 24,822 & 7,586 & 0.13 & 164 & 0 & 212 & 4,016 \\
+\addlinespace
+64 & open & 37,324 & 37,324 & 20,142 & 0.40 & 156 & 0 & 204 & 4,008 \\
+64 & work & 31,086 & 31,086 & 12,040 & 0.66 & 164 & 64 & 276 & 4,080 \\
+64 & private & 29,690 & 29,690 & 11,598 & 0.69 & 164 & 0 & 212 & 4,016 \\
+\addlinespace
+1,024 & open & 165,154 & 165,154 & 147,972 & 0.87 & 156 & 0 & 204 & 4,008 \\
+1,024 & work & 99,786 & 99,786 & 80,740 & 1.59 & 164 & 1,024 & 1,236 & 5,040 \\
+1,024 & private & 93,830 & 93,830 & 75,738 & 1.69 & 164 & 0 & 212 & 4,016 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+\clearpage
+\subsection{Large-code-size packet image}
+Each row combines one XIP and one SRAM record. Cold and Avg are
+the XIP cold minimum and integer average in cycles. Common gives
+the warm XIP minimum and average as well as both SRAM minima and
+averages. All six values coincide at the recorded precision.
+The last two columns give total RAM for XIP and SRAM placement.
+Lengths, stack, workspace and RAM totals are bytes. Rates use the
+warm minimum. Work and private denote \work{} and \priv{}.
+\subsubsection*{\code{normal} (8 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 33,148 & 33,401 & 3,750 & 0.00 & 160 & 0 & 208 & 6,548 \\
+0 & work & 33,788 & 33,788 & 3,784 & 0.00 & 168 & 0 & 216 & 6,556 \\
+0 & private & 34,995 & 34,995 & 3,829 & 0.00 & 168 & 0 & 216 & 6,556 \\
+\addlinespace
+8 & open & 38,238 & 38,238 & 6,278 & 0.16 & 160 & 0 & 208 & 6,548 \\
+8 & work & 38,470 & 38,470 & 4,185 & 0.24 & 168 & 8 & 224 & 6,564 \\
+8 & private & 37,200 & 37,200 & 4,069 & 0.25 & 168 & 0 & 216 & 6,556 \\
+\addlinespace
+64 & open & 43,894 & 43,894 & 10,562 & 0.76 & 160 & 0 & 208 & 6,548 \\
+64 & work & 41,990 & 41,990 & 6,442 & 1.24 & 168 & 64 & 280 & 6,620 \\
+64 & private & 40,592 & 40,592 & 6,247 & 1.28 & 168 & 0 & 216 & 6,556 \\
+\addlinespace
+1,024 & open & 110,344 & 110,344 & 77,012 & 1.66 & 160 & 0 & 208 & 6,548 \\
+1,024 & work & 76,790 & 76,790 & 41,242 & 3.10 & 168 & 1,024 & 1,240 & 7,580 \\
+1,024 & private & 73,952 & 73,952 & 39,607 & 3.23 & 168 & 0 & 216 & 6,556 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+\subsubsection*{\xs{} (12 rounds)}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.17}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+Bytes & Path & Cold & Avg & Common & MB/s & Stack & Work & XIP & SRAM\\
+\midrule
+0 & open & 45,845 & 46,041 & 5,426 & 0.00 & 160 & 0 & 208 & 6,548 \\
+0 & work & 46,484 & 46,484 & 5,460 & 0.00 & 168 & 0 & 216 & 6,556 \\
+0 & private & 47,695 & 47,695 & 5,505 & 0.00 & 168 & 0 & 216 & 6,556 \\
+\addlinespace
+8 & open & 52,054 & 52,054 & 9,071 & 0.11 & 160 & 0 & 208 & 6,548 \\
+8 & work & 51,166 & 51,166 & 5,861 & 0.17 & 168 & 8 & 224 & 6,564 \\
+8 & private & 49,899 & 49,899 & 5,745 & 0.17 & 168 & 0 & 216 & 6,556 \\
+\addlinespace
+64 & open & 59,946 & 59,946 & 15,591 & 0.51 & 160 & 0 & 208 & 6,548 \\
+64 & work & 55,804 & 55,804 & 9,236 & 0.87 & 168 & 64 & 280 & 6,620 \\
+64 & private & 54,409 & 54,409 & 9,041 & 0.88 & 168 & 0 & 216 & 6,556 \\
+\addlinespace
+1,024 & open & 159,936 & 159,936 & 115,581 & 1.11 & 160 & 0 & 208 & 6,548 \\
+1,024 & work & 107,374 & 107,374 & 60,806 & 2.11 & 168 & 1,024 & 1,240 & 7,580 \\
+1,024 & private & 104,540 & 104,540 & 59,171 & 2.16 & 168 & 0 & 216 & 6,556 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+% END RP2040 V030
+
+\end{document}
