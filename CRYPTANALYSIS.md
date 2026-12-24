@@ -2,6 +2,8 @@
 
 [Specification](SPEC.md) · [Build and measurement guide](README.md) · [License](LICENSE)
 
+**v0.3.0:** see [section 8](#8-v030-routing-final-and-initialization-experiments) for the routing, final and initialization experiments behind the v0.3.0 parameters. Sections 1–7 cover v0.1.0 and v0.2.0.
+
 Experiment 159 evaluates the algebraic degree, differential and parity
 diffusion, and wordwise boomerang behavior of the eight-round `map119`
 permutation used in PLAQUE-256 `v0.1.0`. The same 696-byte Thumb-1 core
@@ -188,3 +190,133 @@ for methods and full tables.
   exceeding the 168-byte budget by 8 bytes with that compiler. The
   bound is toolchain-sensitive and should be re-verified per
   deployment compiler.
+
+## 8. v0.3.0 routing, final and initialization experiments
+
+This section summarizes the committed results of
+[`cryptanalysis/v03_routing/HANDOFF_REPORT_2026-12-23.md`](cryptanalysis/v03_routing/HANDOFF_REPORT_2026-12-23.md)
+(cited as §n below), which gives every command, seed, commit and log. The
+raw logs under `cryptanalysis/v03_routing/logs/` were removed from the
+release tree; they remain in the git history at commit `d3470bc`. The
+experiments use the project's own GPU and CPU harnesses on the raw
+permutation or the v0.3 initialization pipeline. They are statistical
+tests at the stated sample sizes. **They are not a security proof, do not
+establish a security margin and do not replace independent review.**
+Sections 1–7 above concern v0.1.0 and v0.2.0 and still describe those
+formats.
+
+### 8.1 Phase 1: routing `g2_best`
+
+The owner locked the v0.3.0 routing on 2026-12-23 (§15):
+`ORDER = (7,2,8,13,11,14,4,1,15,10,0,5,3,6,12,9)`. The report itself
+gives raw criterion inputs only and takes no gate decision (§10).
+Boomerang aggregates count wordwise returns over 16 × 16 (wd, wn)
+difference pairs; the ideal aggregate at `N = 2e7` is about 19.1 (§4).
+
+| Input | `g2_best` | Source |
+|---|---|---|
+| P1: r5, `N = 2e7`, MSB aggregate, seeds 201 / 202 / 203 | 13 / 18 / 22 | §4 (T5) |
+| P1: r5, `N = 2e7`, random-bit aggregate | 21 / 19 / 19 | §4 |
+| P2: PractRand 0.96, r4, 4 GiB (new koe164 `perm` stream definition) | 2 × "unusual" (256 and 512 MiB), no anomaly at 1–4 GiB; the control routing failed at 256 MiB | §13 |
+| P3: r4 / r5 mean output weight; MSB words | 256.0009 / 256.0014; 6 / 0 | §9 |
+| P4: clusters of ≥ 8 words, r5, `N = 2e7` | 0 / 0 / 0 | §4 |
+| P5: anchors | pass with the new repository anchor (§1.1.3) | §3 |
+| J1: r4 MSB median / random-bit median | 474 / 65 | §4 |
+| J2: clusters of ≥ 8 words, r4, MSB and random bit | 0 / 0 / 0 and 0 / 0 / 0 | §4 |
+| J3: orbit max/min of medians, original constants, `N = 2e6` | 3.0 | §5 (T1) |
+| J3 (restricted): one member × 8 constant cases, max/min; ≥ 8 clusters | 1.47; 0 | §12 |
+
+J3 was run only partly: the whole orbit with the original constants and
+all eight constant cases for a single member (§10).
+
+**Pre-registered T3 test `i2 = 0` (H1–H3, §14).** The hypotheses and
+decision rules were committed before any run (commit 61d0363); runs used
+r4, MSB, seeds 401–403.
+
+| Hypothesis | Result | Decision |
+|---|---|---|
+| H1: ≥ 95 % of new ≥ 8-word clusters have `i2 = 0` | g4 114/114, cand1 118/118 (100 %) | SUPPORTED |
+| H2: conditioned / unconditioned cluster rate 16–64, 0 clusters with `i2 ≠ 0` | ratios 31.4 (g4) and 33.9 (cand1); 0 clusters with `i2 ≠ 0` | SUPPORTED |
+| H3: `g2_best` has 0 clusters on every seed, conditioned on `i2 = 0` | 0 / 0 / 0 | SUPPORTED |
+
+Not pre-registered: conditioning on `i2 = 0` raises the `g2_best`
+aggregate to 827–874 (ideal about 1.9) with 108–123 four-word quartets
+per seed. The report records this as an observation, not a tested
+hypothesis.
+
+### 8.2 Phase 2: final permutation and the 256-bit tag
+
+F1 (zero returns, `N = 2^32` per difference, seed 501) and F2 (bit bias,
+`N = 1e8`, seed 511) measure differences in the tag words `w8..w15` of
+the raw permutation after a one-bit difference in the rate words
+`w0..w7`; the key cancels (§16). The rules were committed before any run
+(commit 9b62fea). `k = 1..7` are prefixes of `map119_8` (rounds
+`r = 7..8−k`), not `map119_k`.
+
+| Routing | R_noise (monotone / non-monotone) | Exact confirmation (F1 seed 503, F2 seed 513) | Option A (memo 4.2) |
+|---|---|---|---|
+| `g2_best` | 4 / 4 | `map119_4`: 0 F1 cells ≥ 12, 0 F2 bits over 5.5σ; CONFIRMED | not refuted |
+| current (v0.2 routing, control) | 5 / 5 | `map119_5`: 0 / 0; CONFIRMED | not refuted |
+
+Exact `map119_8` (option A) and `map119_12` (option C) are in the noise
+for both routings. "Not refuted" is not evidence for option A, and
+R_noise is the noise boundary of these two tests with the chosen
+differences, not a security margin. Option D, Hamming-weight-2
+differences and `k = 9..11` were not run. v0.3.0 uses option A, a single
+`step(0x76)`, by owner decision.
+
+### 8.3 Phase 3: initialization ablation
+
+K1 nonce cubes (seed 601), K2 nonce differentials (`N = 1e7`, seed 611)
+and diagnostic K3 related-key differences (`N = 1e7`, seed 621) were run
+for 61 configurations per routing (§17, rules committed in 00cf8ed).
+Initialization `a` is the number of rounds in `step(0x71)`; `b` is the
+number of rounds in `step(0x74)`.
+
+| Gate (evaluated on `g2_best`) | Result | Consequence for v0.3.0 |
+|---|---|---|
+| 4.3 combined initialization (V0, b = 8, a = 2..8) | PASS | single `step(0x71)` (tested for a = 2..8; a = 12 was not run) |
+| 4.4 pre-mix (V0 vs. V1) | difference at a = 1, b = 2 | pre-mix kept |
+| 4.5 zero words (V0 vs. NUMS words V2) | ablation part FAIL (one degradation at a = 2, b = 1); cycle cost not run | zero words (V0) kept |
+
+- **Noise boundary.** For `g2_best` every variant is in the noise in all
+  K1 and K2 tests when `a + b ≥ 4`. The control routing needs
+  `a + b ≥ 5`.
+- **Fragility.** The 4.4 and 4.5 outcomes for `g2_best` each rest on a
+  single cube in the region `a + b = 3`: 91 zero-sum bits against a lower
+  limit of 92 for 4.4, and 88 for 4.5. In the same configurations V0 is
+  already outside the noise on random cube positions, and K2 is outside
+  the noise for every variant. The outcomes follow the pre-registered
+  rules and were not changed.
+- **K3** is diagnostic only. `g2_best` is outside the noise only when
+  `a + b ≤ 3`, the control routing when `a + b ≤ 4`.
+
+### 8.4 Word-level MILP lower bound {0, M, G}
+
+The corrected three-class model (commit faea226, §18) tracks words as 0
+(no difference), M (`0x80000000`) or G (any other difference). It reports
+active non-MSB rows (`rows`) and word cancellations (`cancels`). The
+numbers are exact **only within this word-level abstraction**. Bit-level
+conditions inside G are relaxed, cancellations carry no bit cost or
+probability, and no bit-level claim is made. The run used HiGHS with a
+120 s limit per call; all 48 calls ended OPT or INFEAS. It is
+deterministic and uses no seed.
+
+| R | `g2_best` gen(A) | `g2_best` fin(A) | `g2_best` fin(B) | current fin(B) |
+|--:|--:|--:|--:|--:|
+| 2 | 1 | INFEAS | 1 + 1c | 2 + 1c |
+| 4 | 8 | INFEAS | 3 + 4c | 10 + 4c |
+| 8 | 24 | INFEAS | 24 + 4c | 22 + 5c |
+
+- **fin modes.** fin restricts the input difference to `w0..w7` and
+  requires zero difference in `w8..w15` at input and output. In mode A
+  cancellations are forbidden; in mode B they are allowed and minimized
+  first.
+- **fin(A)** is infeasible for both routings at every R = 2..8.
+- **fin(B) at R = 8.** `g2_best` needs 24 rows and 4 cancellations, all
+  in the last round.
+- **gen(A)** is 0, 1, 4, 8, 12, 16, 20 and 24 for R = 1..8 for both
+  routings.
+- **Full table and paths.** §18 has the full R = 1..8 table and both
+  R = 8 paths.
+- **Not run.** A bit-level probability model was not run.

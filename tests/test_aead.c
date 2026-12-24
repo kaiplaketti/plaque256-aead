@@ -21,7 +21,7 @@ static int filled(const void *p, size_t n, byte b) {
 }
 
 static void exercise(unsigned n, unsigned an, unsigned offset) {
-    byte keys[36], ivs[16], ads[72], pts[1030], cts[1030], dst[1030], scratch[1030], tags[20];
+    byte keys[36], ivs[16], ads[72], pts[1030], cts[1030], dst[1030], scratch[1030], tags[36];
     byte *k = keys + offset, *iv = ivs + offset, *ad = ads + offset, *pt = pts + offset;
     byte *ct = cts + offset, *d = dst + offset, *w = scratch + offset, *t = tags + offset;
     for (unsigned i = 0; i < 32; ++i)
@@ -57,9 +57,9 @@ static void exercise(unsigned n, unsigned an, unsigned offset) {
 
     /* Exact in-place operation. */
     memcpy(d, pt, n);
-    byte tag2[16];
+    byte tag2[32];
     CHECK(j7_seal(&enc, iv, ad, an, d, n, d, tag2) == 0 && !memcmp(d, ct, n) &&
-          !memcmp(t, tag2, 16));
+          !memcmp(t, tag2, 32));
     CHECK(j7_open_private(&dec, iv, ad, an, d, n, d, t) == 0 && !memcmp(d, pt, n));
     memcpy(d, ct, n);
     CHECK(j7_open_work(&dec, iv, ad, an, d, n, d, t, w, n) == 0 && !memcmp(d, pt, n));
@@ -86,6 +86,9 @@ static void exercise(unsigned n, unsigned an, unsigned offset) {
     iv[7] ^= 1;
     CHECK(j7_open(&dec, iv, ad, an, ct, n, d, t) == -1);
     iv[7] ^= 1;
+    t[31 - offset * 5] ^= 0x80;
+    CHECK(j7_open(&dec, iv, ad, an, ct, n, d, t) == -1);
+    t[31 - offset * 5] ^= 0x80;
     t[offset * 5] ^= 1;
     memset(d, 0x55, n);
     memset(w, 0x55, n);
@@ -106,8 +109,8 @@ static void exercise(unsigned n, unsigned an, unsigned offset) {
 static void test_overlap(void) {
     static const int shifts[] = {1, 8, -8};
     enum { N = 32 };
-    byte key[32] = {0}, iv[12] = {0}, ad[16] = {0}, tag[16], work[N];
-    byte buf[N + 16], before[sizeof buf], original_tag[16];
+    byte key[32] = {0}, iv[12] = {0}, ad[16] = {0}, tag[32], work[N];
+    byte buf[N + 16], before[sizeof buf], original_tag[32];
     byte *src = buf + 8;
     plaque256_ctx ctx;
     CHECK(plaque256_init(&ctx, key, 0) == 0);
@@ -159,7 +162,7 @@ int main(void) {
                 ++tests;
             }
     plaque256_ctx ctx;
-    byte k[32] = {0}, iv[12] = {0}, t[16], d[4] = {0};
+    byte k[32] = {0}, iv[12] = {0}, t[32], d[4] = {0};
     CHECK(plaque256_init(NULL, k, 0) == -2 && plaque256_init(&ctx, NULL, 0) == -2);
     CHECK(plaque256_init(&ctx, k, PLAQUE256_MAX_USED + 1) == -2);
     CHECK(plaque256_init(&ctx, k, PLAQUE256_MAX_USED - 2) == 0);

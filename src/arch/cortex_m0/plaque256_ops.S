@@ -1,7 +1,7 @@
 @ SPDX-License-Identifier: MIT
 @ ARMv6-M, little endian. Only the internal state and context key are
 @ guaranteed word aligned. A caller-supplied nonce can have any alignment.
-@ Adapted from main for the V2 profiles.
+@ Adapted from main for the V2 profiles. v0.3 domain literals PLQ3-n08 / PLQ3-x12.
 .syntax unified
 .cpu cortex-m0
 .thumb
@@ -124,33 +124,36 @@ plaque_block:
     push {r4-r7}
     cmp r3,#0
     bne .Ldecrypt
-    .macro group dec
-    ldmia r0!,{r3-r6}
-    subs r0,#16
-    .set ix,0
-    .irp w,r3,r4,r5,r6
-        ldr r7,[r1,#ix]
-        eors \w,r7
-        .if \dec
-            str r7,[r0,#ix]
-        .endif
-        .set ix,ix+4
-    .endr
-    .if \dec
-        adds r0,#16
-    .else
+    @ Encrypt: ct = pt XOR S, written to the state and the output.
+    .rept 2
+        ldmia r1!,{r3-r6}
+        .set ix,0
+        .irp w,r3,r4,r5,r6
+            ldr r7,[r0,#ix]
+            eors \w,r7
+            .set ix,ix+4
+        .endr
         stmia r0!,{r3-r6}
-    .endif
-    stmia r2!,{r3-r6}
-    .endm
-    group 0
-    adds r1,#16
-    group 0
+        stmia r2!,{r3-r6}
+    .endr
     b .Lend_block
 .Ldecrypt:
-    group 1
-    adds r1,#16
-    group 1
+    @ Decrypt: pt = ct XOR S to the output, ct into the state.
+    .irp off,0,16
+        ldmia r0!,{r3-r6}
+        subs r0,#16
+        .set ix,0
+        .irp w,r3,r4,r5,r6
+            ldr r7,[r1,#(\off+ix)]
+            eors \w,r7
+            str r7,[r0,#ix]
+            .set ix,ix+4
+        .endr
+        .if \off == 0
+            adds r0,#16
+        .endif
+        stmia r2!,{r3-r6}
+    .endr
 .Lend_block:
     pop {r4-r7}
     bx lr
@@ -167,10 +170,10 @@ plaque_seed:
     movs r7,#13
     cmp r3,#12
     beq .Lextra
-    ldr r3,=0x33762d37
+    ldr r3,=0x38306e2d          @ "-n08"
     b .Lfirst
 .Lextra:
-    ldr r3,=0x33782d37
+    ldr r3,=0x3231782d          @ "-x12"
 .Lfirst:
     mov ip,r3
     ldmia r1!,{r3-r6}
@@ -181,7 +184,7 @@ plaque_seed:
     .endr
     add r4,ip
     mov ip,r1
-    ldr r1,=0x3730374a
+    ldr r1,=0x33514c50          @ "PLQ3"
     adds r3,r3,r1
     subs r0,#48
     stmia r0!,{r3-r6}

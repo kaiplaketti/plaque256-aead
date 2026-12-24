@@ -1,6 +1,7 @@
-/* SUPERCOP / eBAEAD wrapper for PLAQUE-256 v0.2.0, normal profile
- * (8-round map119, domain J7077). Self-contained: compile every .c file in
- * this directory, e.g. gcc -O3 -march=native *.c with the SUPERCOP driver. */
+/* SUPERCOP / eBAEAD wrapper for PLAQUE-256 v0.3.0, normal profile
+ * (8-round countdown map119, g2_best routing, domain PLQ3-n08, 32-byte tag).
+ * Self-contained: compile every .c file in this directory, e.g.
+ * gcc -O3 -march=native *.c with the SUPERCOP driver. */
 #include "api.h"
 #include "plaque256.h"
 

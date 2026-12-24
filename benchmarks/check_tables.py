@@ -171,7 +171,8 @@ def check_sweep():
             raise ValueError(f"Crossover table mismatch for {op}")
     for name in ("Compact8", "Fast8", "Compact12", "Fast12", "Ascon128", "ChaChaPoly", "AES256GCM"):
         label = {"Ascon128": "Ascon-AEAD128", "ChaChaPoly": "ChaCha20-Poly1305",
-                 "AES256GCM": "AES-256-GCM"}.get(name, name.replace("8", " / 8").replace("12", " / 12"))
+                 "AES256GCM": "AES-256-GCM"}.get(name, name.replace("Compact", "Small image")
+                 .replace("Fast", "Large image").replace("8", " / 8").replace("12", " / 12"))
         for cache in ("cold", "warm"):
             panel = tex.split(r"\textbf{" + cache.title() + " XIP}", 1)[1].split(r"\bottomrule", 1)[0]
             cells = [f"{int(base[name, op, n][cache + '_min']):,}"

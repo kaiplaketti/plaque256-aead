@@ -17,8 +17,9 @@ M0FLAGS := -Iinclude $(WARN) -Os -mcpu=cortex-m0 -mthumb -ffreestanding \
            -frename-registers -fno-tree-loop-distribute-patterns -fno-move-loop-invariants
 SAN := -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined \
        -fno-sanitize-recover=all -fno-pie -no-pie
-LWC := vectors/LWC_AEAD_KAT_256_96_v020_normal.txt
-FIX := vectors/LWC_AEAD_KAT_256_96_v020_extra_safe.txt
+LWC := vectors/LWC_AEAD_KAT_256_96_v030_normal.txt
+FIX := vectors/LWC_AEAD_KAT_256_96_v030_extra_safe.txt
+WYC := vectors/wycheproof_plaque256_v030.json
 
 .PHONY: all test check-python normal portable sanitize m0 measured pico clean
 all: build/libplaque256.a
@@ -46,12 +47,13 @@ define run_suite
 	build/$(1)_aead
 	build/$(1)_kat $(LWC) 1089 8
 	build/$(1)_kat $(FIX) 1089 12
+	build/$(1)_wycheproof $(WYC) 20
 endef
-normal: build/test_aead build/test_kat
+normal: build/test_aead build/test_kat build/test_wycheproof
 	$(call run_suite,test)
-portable: build/portable_aead build/portable_kat
+portable: build/portable_aead build/portable_kat build/portable_wycheproof
 	$(call run_suite,portable)
-sanitize: build/san_aead build/san_kat
+sanitize: build/san_aead build/san_kat build/san_wycheproof
 	$(call run_suite,san)
 test: check-python normal portable sanitize
 
@@ -106,12 +108,12 @@ clean:
 	$(RM) -r build
 
 SUPERCOP := supercop/crypto_aead
-build/sup_%: tests/test_supercop.c $(SUPERCOP)/plaque256v20%/ref/encrypt.c $(SUPERCOP)/plaque256v20%/ref/plaque256.c $(SUPERCOP)/plaque256v20%/ref/plaque256_perm.c $(SUPERCOP)/plaque256v20%/ref/plaque256.h $(SUPERCOP)/plaque256v20%/ref/api.h | build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(SAN) -I$(SUPERCOP)/plaque256v20$*/ref $< $(SUPERCOP)/plaque256v20$*/ref/encrypt.c $(SUPERCOP)/plaque256v20$*/ref/plaque256.c $(SUPERCOP)/plaque256v20$*/ref/plaque256_perm.c $(LDFLAGS) -o $@
+build/sup_%: tests/test_supercop.c $(SUPERCOP)/plaque256v30%/ref/encrypt.c $(SUPERCOP)/plaque256v30%/ref/plaque256.c $(SUPERCOP)/plaque256v30%/ref/plaque256_perm.c $(SUPERCOP)/plaque256v30%/ref/plaque256.h $(SUPERCOP)/plaque256v30%/ref/api.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(SAN) -I$(SUPERCOP)/plaque256v30$*/ref $< $(SUPERCOP)/plaque256v30$*/ref/encrypt.c $(SUPERCOP)/plaque256v30$*/ref/plaque256.c $(SUPERCOP)/plaque256v30$*/ref/plaque256_perm.c $(LDFLAGS) -o $@
 .PHONY: supercop
 supercop: build/sup_normal build/sup_extrasafe
-	build/sup_normal vectors/LWC_AEAD_KAT_256_96_v020_normal.txt 1089
-	build/sup_extrasafe vectors/LWC_AEAD_KAT_256_96_v020_extra_safe.txt 1089
+	build/sup_normal vectors/LWC_AEAD_KAT_256_96_v030_normal.txt 1089
+	build/sup_extrasafe vectors/LWC_AEAD_KAT_256_96_v030_extra_safe.txt 1089
 
 .PHONY: m0-fast m4 rv32
 m0-fast:

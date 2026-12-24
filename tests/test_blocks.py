@@ -24,7 +24,7 @@ for n in [31,32,33,63,64,65,95,96,97,1023,1024,1025]:
         assert b.call('plaque256_init',CTX,KEY+i,0,0)==0
         args=CTX,IV+i,AD+i,len(ad)
         assert b.call('plaque256_seal',*args,src,n,dst,TAG)==0
-        assert b.read(dst-1,n+2)==b'Z'+ct+b'Z' and b.read(TAG,16)==tag
+        assert b.read(dst-1,n+2)==b'Z'+ct+b'Z' and b.read(TAG,32)==tag
         if src!=dst: b.write(src-1,b'Z'*(n+2))
         assert b.call('plaque256_open',*args,dst,n,src,TAG)==0
         assert b.read(src-1,n+2)==b'Z'+plain+b'Z'

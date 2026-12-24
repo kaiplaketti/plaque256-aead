@@ -1,5 +1,5 @@
 /* One common call convention for the measured images. The caller
-   supplies disjoint, aligned buffers. All tags are 16 bytes, detached. */
+   supplies disjoint, aligned buffers. All tags are 32 bytes, detached. */
 #include "packet.h"
 #define API __attribute__((noinline, used, externally_visible))
 #define ARGS p->iv, p->aad, p->an, p->src, p->n, p->dst, p->tag

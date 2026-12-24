@@ -13,12 +13,12 @@ extern "C" {
 
 #define PLAQUE256_KEY_BYTES 32u
 #define PLAQUE256_NONCE_BYTES 12u
-#define PLAQUE256_TAG_BYTES 16u
+#define PLAQUE256_TAG_BYTES 32u
 #define PLAQUE256_MAX_USED ((UINT64_C(1) << 50) - 1)
 #define PLAQUE256_VERSION_MAJOR 0
-#define PLAQUE256_VERSION_MINOR 2
+#define PLAQUE256_VERSION_MINOR 3
 #define PLAQUE256_VERSION_PATCH 0
-#define PLAQUE256_VERSION_STRING "0.2.0"
+#define PLAQUE256_VERSION_STRING "0.3.0"
 
 #define PLAQUE256_ROUNDS_NORMAL 8u
 #define PLAQUE256_ROUNDS_EXTRA_SAFE 12u
@@ -81,32 +81,32 @@ void plaque256_forget(plaque256_ctx *ctx);
  * invalid parameters or exhausted quota (discard output). */
 int plaque256_seal(plaque256_ctx *ctx, const uint8_t nonce[12],
                    const uint8_t *ad, uint32_t an, const uint8_t *src, uint32_t n,
-                   uint8_t *dst, uint8_t tag[16]);
+                   uint8_t *dst, uint8_t tag[32]);
 
 /* Default two-pass opening authenticates before writing plaintext. */
 int plaque256_open(plaque256_ctx *ctx, const uint8_t nonce[12],
                    const uint8_t *ad, uint32_t an, const uint8_t *src, uint32_t n,
-                   uint8_t *dst, const uint8_t tag[16]);
+                   uint8_t *dst, const uint8_t tag[32]);
 
 /* One pass. Tentative plaintext is written before the tag check. Keep dst
  * exclusively private, including from DMA, interrupts and other cores. Read
  * only after success. In-place opening uses the default two-pass path. */
 int plaque256_open_private(plaque256_ctx *ctx, const uint8_t nonce[12],
                            const uint8_t *ad, uint32_t an, const uint8_t *src,
-                           uint32_t n, uint8_t *dst, const uint8_t tag[16]);
+                           uint32_t n, uint8_t *dst, const uint8_t tag[32]);
 
 /* Private work[0..n) holds tentative plaintext. Copy to dst only on success.
  * Wipe used work on success and authentication failure. NULL,0 selects open. */
 int plaque256_open_work(plaque256_ctx *ctx, const uint8_t nonce[12],
                         const uint8_t *ad, uint32_t an, const uint8_t *src,
-                        uint32_t n, uint8_t *dst, const uint8_t tag[16],
+                        uint32_t n, uint8_t *dst, const uint8_t tag[32],
                         uint8_t *work, uint32_t capacity);
 
 /* Supply a non-NULL exclusive work buffer, even for n=0. Returns that buffer
  * on success, NULL otherwise. Clear the accepted bytes when finished. */
 uint8_t *plaque256_open_take(plaque256_ctx *ctx, const uint8_t nonce[12],
                              const uint8_t *ad, uint32_t an, const uint8_t *src,
-                             uint32_t n, uint8_t *work, const uint8_t tag[16],
+                             uint32_t n, uint8_t *work, const uint8_t tag[32],
                              uint32_t capacity);
 
 #ifdef __cplusplus

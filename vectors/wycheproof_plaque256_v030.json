@@ -1,0 +1,288 @@
+{
+  "algorithm": "PLAQUE-256",
+  "generatorVersion": "0.3.0",
+  "numberOfTests": 20,
+  "header": [
+    "PLAQUE-256 v0.3 Wycheproof-style AEAD vectors"
+  ],
+  "notes": {
+    "normal": "8-round countdown V2_C profile, domain PLQ3-n08, 256-bit tag",
+    "extra_safe": "12-round countdown V2_C profile, domain PLQ3-x12, 256-bit tag"
+  },
+  "testGroups": [
+    {
+      "profile": "normal",
+      "rounds": 8,
+      "type": "AeadTest",
+      "tests": [
+        {
+          "tcId": 1,
+          "comment": "empty",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "",
+          "ct": "",
+          "tag": "a73e4446c21ab48f2964ab7264673fec2d4e0a0b9ca8b68b677764d57d6b02b3",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 2,
+          "comment": "empty invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "",
+          "ct": "",
+          "tag": "a63e4446c21ab48f2964ab7264673fec2d4e0a0b9ca8b68b677764d57d6b02b3",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 3,
+          "comment": "one-byte message",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "00",
+          "ct": "cb",
+          "tag": "887ce860142869c4eee5e3309719e87ac6c95ab570aa6eafafe7d3348a099f21",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 4,
+          "comment": "one-byte message invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "00",
+          "ct": "cb",
+          "tag": "897ce860142869c4eee5e3309719e87ac6c95ab570aa6eafafe7d3348a099f21",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 5,
+          "comment": "board-sized packet",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f",
+          "msg": "0001020304050607",
+          "ct": "fc4ce838b2cc2793",
+          "tag": "cc543f04ee8021b0a4a495666d950874c1398f5b08ed121784369f76d29a94d9",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 6,
+          "comment": "board-sized packet invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f",
+          "msg": "0001020304050607",
+          "ct": "fc4ce838b2cc2793",
+          "tag": "cd543f04ee8021b0a4a495666d950874c1398f5b08ed121784369f76d29a94d9",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 7,
+          "comment": "one full rate block",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "01836f0157cef8fc08d1147bca067408415262a4643933f8804a3df646ae1dd2",
+          "tag": "9ed67eb79be7e49d9b555d18c35ee4bf43aff9266b23b8f18730f43c918267d0",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 8,
+          "comment": "one full rate block invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "01836f0157cef8fc08d1147bca067408415262a4643933f8804a3df646ae1dd2",
+          "tag": "9fd67eb79be7e49d9b555d18c35ee4bf43aff9266b23b8f18730f43c918267d0",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 9,
+          "comment": "partial trailing block",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "f32a2e28a2fc08a9f4a603d5182f89aade37d80566b76686c697c2725f06c9df",
+          "tag": "b798a4a1a1927b32e98039c7e32aeefacfdaba4ff7dda729cbe8b6dbd12d5480",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 10,
+          "comment": "partial trailing block invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "f32a2e28a2fc08a9f4a603d5182f89aade37d80566b76686c697c2725f06c9df",
+          "tag": "b698a4a1a1927b32e98039c7e32aeefacfdaba4ff7dda729cbe8b6dbd12d5480",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        }
+      ]
+    },
+    {
+      "profile": "extra_safe",
+      "rounds": 12,
+      "type": "AeadTest",
+      "tests": [
+        {
+          "tcId": 11,
+          "comment": "empty",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "",
+          "ct": "",
+          "tag": "84a3c07e462097a8a86e8810e4e352eb730a2fe8b26c23f98d2aa05cb2afb6a7",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 12,
+          "comment": "empty invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "",
+          "ct": "",
+          "tag": "85a3c07e462097a8a86e8810e4e352eb730a2fe8b26c23f98d2aa05cb2afb6a7",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 13,
+          "comment": "one-byte message",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "00",
+          "ct": "09",
+          "tag": "e2ef7fc046c7c99c35e36286f63c8748199299c9053f1d485ab22ecc0415aa90",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 14,
+          "comment": "one-byte message invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "",
+          "msg": "00",
+          "ct": "09",
+          "tag": "e3ef7fc046c7c99c35e36286f63c8748199299c9053f1d485ab22ecc0415aa90",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 15,
+          "comment": "board-sized packet",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f",
+          "msg": "0001020304050607",
+          "ct": "23cd64da5632b4d8",
+          "tag": "8538726a6e20332e151c3a25525ca701db9d3ac7eddd0f2a4d2bc8107b178bcb",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 16,
+          "comment": "board-sized packet invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f",
+          "msg": "0001020304050607",
+          "ct": "23cd64da5632b4d8",
+          "tag": "8438726a6e20332e151c3a25525ca701db9d3ac7eddd0f2a4d2bc8107b178bcb",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 17,
+          "comment": "one full rate block",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "2331736b176fdf5709ab48277627bd166a9ef5730a5abe7977416a5401b02695",
+          "tag": "e8877162445a1f37b1479325f0ad1a87368e90f435d4d50c12d51dcee6ac7df1",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 18,
+          "comment": "one full rate block invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "2331736b176fdf5709ab48277627bd166a9ef5730a5abe7977416a5401b02695",
+          "tag": "e9877162445a1f37b1479325f0ad1a87368e90f435d4d50c12d51dcee6ac7df1",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        },
+        {
+          "tcId": 19,
+          "comment": "partial trailing block",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "431473a7c86425afb8086d7a6af55daf1ce2e04ad2aef3d0729afbcbe029954c",
+          "tag": "7338a3d5d8630f8a563d3e960f7599420a7f02e0ad981903b39e19ab93d12de1",
+          "result": "valid",
+          "flags": []
+        },
+        {
+          "tcId": 20,
+          "comment": "partial trailing block invalid tag",
+          "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "iv": "000102030405060708090a0b",
+          "aad": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e",
+          "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "ct": "431473a7c86425afb8086d7a6af55daf1ce2e04ad2aef3d0729afbcbe029954c",
+          "tag": "7238a3d5d8630f8a563d3e960f7599420a7f02e0ad981903b39e19ab93d12de1",
+          "result": "invalid",
+          "flags": [
+            "ModifiedTag"
+          ]
+        }
+      ]
+    }
+  ]
+}

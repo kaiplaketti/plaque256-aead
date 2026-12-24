@@ -19,3 +19,4 @@ paper/*.toc
 paper/*.fls
 paper/*.fdb_latexmk
 .DS_Store
+/cryptanalysis/v03_routing/cpu_boom

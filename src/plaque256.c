@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * PLAQUE-256 v0.2.0. V2 countdown profiles with the 155C packet format.
+ * PLAQUE-256 v0.3. V2 countdown profiles, single init and final calls, 32-byte tag.
  */
 #include "plaque256.h"
 #include <stddef.h>
@@ -159,16 +159,16 @@ static void count_le(B *s, W value) {
 #ifndef M0_PACKET_OPS
 static NOINLINE void seed(B *s, const B *k, const B *iv, unsigned rounds) {
 #ifdef PORTABLE_WORDS
-    static const B magic_n[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x76, 0x33};
-    static const B magic_x[8] = {0x4a, 0x37, 0x30, 0x37, 0x37, 0x2d, 0x78, 0x33};
+    static const B magic_n[8] = {0x50, 0x4c, 0x51, 0x33, 0x2d, 0x6e, 0x30, 0x38}; /* PLQ3-n08 */
+    static const B magic_x[8] = {0x50, 0x4c, 0x51, 0x33, 0x2d, 0x78, 0x31, 0x32}; /* PLQ3-x12 */
     copy(s, rounds == PLAQUE256_ROUNDS_EXTRA_SAFE ? magic_x : magic_n, 8);
     for (W i = 8; i < 32; ++i)
         s[i] = 0;
     copy(s + 16, iv, 12);
     copy(s + 32, k, 32);
 #else
-    put4(s, 0x3730374au);
-    put4(s + 4, rounds == PLAQUE256_ROUNDS_EXTRA_SAFE ? 0x33782d37u : 0x33762d37u);
+    put4(s, 0x33514c50u); /* "PLQ3" */
+    put4(s + 4, rounds == PLAQUE256_ROUNDS_EXTRA_SAFE ? 0x3231782du : 0x38306e2du); /* "-x12" / "-n08" */
     put4(s + 8, 0);
     put4(s + 12, 0);
     put4(s + 28, 0);
@@ -214,7 +214,6 @@ static INLINE void setup(B *s, const B *k, const B *iv, unsigned rounds) {
     premix(s);
 #endif
     transform(s, 0x71, rounds);
-    transform(s, 0x72, rounds);
     inject(s, k);
 }
 /* Share the aligned and byte AAD paths. Keep map119 outside this frame. */
@@ -348,14 +347,14 @@ static NOINLINE int overlaps(const void *w, W n, const void *p, W size) {
 static INLINE int conflict(const plaque256_ctx *c, const B *iv, const B *a, W an, const B *t,
                            const B *dst, W n) {
     return overlaps(dst, n, c, sizeof(*c)) || overlaps(dst, n, iv, 12) ||
-           overlaps(dst, n, a, an) || overlaps(dst, n, t, 16);
+           overlaps(dst, n, a, an) || overlaps(dst, n, t, PLAQUE256_TAG_BYTES);
 }
 static int work_conflict(const plaque256_ctx *c, const B *iv, const B *a, W an, const B *s, W n,
                          const B *t, const B *work, W capacity) {
     return capacity < n || overlaps(work, n, s, n) || conflict(c, iv, a, an, t, work, n);
 }
 
-/* Compare all 16 bytes, even after a mismatch. */
+/* Compare all 32 tag bytes, S[32:64] XOR K[0:32], even after a mismatch. */
 static int plaque256_finish(const B *s, const B *k, B *tag, const B *expected) {
     if (expected) {
         W diff = 0;
@@ -363,22 +362,22 @@ static int plaque256_finish(const B *s, const B *k, B *tag, const B *expected) {
         if (!((uintptr_t)expected & 3u)) {
             typedef W tag_word __attribute__((may_alias));
             const volatile tag_word *tw = (const volatile tag_word *)expected;
-            for (W i = 0; i < 16; i += 4)
+            for (W i = 0; i < PLAQUE256_TAG_BYTES; i += 4)
                 diff |= get4(s + 32 + i) ^ get4(k + i) ^ tw[i / 4];
         } else
 #endif
-            for (W i = 0; i < 16; ++i)
+            for (W i = 0; i < PLAQUE256_TAG_BYTES; ++i)
                 diff |= (W)(s[i + 32] ^ k[i] ^ ((const volatile B *)expected)[i]);
 
         return diff ? -1 : 0;
     }
 #ifndef PORTABLE_WORDS
     if (!((uintptr_t)tag & 3u)) {
-        for (W i = 0; i < 16; i += 4)
+        for (W i = 0; i < PLAQUE256_TAG_BYTES; i += 4)
             put4(tag + i, get4(s + 32 + i) ^ get4(k + i));
     } else
 #endif
-        for (W i = 0; i < 16; ++i)
+        for (W i = 0; i < PLAQUE256_TAG_BYTES; ++i)
             tag[i] = s[i + 32] ^ k[i];
 
     return 0;
@@ -420,7 +419,6 @@ static INLINE int generic(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
     count_le(s + 32, an);
     count_le(s + 40, n);
     transform(s, 0x76, rounds);
-    transform(s, 0x77, rounds);
     int rc = plaque256_finish(s, k, tag, expected);
     if (verify_first) {
         B *rate = (B *)saved;
@@ -465,7 +463,6 @@ static INLINE int generic(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
         count_le(s + 32, an);
         count_le(s + 40, n);
         transform(s, 0x76, rounds);
-        transform(s, 0x77, rounds);
         rc = plaque256_finish(s, k, tag, expected);
         if (!verify_first || rc || !n)
             break;
@@ -505,11 +502,11 @@ static INLINE int process(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
     return rc;
 }
 int plaque256_seal(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
-                   B t[16]) {
+                   B t[32]) {
     return process(c, iv, a, an, s, n, d, t, NULL, NULL, 0);
 }
 int plaque256_open_work(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
-                        const B t[16], B *work, W capacity) {
+                        const B t[32], B *work, W capacity) {
     /* Keep fallback verification in this frame, including in-place calls. */
     if (!work && capacity)
         return -2;
@@ -519,7 +516,7 @@ int plaque256_open_work(plaque256_ctx *c, const B iv[12], const B *a, W an, cons
 }
 #ifndef PLAQUE256_THUMB_TAKE
 B *plaque256_open_take(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *work,
-                       const B t[16], W capacity) {
+                       const B t[32], W capacity) {
     /* Take must reject exact aliasing too. Private checks partial overlap
        and all metadata before writing tentative bytes to work. */
     if (!work || capacity < n || (n && work == s))
@@ -528,12 +525,12 @@ B *plaque256_open_take(plaque256_ctx *c, const B iv[12], const B *a, W an, const
 }
 #endif
 int plaque256_open(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n, B *d,
-                   const B t[16]) {
+                   const B t[32]) {
     return process(c, iv, a, an, s, n, d, NULL, t, NULL, 1);
 }
 
 int plaque256_open_private(plaque256_ctx *c, const B iv[12], const B *a, W an, const B *s, W n,
-                           B *d, const B t[16]) {
+                           B *d, const B t[32]) {
     if (n && d && conflict(c, iv, a, an, t, d, n))
         return -2;
     /* Exact aliases require verification first, without a nested open frame. */
