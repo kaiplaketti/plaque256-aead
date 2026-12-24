@@ -238,8 +238,9 @@ a 32-byte tag. Only the row update and the \code{PLQ4} domain literals
 differ from v0.3.0.}{packet}
 
 \subsection{Generic capacity bound}
-The capacity is $c=256$ bits. For a duplex built on an ideal
-permutation, generic attacks on the inner state are bounded by the
+The capacity is $c=256$ bits. For a nonce-respecting duplex built on an
+ideal permutation~\cite{bertoni2011duplex}, generic attacks on the inner
+state are bounded by the
 birthday bound of about $2^{c/2}=2^{128}$ permutation calls, so the
 generic collision resistance of the inner state is about 128 bits,
 alongside a 256-bit key. This is a generic statement about an ideal
@@ -262,8 +263,9 @@ row relation one round back recovers 64 bits in all 10,000 trials; the
 XOR $a$-update gives all 32 bits per relation.
 \item \emph{Four-round initialization distinguisher.} The nonce-bit pair
 (63, 95), i.e.\ the MSBs of nonce bytes 7 and 11, gives output relations
-on $w_1\oplus w_7$ and $w_9\oplus w_{15}$ in all $10^5$ pairs (192 cells
-over the Bonferroni-corrected Poisson threshold).
+on $w_1\oplus w_7$ and $w_9\oplus w_{15}$ in all $10^5$ sampled pairs
+for that nonce-bit pair (192 cells over the Bonferroni-corrected
+Poisson threshold).
 \item \emph{Six-round impossible differentials.} A conservative word-class
 model found 228 contradictions with probability-one propagation items at
 $t=3,4$; every contradiction held in $10^5$ forward and $10^5$ backward
@@ -319,9 +321,13 @@ and 61,283 vs.\ 62,403 at 1,024 bytes; Fast normal 4,918 vs.\ 4,966 and
 52,312 vs.\ 52,872; 1,606 vs.\ 1,638 and 1,368 vs.\ 1,384 modelled cycles
 per 8-round permutation (Compact and Fast); images 3,884 vs.\ 3,892 and
 6,360 vs.\ 6,392 bytes. The final Large image, built after register
-clearing was added to the shared packet routines, is 6,404 bytes and
-140 cycles slower at 1,024 bytes than the selection-phase image; the
-cause of this difference was not measured separately. The final Small
+clearing (\code{r1..r3}, \code{ip}) was added to the helper routines in
+\code{src/arch/cortex\_m0/plaque256\_ops.S} and \code{plaque256\_take.s},
+is 6,404 bytes and 140 cycles slower at 1,024 bytes than the
+selection-phase image (matching the 4-cycle return clearing across 32
+\code{plaque\_block} calls plus 12 cycles in \code{plaque\_seed},
+\code{plaque\_inject} and \code{plaque\_wipe64}, and matching the
+$+12$-cycle difference at 0 bytes: 4,918 $\to$ 4,930). The final Small
 image matches the selection-phase figures.
 
 \section{Implementation and API contract}
@@ -576,10 +582,10 @@ and the readings of PractRand, which is not a criterion.
 Test & Criterion & \code{V04\_Y2} & v0.3.0 row & \code{V04\_Y1}\\
 \midrule
 Bijectivity ($10^5$ rows, $10^5$ states, targeted) & 0 mismatches & pass & pass & pass\\
-2R peel, tag and keystream & bit $>0.5225$ & pass$^\ast$ & \textbf{FAIL} (64 bits) & pass$^\ast$\\
-4R init, 4,560 nonce pairs $\times 10^5$ & Poisson vs.\ $2^{-20}$ & pass (9 hits) & \textbf{FAIL} (192 cells) & pass (15)\\
+2R peel, tag and keystream & bit $>0.5225^{\ddagger}$ & pass$^\ast$ & \textbf{FAIL} (64 bits) & pass$^\ast$\\
+4R init, 4,560 nonce pairs $\times 10^5$ & Poisson$^{\S}$ & pass (9 hits) & \textbf{FAIL} (192 cells) & pass (15)\\
 6R impossible differentials & contradiction & pass (0) & \textbf{FAIL} (228) & pass (0)\\
-8R inside-out cubes, max $|z|$ & see report & pass, 3.01 & pass, 2.74 & pass, 3.18\\
+8R inside-out cubes (8$\times$2, $d=20$), max $|z|$ & $|z|\le 5.0$ & pass, 3.01 & pass, 2.74 & pass, 3.18\\
 \code{sac3}, max $|z|$ (post-hoc criterion) & $|z|\le 5.6$ & pass, 4.66 & \textbf{FAIL}, 256.00 & \textbf{FAIL}, 237.01\\
 \code{dl4r} M1, max $|z|$ (reporting) & $|z|\le 5.0$ & 2.37 & 2.81 & \textbf{753.56}\\
 20D top-bit cube (ranking) & $R_{\rm noise}$ & 3 & 4 & 3\\
@@ -588,6 +594,8 @@ PractRand $R=4$, 4\,GiB & no FAIL & pass & pass & pass$^\dagger$\\
 \end{tabular}\\[4pt]
 \raggedright\footnotesize $^\ast$Structural pass: no $S_{R-1}$ word is known from one half alone, so no relation arises; not a measured margin.
 $^\dagger$One ``unusual'' result at 4\,GiB ($p=3.5\times 10^{-4}$).
+$^{\ddagger}$4.5$\sigma$ binomial threshold over 10,000 trials ($0.5+4.5/\sqrt{4\times 10^4}$).
+$^{\S}$One-sided Poisson test against $N\cdot 2^{-20}$ ($N=10^5$ pairs per nonce-bit pair), 1\% FWER with Bonferroni correction over $4,560\times 120$ cells.
 \end{center}
 Zero contradictions in the word model do not show that no impossible
 differential exists; the model is conservative. The claimed 8-round
@@ -679,19 +687,45 @@ architecture, $10^6$ training and $10^5$ validation pairs) separates
 $R=2$ perfectly but stays at chance for $R=3\ldots 5$. This negative
 result is weak: the weight-3 relation above holds with probability one
 at $R=3$ for exactly these input differences, an ideal distinguisher
-would reach about 0.75, and the network did not find it.
+would reach about 0.75, and the network did not find it. This is
+consistent with the difficulty of learning an exact 3-bit parity across
+non-adjacent word positions (words~2, 9 and~15) over a 16-word 1D
+convolutional layout (kernel size~3, 96 bit channels) with standard
+gradient-trained residual blocks without explicit parity features.
 \end{itemize}
+
+\paragraph{Follow-up batteries.}
+Two additional author-run batteries on \code{v0.4-dev} were completed
+after the initial manuscript draft and are archived with their logs in
+the repository. First, \nolinkurl{cryptanalysis/V04_TARGETED_1H.md}
+(commit \code{66211ae}) confirmed the $R=3$ weight-3 parity control
+(640 hits, $|\mathrm{corr}|=1.0$) with zero exceedances at
+$R=4\ldots 6$; measured an empirical row DDT ($N=2^{26}$) showing one
+$2^{-6.0}$ cancellation $(0,0,M,M)\to(0,\code{0x80},0,M)$ while all
+other tested classes stayed $\le 2^{-24}$ (post-hoc $1\to 1$ MILP
+$R=4$ bound $\le 2^{-214}$); and tested 352 related-key and key--nonce
+differences ($N=2^{17}$), passing at $a=3,4,5,8$ (0/352, max
+$|z|=4.78$; $a=2$ control 132/352). Second,
+\nolinkurl{cryptanalysis/V04_DEEP_AUDIT.md} (commit \code{deff310})
+found zero flags at $R=3\ldots 6$ for $(0,0,M,M)$ chaining (max
+$|z|=4.12$; $R=2$ control passed) and at $R=4\ldots 6$ for 100-pair
+boomerangs (0 full returns; word returns 4, 1, 3 vs.\ 3.1 expected);
+0/48 flags on 24-variable same-row cubes at $R=3\ldots 5$ ($R=2$
+control 16/16) and random-like algebraic degree at $R=3,4$ (minimum
+degree 15/16 on 16 variables); zero flags on multi-block AEAD
+nonce-misuse ($R=4,5,8$) and domain-separation tests, with one
+pre-registered single-bit AEAD flag at $R=5$ ($|z|=6.39>5.83$) that
+dropped to $z=+0.05$ on a post-hoc $64\times$ fresh sample; no fixed
+points or cycle returns in $2^{20}$ iterations from symmetric states;
+and 0 anomalies across 308 tests in a 64\,GiB PractRand stream at
+$R=4$.
 
 \paragraph{What is not covered.}
 No bit-level SAT/SMT differential or linear trail proof, no formal
-algebraic-degree proof, no nonce-misuse analysis, no fault analysis and
+algebraic-degree or nonce-misuse security proof, no fault analysis and
 no physical power/EM side-channel measurement have been performed. The
 random difference distribution table of the second selection criterion
-was not run. A later targeted battery
-(\nolinkurl{cryptanalysis/V04_TARGETED_1H.md}: weight-3
-differential-linear scan, row difference distribution table, related-key
-and key--nonce tests) was completed after this manuscript's sources were
-fixed and is not summarized here.
+was not run.
 
 \section{Security status and limitations}
 The intended usage is strictly nonce-respecting: every nonce $N$ must
@@ -729,8 +763,8 @@ streams at reduced rounds. The cost is 13.5--17.1\% (Small image) and
 RP2040, at 2.44\,MB/s (8 rounds) and 1.64\,MB/s (12 rounds) for 1,024-byte
 packets, with images of 3,884 and 6,404 bytes and a 168-byte peak stack.
 
-Future work includes explaining the $R=3$ rank relations and the
-\code{V04\_Y1} leak, bit-level SAT/SMT trail bounds, physical Cortex-M4,
+Future work includes explaining the \code{V04\_Y1} leak, bit-level
+SAT/SMT trail bounds, physical Cortex-M4,
 RV32 and energy measurements, running the comparators in the same
 firmware as the final images, and independent third-party cryptanalysis.
 
