@@ -11,6 +11,17 @@
  *   V04_ADCS a1 = rev16(lo32(a0 + rev32(d0)) + q + carry)  c1 = lo32(c0 + rev32(b1)) + q + carry
  *          (added 2026-12-24 at the user's request; carry = bit 32 of the sum. Not
  *          injective: see bij. Backward steps use a canonical preimage.)
+ *   V04_Y1 u = rev32(d0) + c0 + q;  a1 = a0 + rev32(u * PHI)
+ *   V04_Y2 u = d0 + c0 + q;         a1 = a0 + ROR32(k + d0 + c0, (u * PHI) >> 27)
+ *          both: b1, d1 as above, c1 = c0 + rev32(b1) + a1. Inverse: d0 from
+ *          (a1,c1,d1), c0 = c1 - rev32(b1) - a1, b0, then a0 = a1 - F(c0,d0).
+ *          (Y1, Y2 added 2026-12-24 at the user's request, same criteria and seed.
+ *          Peel for Y: c0 needs (a1,b1,c1), a0 needs (a1,c0,d0); a known a1
+ *          without them gives the exact relation a1 = a0 + F(c0,d0). Its bit t
+ *          is read with the six GF(2)-linear predictions a1[t] = a0[t] ^ l,
+ *          l in {0, c0[t], d0[t], c0[t]^d0[t], rev32(d0)[t], rev32(d0)[t]^c0[t]};
+ *          a bit counts as recovered if any prediction exceeds the threshold.
+ *          Word classes: x * PHI maps 0->0, MSB->MSB, other exact->nonzero.)
  * Routing g2_best ORDER, new[i] = old[ORDER[i]]; rounds r = R-1 .. 0.
  * V03 is checked against ref/plaque256_ref.py vectors before every run.
  *
@@ -92,8 +103,9 @@ typedef uint64_t U64;
 #define SEED 0x20261224ULL
 #define MSB 0x80000000u
 
-enum { V03, V04A, V04B, V04C, V04ADCS, NVAR };
-static const char *VNAME[NVAR] = {"V03", "V04_A", "V04_B", "V04_C", "V04_ADCS"};
+enum { V03, V04A, V04B, V04C, V04ADCS, V04Y1, V04Y2, NVAR };
+static const char *VNAME[NVAR] = {"V03", "V04_A", "V04_B", "V04_C", "V04_ADCS", "V04_Y1", "V04_Y2"};
+#define ISY(v) ((v) == V04Y1 || (v) == V04Y2)
 
 static const W T_TAB[8] = {
     0x077cb531u, 0xfb98b520u, 0xa360ae4fu, 0x65a9f710u,
@@ -141,9 +153,24 @@ static inline W rel_V(int v, W a1, W q) {
     return gfun(v, a1 ^ q);
 }
 
+/* nonlinear a-term of V04_Y1 / V04_Y2 */
+static inline W yF(int v, W c0, W d0, W q, W k) {
+    if (v == V04Y1) { W u = rev32(d0) + c0 + q; return rev32(u * PHI); }
+    W u = d0 + c0 + q;
+    return ror32(k + d0 + c0, (u * PHI) >> 27);
+}
+
 static inline void row_fwd(int v, int r, int j, W p[4]) {
     W q = (W)(65 + 4 * r + j), k = T_TAB[r & 7] + PHI * q;
     W a = p[0], b = p[1], c = p[2], d = p[3];
+    if (ISY(v)) {
+        a = a + yF(v, c, d, q, k);
+        b = b + ror32(k + a + d, idx(a, q));
+        c = c + rev32(b) + a;
+        d = d ^ ror32(k + c + a, idx(c, q));
+        p[0] = a; p[1] = b; p[2] = c; p[3] = d;
+        return;
+    }
     if (v == V03) a = a ^ d ^ q;
     else if (v == V04ADCS) a = rev16(eac(a, rev32(d), q));
     else          a = gfun(v, a + hfun(v, d)) ^ q;
@@ -163,6 +190,12 @@ static inline void row_inv(int v, int r, int j, W p[4]) {
     W q = (W)(65 + 4 * r + j), k = T_TAB[r & 7] + PHI * q;
     W a = p[0], b = p[1], c = p[2], d = p[3];
     W d0 = d ^ ror32(k + c + a, idx(c, q));
+    if (ISY(v)) {
+        W c0y = c - rev32(b) - a;
+        W b0y = b - ror32(k + a + d0, idx(a, q));
+        p[0] = a - yF(v, c0y, d0, q, k); p[1] = b0y; p[2] = c0y; p[3] = d0;
+        return;
+    }
     W c0 = inv_c(v, c, b, q);
     W b0 = b - ror32(k + a + d0, idx(a, q));
     W a0 = inv_a(v, a, d0, q);
@@ -303,6 +336,17 @@ static void peel_round(int v, int r, const int kout[16], const W sout[16],
         W a = vr[4*j], b = vr[4*j+1], c = vr[4*j+2], d = vr[4*j+3];
         int kd0 = ka && kc && kd, kc0 = kb && kc, ka0 = 0, kb0 = 0;
         W d0 = 0, c0 = 0, a0 = 0, b0 = 0;
+        if (ISY(v)) {
+            kc0 = ka && kb && kc;
+            if (kd0) d0 = d ^ ror32(k + c + a, idx(c, q));
+            if (kc0) c0 = c - rev32(b) - a;
+            if (ka && kb && kd0) { kb0 = 1; b0 = b - ror32(k + a + d0, idx(a, q)); }
+            if (ka && kc0 && kd0) { ka0 = 1; a0 = a - yF(v, c0, d0, q, k); }
+            if (ka && !ka0) { rel[*nrel].row = j; rel[*nrel].V = a; (*nrel)++; }
+            kin[4*j] = ka0; kin[4*j+1] = kb0; kin[4*j+2] = kc0; kin[4*j+3] = kd0;
+            sin_[4*j] = a0; sin_[4*j+1] = b0; sin_[4*j+2] = c0; sin_[4*j+3] = d0;
+            continue;
+        }
         if (kd0) d0 = d ^ ror32(k + c + a, idx(c, q));
         if (kc0) c0 = inv_c(v, c, b, q);
         if (ka && kd0) { ka0 = 1; a0 = inv_a(v, a, d0, q); }
@@ -319,6 +363,8 @@ static int run_peel(int v) {
     int fail_any = 0;
     for (int side = 0; side < 2; side++) {          /* 0 = tag w8..w15, 1 = KS w0..w7 */
         U64 wordok[16] = {0}, relbit[4][32] = {{0}};
+        static U64 relbitY[4][6][32];
+        memset(relbitY, 0, sizeof relbitY);
         int relrow_seen[4] = {0}, wknown[16] = {0}, s1known[16] = {0};
         U64 sk = skey(1, 0);
         for (U64 i = 0; i < N; i++) {
@@ -341,6 +387,15 @@ static int run_peel(int v) {
                 relrow_seen[j] = 1;
                 W pred = rel1[m].V, act = s2[4 * j] ^ hfun(v, s2[4 * j + 3]);
                 W eq = ~(pred ^ act);
+                if (ISY(v)) {
+                    W a0 = s2[4 * j], c0 = s2[4 * j + 2], d0 = s2[4 * j + 3];
+                    W L[6] = {0, c0, d0, c0 ^ d0, rev32(d0), rev32(d0) ^ c0};
+                    for (int l = 0; l < 6; l++) {
+                        W e = ~(pred ^ a0 ^ L[l]);
+                        for (int t = 0; t < 32; t++) relbitY[j][l][t] += (e >> t) & 1u;
+                    }
+                    continue;
+                }
                 for (int t = 0; t < 32; t++) relbit[j][t] += (eq >> t) & 1u;
             }
         }
@@ -353,6 +408,16 @@ static int run_peel(int v) {
         printf("\n");
         int over = 0;
         double maxp = 0.0;
+        if (ISY(v))   /* best of the six linear predictions per bit */
+            for (int j = 0; j < 4; j++) for (int t2 = 0; t2 < 32; t2++) {
+                U64 m = 0;
+                for (int l = 0; l < 6; l++) {
+                    U64 x = relbitY[j][l][t2], y = N - x;   /* a prediction or its complement */
+                    if (x > m) m = x;
+                    if (y > m) m = y;
+                }
+                relbit[j][t2] = m;
+            }
         for (int j = 0; j < 4; j++) {
             if (!relrow_seen[j]) continue;
             int ov = 0, run1 = 0;
@@ -494,8 +559,19 @@ static Cls cF(Cls rot, Cls sum) {
     if (sum.t == CE) return mk(CN, 0);
     return sum;
 }
-static int HOP[NVAR] = {L_ID, L_REV32, L_REV16, L_ROR16, L_REV32};
-static int GOP[NVAR] = {L_ID, L_REV16, L_REV32, L_ID, L_REV16};
+static int HOP[NVAR] = {L_ID, L_REV32, L_REV16, L_ROR16, L_REV32, L_ID, L_ID};
+static int GOP[NVAR] = {L_ID, L_REV16, L_REV32, L_ID, L_REV16, L_ID, L_ID};
+/* x * PHI (PHI odd): bijective; MSB difference passes exactly */
+static Cls cmul(Cls x) {
+    if (x.t == CE) return x.v == MSB ? x : mk(CN, 0);
+    return x;
+}
+/* class of the Y a-term F(c0, d0) */
+static Cls cyF(int v, Cls c0, Cls d0) {
+    if (v == V04Y1) return clin(cmul(cconst(cadd(clin(d0, L_REV32), c0))), L_REV32);
+    Cls u = cconst(cadd(d0, c0));                 /* rotation source */
+    return cF(u, cconst(cadd(d0, c0)));
+}
 /* V04_ADCS end-around-carry add, forward: injective in each argument
  * except for the pair {0, 0xFFFFFFFF}; the carry breaks exact MSB passing. */
 static Cls ceac(Cls x, Cls y) {
@@ -514,6 +590,14 @@ static Cls ceac_bwd(Cls x, Cls y) { (void)x; (void)y; return mk(CA, 0); }
 
 static void crow_fwd(int v, Cls p[4]) {
     Cls a = p[0], b = p[1], c = p[2], d = p[3];
+    if (ISY(v)) {
+        a = cadd(a, cyF(v, c, d));
+        b = cadd(b, cF(a, cconst(cadd(a, d))));
+        c = cadd(cadd(c, clin(b, L_REV32)), a);
+        d = cx(d, cF(c, cconst(cadd(c, a))));
+        p[0] = a; p[1] = b; p[2] = c; p[3] = d;
+        return;
+    }
     a = v == V03 ? cx(a, d) : v == V04ADCS ? clin(ceac(a, clin(d, L_REV32)), L_REV16)
                              : clin(cadd(a, clin(d, HOP[v])), GOP[v]);
     b = cadd(b, cF(a, cconst(cadd(a, d))));
@@ -530,6 +614,12 @@ static void crow_fwd(int v, Cls p[4]) {
 static void crow_bwd(int v, Cls p[4]) {
     Cls a = p[0], b = p[1], c = p[2], d = p[3];
     Cls d0 = cx(d, cF(c, cconst(cadd(c, a))));
+    if (ISY(v)) {
+        Cls c0y = cadd(cadd(c, clin(b, L_REV32)), a);
+        Cls b0y = cadd(b, cF(a, cconst(cadd(a, d0))));
+        p[0] = cadd(a, cyF(v, c0y, d0)); p[1] = b0y; p[2] = c0y; p[3] = d0;
+        return;
+    }
     Cls c0;
     switch (v) {
         case V03:  c0 = cx(c, b); break;
