@@ -2,7 +2,7 @@
 
 [Specification](SPEC.md) · [Build and measurement guide](README.md) · [License](LICENSE)
 
-**v0.3.0:** see [section 8](#8-v030-routing-final-and-initialization-experiments) for the routing, final and initialization experiments behind the v0.3.0 parameters. Sections 1–7 cover v0.1.0 and v0.2.0.
+**v0.4.0:** see [section 9](#9-v040-final-permutation-v04_y2) for the row selection and the tests on the final v0.4.0 permutation. **v0.3.0:** see [section 8](#8-v030-routing-final-and-initialization-experiments) for the routing, final and initialization experiments behind the v0.3.0 parameters. Sections 1–7 cover v0.1.0 and v0.2.0.
 
 Experiment 159 evaluates the algebraic degree, differential and parity
 diffusion, and wordwise boomerang behavior of the eight-round `map119`
@@ -320,3 +320,189 @@ deterministic and uses no seed.
 - **Full table and paths.** §18 has the full R = 1..8 table and both
   R = 8 paths.
 - **Not run.** A bit-level probability model was not run.
+
+## 9. v0.4.0 final permutation (V04_Y2)
+
+The v0.4.0 row update (SPEC.md section 2) is candidate `V04_Y2` of
+[`cryptanalysis/V04_CANDIDATE_EVAL.md`](cryptanalysis/V04_CANDIDATE_EVAL.md)
+(cited as E§n), which records every command, seed, commit and log of the
+selection. Section 9.1 summarizes it; sections 9.2–9.4 are the runs on the
+final permutation after integration. All runs used GCC 13.3.0
+`-O3 -march=native -fopenmp`, 16 threads, on an AMD Ryzen 9 5900HX under
+WSL2. Logs are not committed (`cryptanalysis/v04_logs/`,
+`cryptanalysis/v040_logs/` and `build/logs040/` are ignored). These are
+statistical and word-model tests at the stated sample sizes. **They are
+not a security proof, do not establish a security margin and do not
+replace independent review.**
+
+### 9.0 Errors and limitations (reported first)
+
+- **v0.3.0 overnight run.** `v030_overnight.c` and its 1/10 run (N = 2·10^8)
+  exist only on branch `v0.3-dev` (`9adf43c`); the full v0.3.0 run was never
+  made. The v0.4.0 port below therefore has no full-size v0.3.0 control.
+- **Candidate tests ran on the research harness.** Selection tests, sac3,
+  dl4r and PractRand used the `V04_Y2` path of `cryptanalysis/v04_redteam.c`,
+  not `src/`. That path was checked against `src/plaque256_perm.c` at R = 8 and
+  12 and against `ref/plaque256_ref.py` at R = 4 and 5 (first 128 bytes of the
+  PractRand stream).
+- **Criterion change after results.** sac3 was added to criterion 1 after
+  the results were seen (E§11.1, dated 2026-12-24, decided by the user).
+  The constants, seeds, criteria 2–3 and all thresholds are unchanged.
+- **Structural passes.** The 2R peel passes for V04_Y2 because of the peel
+  definition, not a measured margin. Zero impossible-differential
+  contradictions in the word model do not show that none exist (E§7.3).
+  The claimed 8R zero-sum pair was never available, so that claim was not
+  checked (E§1.1).
+- **Timing disagreement.** The overnight program reports 2,741.3 s
+  (`omp_get_wtime`); the shell wrapper measured 2,555 s (`date +%s`). The
+  cause was not investigated. The two PractRand jobs ran at the same time as
+  the overnight run.
+- **dudect** ran on the x86-64 host C build only, not on Cortex-M0. The
+  Cortex-M constant-time evidence is the Unicorn trace equality below.
+- **Not run.** The random DDT of criterion 2 and a bit-level probability
+  model were not run.
+
+### 9.1 Selection results for V04_Y2 (from E§2–E§11, all AJETTU)
+
+Harness `cryptanalysis/v04_redteam.c`, seed `0x20261224`, logs in
+`cryptanalysis/v04_logs/` (names below). Criteria and thresholds are in the
+harness header, committed before the runs.
+
+| Test (log) | Criterion | V04_Y2 | V03 control |
+|---|---|---|---|
+| Bijectivity (`y_bij_V04_Y2.txt`) | 0 mismatches / collisions | pass, 0 | pass, 0 |
+| 1 2R peel (`y_peel_V04_Y2.txt`) | any bit > 0.5225 | pass (structural, 9.0) | **FAIL**, 64 bits |
+| 2 4R init, 4,560 nonce pairs × 10^5 (`y_init_V04_Y2.txt`) | Poisson vs 2^-20 | pass, 9 hits (null 12.74) | **FAIL**, 192 cells |
+| 3 6R impdiff, 136 × 10^7, idcheck (`y_impdiff_*`, `y_idcheck_*`) | contradiction or Pr = 1 at t ≥ 3 | pass, 0 contradictions | **FAIL**, 228 |
+| 4a 8R inside-out, 8 cubes × 2 bases (`y_zerosum_V04_Y2.txt`) | see harness | pass, max \|z\| 3.01 | pass, 2.74 |
+| 4b PractRand R = 4, 4 GiB (`practrand_V04_Y2_r4.txt`) | FAIL by 4 GiB | pass, no anomaly | pass |
+| 4c DL MSB pair R = 4 / 5 (`y_dl_V04_Y2.txt`) | > 5.0 sd at R = 5 | pass, 4.37 / 3.99 | pass, 4.90 at R = 5 |
+| 4d 20D top-bit cube (`y_cube20_V04_Y2.txt`) | ranking | R_noise 3 | R_noise 4 |
+| sac3, 512 × 512 cells, 2^16 states (`y2x_sac3_V04_Y2.txt`) | any \|z\| > 5.6 | pass, max 4.66, 0 cells | **FAIL**, max 256.00, 8,237 cells |
+| dl4, R = 4, N = 2^22 (`y2x_dl4_V04_Y2.txt`) | reporting, \|z\| ≤ 5.0 | 4.17 | 3.74 |
+| dl4r M1 / M2, routed rows (`dl4r_V04_Y2.txt`) | reporting, \|z\| ≤ 5.0 | 2.37 / 2.81, 0 / 128 cells | 2.81 / 2.86 |
+
+- **Rejected candidates.** V04_A, V04_B and V04_C fail attacks 1 and 3,
+  and V04_ADCS is not bijective (E§3–4). V04_Y1 fails sac3 (max \|z\| 237.01)
+  and dl4r M1 (753.56, correlation 0.368, matching the second red-team
+  round's 0.3673; E§10.6). V04_Y2_XOR passes criterion 1 but loses
+  criterion 3 to V04_Y2 (E§11.2).
+- **Winner.** Under the criteria as changed in E§11.1, the winner is V04_Y2.
+
+### 9.2 `v040_overnight.c`: cube, lattice and boomerang on the v0.4.0 permutation (AJETTU)
+
+`cryptanalysis/v040_overnight.c` is the port of `v030_overnight.c` (same
+tests, statistics and counter-based SplitMix64 inputs) to the V04_Y2 row,
+with its inverse for the boomerang. Round counts are 4..8; a reduced
+R-round permutation is the last R rounds of the full one.
+
+- **Harness commit.** It was committed in `08c5d29` before the run, with
+  source sha256 `4b8f608d…bcb10`.
+- **Self-test.** `perm_fwd` equals `ref/plaque256_ref.py` at R = 4, 5 and 8.
+  `perm_inv(perm_fwd(s, 8), 8) == s` holds for 10^6 states (PASS).
+- **Thread count.** A 3·10^6-pair run with seed `0x1` gave identical
+  numbers with 16 and 5 threads.
+
+```sh
+gcc -O3 -march=native -fopenmp cryptanalysis/v040_overnight.c -lm -o cryptanalysis/v040_overnight
+./cryptanalysis/v040_overnight        # --pairs 2000000000 --cubes 16 --seed 0x7630343000000159
+```
+
+The run used N = 2·10^9 pairs and quartets and 16 cubes of 2^28 inputs per
+round count, with the fixed default seed `0x7630343000000159`. The log is
+`cryptanalysis/v040_logs/overnight_full.txt` (rc 0, 2,741.3 s).
+
+**Cube sums** (d = 28; null zero sum bits ~ Bin(8192, 0.5), mean 4,096, sd 45.25):
+
+| r | All-zero cubes | Zero sum bits | z |
+|--:|--:|--:|--:|
+| 4 | 0 / 16 | 4,126 / 8,192 | +0.66 |
+| 5 | 0 / 16 | 4,041 / 8,192 | −1.22 |
+| 6 | 0 / 16 | 4,073 / 8,192 | −0.51 |
+| 7 | 0 / 16 | 4,152 / 8,192 | +1.24 |
+| 8 | 0 / 16 | 4,115 / 8,192 | +0.42 |
+
+**Lattice and mask differentials on w0** (N = 2·10^9). The table gives the
+max \|p − 0.5\| over 512 output bits in sd units.
+
+- The per-bit sd is 1.12·10^-5, and the 4.5 sd threshold is 5.03·10^-5.
+- The null median of the maximum is 3.58·10^-5 (3.20 sd).
+- The null expectation over the threshold is 0.0035 bits per cell.
+
+| Delta | r = 4 | r = 5 | r = 6 | r = 7 | r = 8 | Bits over 4.5 sd |
+|---|--:|--:|--:|--:|--:|--:|
+| MSB XOR `0x80000000` | 2.83 | 2.75 | 3.28 | 3.96 | 3.43 | 0 in every r |
+| `phi^-1` ADD e=1 `0x144113d9` | 2.87 | 3.34 | 3.90 | 3.26 | 3.02 | 0 in every r |
+| `phi^-1` ADD e=6 `0x04220181` | 3.13 | 3.23 | 2.86 | 3.06 | 2.91 | 0 in every r |
+| XOR `0x55555555` | 3.00 | 3.35 | 3.17 | 3.31 | 3.17 | 0 in every r |
+
+**MSB boomerang** (delta = nabla = `0x80000000` in w0, N = 2·10^9
+quartets). The null expectation is 0.4657 for w0 returns and 6.985 for
+zero hits in w1..w15 in total. The p-values are Poisson P(X ≥ observed).
+
+| r | w0 returns (p) | Zero hits w1..w15 (p) | Max word (p) | Full returns |
+|--:|--:|--:|--:|--:|
+| 4 | 1 (0.372) | 7 (0.548) | w13: 2 (0.08) | 0 |
+| 5 | 1 (0.372) | 5 (0.826) | w3: 1 (0.372) | 0 |
+| 6 | 1 (0.372) | 9 (0.269) | w2: 1 (0.372) | 0 |
+| 7 | 1 (0.372) | 8 (0.399) | w10: 2 (0.08) | 0 |
+| 8 | 0 (1) | 7 (0.548) | w10: 2 (0.08) | 0 |
+
+**Positive control.** The control is a separate build,
+`-DR_MIN=1 -DR_MAX=3`, run with `--pairs 1000000 --cubes 1
+--seed 0x123456789abcdef0`. Its log is `overnight_ctrl_r1-3.txt` (rc 0).
+
+- **Cube.** All sum bits are zero at r = 1 and 2; at r = 3, z = +0.62.
+- **Lattice.** 414–443 bits are over the threshold at r = 1 and 32–121 at
+  r = 2, with 0 at r = 3.
+- **Boomerang.** All quartets return at r = 1; there are 500,852 w0
+  returns at r = 2 and 1,016,148 zero hits at r = 3.
+
+**Reading.** At these sample sizes no test at r = 4..8 departs from its
+null expectation. The control detects structure at r ≤ 3 (boomerang) and
+r ≤ 2 (cube and lattice). This is not a security claim.
+
+### 9.3 PractRand 16 GiB, R = 4 and R = 5 (AJETTU)
+
+The stream is the `perm` mode of `v04_redteam.c`, from source sha256
+`b613e89f…9e4a9`, commit `7ef655b`. Each 64-byte block is
+`permute(state, R)`, where the state is `w[i] = 0x9e3779b9·(i+1) + 0x1234567`
+with a 64-bit counter in w0, w1. The stream is deterministic and has no
+seed. PractRand 0.96 used test set core with standard 64-bit folding.
+
+```sh
+v04_redteam stream V04_Y2 R 19327352832 | RNG_test stdin64 -tlmin 256MB -tlmax 16GB
+```
+
+| R | Result at 1, 2, 4, 8, 16 GiB | Tests at 16 GiB | Log |
+|--:|---|--:|---|
+| 4 | no anomalies at any length | 283 | `cryptanalysis/v040_logs/practrand_v040_r4.txt` |
+| 5 | no anomalies at any length | 283 | `cryptanalysis/v040_logs/practrand_v040_r5.txt` |
+
+RNG_test exited with 0 at 16 GiB. The generator then ended with 141
+(SIGPIPE), which is expected when the reader stops.
+
+### 9.4 Implementation and timing checks on v0.4.0 (AJETTU)
+
+- **Unicorn traces and register clearing.** These ran from commit `c53f773`
+  (`make -B m0`, `make -B m0-fast`, `make -B check-m4`); the logs are in
+  `build/logs040/final/`.
+  - `map119` has identical PC and memory-address traces for 16 inputs at
+    R = 8 and 12, in M0 Compact, M0 Fast and M4.
+  - Every assembly return clears `r1`–`r3` and `ip`, and also `lr` after
+    `pop {pc}`.
+- **dudect on the x86-64 host.** The harness `cryptanalysis/koe164_dudect.c`
+  (Welch t, 5,000 batches of 200 per class) ran with the fixed xorshift seed
+  `0x9e3779b97f4a7c15` and is linked against `src/` at `c53f773`. The log is
+  `build/logs040/final/dudect.txt` (rc 0). The commonly used limit is
+  \|t\| > 4.5.
+
+| Test | n = 64: t / cropped t | n = 1,024: t / cropped t |
+|---|--:|--:|
+| seal, fixed vs random key and plaintext | −0.59 / −0.91 | −2.33 / −3.78 |
+| open valid, fixed vs random | 1.11 / 0.81 | 1.41 / 2.90 |
+| open invalid tag, byte 0 vs byte 15 | −0.80 / −1.34 | 0.40 / 0.43 |
+
+**Reading.** No value exceeds 4.5. A single host run is not evidence of
+constant time on any other platform.
+

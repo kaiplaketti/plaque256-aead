@@ -644,3 +644,5 @@ The user's mapping is confirmed against `ORDER` in the harness.
 - **No security claim.** This is a selection under the stated tests.
 
 **Status.** V04_Y2 has Compact and Fast M0 cores and an M4 core (`src/v04`, `PLAQUE256_V04=2`). All were checked in Unicorn, and the M0 cores were measured on the Pico (9.3–9.4). Integration into `src/` and `ref/` has not started.
+
+**Update (2026-12-24).** V04_Y2 was integrated as the v0.4.0 row in `c53f773` (`src/v04` removed). Board measurements of the final images are in `benchmarks/rp2040_v040.csv` (`3243ac4`). The tests on the final permutation are in [CRYPTANALYSIS.md section 9](../CRYPTANALYSIS.md#9-v040-final-permutation-v04_y2).
