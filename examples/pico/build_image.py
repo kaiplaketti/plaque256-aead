@@ -9,7 +9,14 @@ from elftools.elf.elffile import ELFFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GOLDEN = "221fe82f5e7cf9e2aa7a85830ac59e6ec25752f6e954db9ee3ba8a53d1e7a2c9"
+# SHA-256 of the v0.4.0 packet images measured in benchmarks/rp2040_v040.csv
+# (Arm GCC 13.2.1), keyed by (fast, profile).
+GOLDEN = {
+    (False, "normal"): "22ab706d356b1943795fd7a6b5f0337c43238f143dd1fc465e3ae10be7129688",
+    (False, "extra_safe"): "1eec372063c0d324007014d9b38099a38683f09551cc4f7f1912b62d2a9e4a8a",
+    (True, "normal"): "48b2923e59884ec30bd0d8d96338606dfae59df16d8d44f2ed61197f64ad0c21",
+    (True, "extra_safe"): "494a4427e04a284194cdeaa64a209e0d37962da3aba851b17069ca3fc80ff0eb",
+}
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
@@ -135,9 +142,9 @@ def build(dest, compiler, fast=False, profile="normal", rivals=None):
     digest = hashlib.sha256(blob).hexdigest()
     print(f"RP2040 packet image: {len(blob)} bytes, SHA-256 {digest}")
     print(
-        "Exact experiment 160 image"
-        if digest == GOLDEN
-        else "Compiler output differs from experiment 160. Measure this build separately."
+        "Exact v0.4.0 measured image (benchmarks/rp2040_v040.csv)"
+        if digest == GOLDEN.get((bool(fast), profile))
+        else "Compiler output differs from the measured v0.4.0 image. Measure this build separately."
     )
     (dest / "measured.bin").write_bytes(blob)
     asm = [".syntax unified", ".cpu cortex-m0plus", ".thumb"]

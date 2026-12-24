@@ -22,6 +22,15 @@ interoperate with v0.3.0 or earlier. The C API and ABI are unchanged.
 - SUPERCOP wrappers `plaque256v40normal` / `plaque256v40extrasafe` replace
   `plaque256v30*`.
 - Packet image limits for the RP2040 checks: Compact 4,150 B, Fast 6,700 B.
+- [benchmarks/rp2040_v040.csv](benchmarks/rp2040_v040.csv): 96 Raspberry
+  Pi Pico records of the final PLQ4 images (Compact 3,884 B and Fast 6,404 B,
+  normal and extra_safe, peak stack 168 B), all VERIFY, goals and RESULT
+  checks PASS; made with the new `benchmarks/pico_csv.py`. Warm XIP
+  `open_private` at 1,024 B normal: Compact 61,283 cycles (v0.3.0: 52,498),
+  Fast 52,452 (39,607). See
+  [README](README.md#physical-pico-measurements--v040).
+- `examples/pico/build_image.py` recognises the four measured v0.4.0
+  packet images (GOLDEN per build and profile).
 - `tests/test_pico.py` expects the v0.4.0 banner and stops at the serial
   wait of `examples/pico/main.c`.
 - The research selectors (`PLAQUE256_V04`, `src/v04/`) and the rejected
