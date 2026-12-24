@@ -235,3 +235,114 @@ Within the specified Y1 and Y2, no further implementation shortcut was found. Tw
 - **Y1 without `+ q` in `u`.**
   - Saving: −1 instruction per row, or −32 per permutation.
   - Cost: it removes the row and round dependence of the a-term.
+
+## 9. Fast, Cortex-M4 and Pico measurements, criterion 3 (2026-12-24)
+
+The 8.4 shortcuts were **not** adopted, at the user's decision, so the structural S_{R-1} peel protection of 7.3 is kept. Y1 and Y2 are implemented exactly as defined in 7.1.
+
+### 9.1 Errors and limitations (reported first)
+
+- **First Pico run EPÄONNISTUI.** The board was not connected (no BOOTSEL drive within 20 min, 15:51–16:11). Nothing was flashed. The second run below (18:22–18:29) is the only Pico measurement.
+- **Cortex-M4: no hardware measurement (EI AJETTU).** Only Unicorn instruction counts and checks exist.
+- **Firmware banner.** It still prints `PLAQUE-256 v0.3.0` for the V04 images; the variant is identified by the appended `V04_Y1`/`V04_Y2` and by the image sizes. No version string was changed.
+- **Same harness, different limit.** V04 images are checked against 4,150 / 6,700 B; V03 keeps 4,095 / 6,580 B. Neither the V03 limits nor the V03 code changed (V03 regression in 9.3).
+- **Stack at the limit.** Y Compact and Y Fast peak at 168 B, equal to the 168 B limit (V03 Compact 164 B).
+- **Not changed.** The five `bx lr` return paths in `src/plaque256_ops.S` do not clear `r1..r3`/`ip`. Only the permutation cores were changed.
+- **Additions beyond the request:**
+  - The cores also clear `lr` before `pop {…, pc}`.
+  - `examples/pico/main.c` waits up to 3 s for `'B'` on serial and then reboots into BOOTSEL (`reset_usb_boot`), so the script can reflash without a button press. Timing code is unchanged.
+- **Fast is restructured.** The Y Fast core (`src/v04/plaque256_fast_v04.inc`) has two memory-to-memory 4-round quartets with an R = 12 half swap. It is not the unrolled 8-round layout of `src/plaque256_fast.inc`. Round keys are loaded with `adr` relative to a table copy, so there are no absolute relocations.
+- **Test-harness artefact, fixed in the test only.** `check_v04.py` zeroes argument registers that a test does not set. Without this, an empty-packet test that passes 2 arguments to `plaque256_init` saw stale `r2:r3`. No library change.
+- **Run counts.** One capture contains 18 (Y) or 19 (V03) complete PASS runs in 70 s. Every warm minimum below has min = max over the runs.
+
+### 9.2 Commands, code and logs
+
+- **Code.**
+  - `d8ef484`: `src/v04/`, `Makefile`, `examples/pico/`, `cryptanalysis/v04_m0/check_v04.py`, `ref_v04.py`.
+  - `51778eb`: `cryptanalysis/v04_m0/pico_measure.sh`, `pico_table.py`.
+- **Logs** are in `cryptanalysis/v04_logs/` (not committed). Seed `0x20261224` for the reference streams.
+- **Checks.** `make -B m0 | m0-fast | check-m4 PLAQUE256_V04=1|2`, logs `check_{m0,m0fast,m4}_y{1,2}.txt`. These run `check_v04.py`, which checks:
+  - the reference vs `v04_redteam stream`;
+  - 1,024 random states at R = 8 and 12, bit-exact against the reference;
+  - PC and memory-address traces identical over 16 inputs at R = 8 and 12;
+  - `r1, r2, r3, ip, lr = 0` at return;
+  - the packet, empty-packet, boundary and stack tests of `test_m0`.
+- **V03 regression.** `make -B m0 | m0-fast | check-m4`, logs `regress_*_v03.txt`.
+- **Pico.** Images built with `make pico PLAQUE256_V04={,1,2} PLAQUE256_M0_FAST={OFF,ON} PICO_PROFILE=normal` (`pico_build.txt`). Measured with:
+
+  ```
+  cryptanalysis/v04_m0/pico_measure.sh cryptanalysis/v04_logs/pico v03_compact=build/pico/pico_160.uf2 v03_fast=build/pico-fast/pico_160.uf2 y1_compact=build/pico-v04y1/pico_160.uf2 y1_fast=build/pico-fast-v04y1/pico_160.uf2 y2_compact=build/pico-v04y2/pico_160.uf2 y2_fast=build/pico-fast-v04y2/pico_160.uf2
+  ```
+
+  Logs `pico_run.txt` and `pico/<name>.txt`, with UF2 sha256 in `pico/<name>.uf2.sha256`. The table comes from `python3 cryptanalysis/v04_m0/pico_table.py cryptanalysis/v04_logs/pico v03_compact v03_fast y1_compact y1_fast y2_compact y2_fast` → `pico_table.txt`.
+- **Board.** RP2040 at 125 MHz, normal profile, AAD 16 B, tag 32 B, SysTick cycles, init excluded.
+
+### 9.3 Correctness and constant time (all AJETTU, all PASS)
+
+| Build | Bit-exact vs reference | Trace identical | r1..r3, ip, lr cleared | Packet / stack tests | Pico VERIFY (6 functions) |
+|---|---|---|---|---|---|
+| Y1 Compact | PASS | PASS | PASS | PASS | PASS |
+| Y2 Compact | PASS | PASS | PASS | PASS | PASS |
+| Y1 Fast | PASS | PASS | PASS | PASS | PASS |
+| Y2 Fast | PASS | PASS | PASS | PASS | PASS |
+| Y1 M4 | PASS | PASS | PASS | PASS (frame 36 B, as V03 M4) | EI AJETTU |
+| Y2 M4 | PASS | PASS | PASS | PASS | EI AJETTU |
+| V03 (regression) | PASS | PASS | (not added) | PASS | PASS |
+
+- **V03 unchanged.** The V03 regression images are the same as v0.3.0: Compact 3,804 B, Fast 6,340 B. `kernels.h` is byte-identical to the HEAD build.
+- **Timing.** Pico timing is data-independent within this harness: warm min = warm avg in every row of every log. **This is not a side-channel claim.**
+
+### 9.4 Final comparison table
+
+Unicorn numbers per `map119` permutation. The cycle model is the one in 8.1, and M0 numbers include register clearing.
+
+| Build | R = 8 instructions | R = 8 cycle model | R = 12 instructions | `perm.o` | Image | Spills | Peak packet stack |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| V03 Compact | 1,015 | 1,355 | 1,519 | 316 B | 3,804 B | 0 | 164 B |
+| **Y1 Compact** | 1,248 | 1,574 | 1,864 | 388 B | 3,876 B | 0 | 168 B |
+| Y2 Compact | 1,280 | 1,606 | 1,912 | 396 B | 3,884 B | 0 | 168 B |
+| V03 Fast | 805 | 1,005 | 1,235 | 2,524 B | 6,340 B | 0 | 168 B |
+| **Y1 Fast** | 1,106 | 1,336 | 1,683 | 2,480 B | 6,296 B | 0 | 168 B |
+| Y2 Fast | 1,138 | 1,368 | 1,731 | 2,544 B | 6,360 B | 0 | 168 B |
+| V03 M4 | 719 | – | 1,096 | 4,252 B | – | 0 | – |
+| **Y1 M4** | 948 | – | 1,437 | 5,220 B | – | 0 | – |
+| Y2 M4 | 980 | – | 1,485 | 5,412 B | – | 0 | – |
+
+"Spills" means no state word is spilled beyond the fixed map119 frame (Compact 24 B, Fast 32 B, M4 36 B).
+
+Pico RP2040, normal profile, warm minimum in cycles (RAM = XIP in every row). Percentages are against V03 of the same layout.
+
+| Build | open 0 B | work 0 B | private 0 B | open 1,024 B | work 1,024 B | private 1,024 B |
+|---|--:|--:|--:|--:|--:|--:|
+| V03 Compact | 5,093 | 5,125 | 5,149 | 102,156 | 57,500 | 52,498 |
+| **Y1 Compact** | 5,750 (+12.9 %) | 5,782 (+12.8 %) | 5,806 (+12.8 %) | 117,267 (+14.8 %) | 65,165 (+13.3 %) | 60,163 (+14.6 %) |
+| Y2 Compact | 5,846 (+14.8 %) | 5,878 (+14.7 %) | 5,902 (+14.6 %) | 119,475 (+17.0 %) | 66,285 (+15.3 %) | 61,283 (+16.7 %) |
+| V03 Fast | 3,750 | 3,784 | 3,829 | 77,012 | 41,242 | 39,607 |
+| **Y1 Fast** | 4,743 (+26.5 %) | 4,777 (+26.2 %) | 4,822 (+25.9 %) | 99,851 (+29.7 %) | 52,827 (+28.1 %) | 51,192 (+29.2 %) |
+| Y2 Fast | 4,839 (+29.0 %) | 4,873 (+28.8 %) | 4,918 (+28.4 %) | 102,059 (+32.5 %) | 53,947 (+30.8 %) | 52,312 (+32.1 %) |
+
+**Cross-check.** The Pico difference for 0 B packets (3 permutations) equals 3× the Unicorn cycle-model difference in every case:
+
+| Comparison | Pico, 0 B | Unicorn model per permutation |
+|---|--:|--:|
+| Y1 vs V03 Compact | +657 | +219 |
+| Y2 vs V03 Compact | +753 | +251 |
+| Y1 vs V03 Fast | +993 | +331 |
+| Y2 vs V03 Fast | +1,089 | +363 |
+
+The derived estimate of 8.3 (+642 / +738 at 0 B) was 15 cycles too low, because it predates register clearing (+4 instructions per call) and the final Compact schedule.
+
+Fast loses more relative speed than Compact: the extra Y row cost is the same in absolute terms, but V03 Fast relied on the `a' ^ q` shortcut and on full unrolling, which the Y rows do not allow.
+
+### 9.5 Criterion 3 (AJETTU on the numbers above)
+
+**V04_Y1 wins criterion 3.** On criterion 3 (ARMv6-M cycles, code size, 0 spills, register clearing), Y1 is ahead of Y2 in every measured quantity:
+
+- **Pico cycles.** Y2 is 1.7–1.9 % slower than Y1 in Compact and 2.0–2.2 % slower in Fast, for all six functions at both 0 B and 1,024 B.
+- **Unicorn.** Y1 needs 32 fewer instructions per R = 8 permutation in Compact, Fast and M4.
+- **Code size.** Y1 Compact image is 3,876 B against 3,884 B; Y1 Fast is 6,296 B against 6,360 B; Y1 M4 `perm.o` is 5,220 B against 5,412 B.
+- **Spills, clearing, constant-time trace, limits.** These are equal, and both pass.
+
+Criterion 2 was a tie (7.4), so the criterion-3 result decides. **The v0.4 candidate is V04_Y1.** This is a selection under the locked criteria and makes no security claim.
+
+**Cost of the choice against v0.3.0.** Y1 costs +12.8…14.8 % cycles in Compact and +25.9…29.7 % in Fast. The Compact image grows by 72 B; the Fast image shrinks by 44 B.
