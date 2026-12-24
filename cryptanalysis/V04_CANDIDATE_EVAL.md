@@ -179,3 +179,59 @@ The logs are `cryptanalysis/v04_logs/y_<test>_<variant>.txt` and `practrand_V04_
     | Y2 | +7 | +224 | about +22 % | two temporaries and `k` in a register |
 
 **Status:** two candidates pass criterion 1; the winner is open. Step 4 (assembly) was not started.
+
+## 8. Compact Cortex-M0 implementations of V04_Y1 and V04_Y2 (2026-12-24)
+
+### 8.1 Method
+
+Command: `.venv/bin/python cryptanalysis/v04_m0/measure.py [--clear] V03 V04_Y1 V04_Y2`. Generated code goes to `build/v04_m0/`. Not linked into the library and not measured on a Pico.
+
+- **Generator.** `cryptanalysis/v04_m0/gen_compact.py` emits a one-round-per-loop Compact `map119` in the frame of `src/plaque256_m0.S`: dest-store routing, saves into `ip`, `lr` or consumed slots, and public-only addresses and branches.
+- **Fairness check.** For V03 the generator reproduces the committed hand-tuned Compact exactly: 1,015 instructions at R = 8, 1,519 at R = 12, 316 B.
+- **What `measure.py` checks:**
+  - It checks its Python reference against `v04_redteam stream`.
+  - It runs `map119` in Unicorn (Cortex-M0) on 4 random states for R = 8 and 12 and compares the output with the reference.
+  - It counts instructions and applies the cycle model of the v0.3 measurements: `ldr`/`str` 2, `push`/`pop` 1 + n, taken branch 2, other 1.
+  - It reports the size of `.text.map119` and the peak stack.
+  - It requires identical PC and memory-address traces for different inputs.
+- **`--clear`** also zeroes `r1..r3` and `ip` before the return and checks this.
+
+### 8.2 Results (AJETTU)
+
+| Variant | `.text.map119` | R = 8 instructions | R = 8 cycle model | R = 12 instructions | Stack | Saves per round | Output, trace |
+|---|--:|--:|--:|--:|--:|--:|---|
+| V03 | 316 B | 1,015 | 1,355 | 1,519 | 20 B | 8 | OK, identical |
+| V04_Y1 | 380 B | 1,243 (+22.5 %) | 1,569 (+15.8 %) | 1,859 | 24 B | 6 | OK, identical |
+| V04_Y2 | 388 B | 1,275 (+25.6 %) | 1,601 (+18.2 %) | 1,907 | 24 B | 6 | OK, identical |
+| V03 `--clear` | 324 B | 1,019 | 1,359 | 1,523 | 20 B | 8 | OK, cleared |
+| V04_Y1 `--clear` | 388 B | 1,247 | 1,573 | 1,863 | 24 B | 6 | OK, cleared |
+| V04_Y2 `--clear` | 396 B | 1,279 | 1,605 | 1,911 | 24 B | 6 | OK, cleared |
+
+- **Row cost.** Per row, the Y rows need 26 (Y1) or 27 (Y2) ALU instructions against 18 for V03.
+- **Where the cost comes from.** The v0.3 shortcut `a' ^ q = a ^ d` disappears, which costs `movs` plus `eors`. The extra multiply and the `rev`/`add` terms add more. Keeping `c + a'` in `r8` costs one `mov`.
+- **Fewer saves.** Loading `c` early lowers the saves from 8 to 6 per round. Moving the a' store inside its live range did not lower them further.
+- **Register clearing** costs 4 instructions and 8 B per call for every variant.
+
+### 8.3 Derived packet estimate (not measured on hardware)
+
+The estimate adds the Unicorn cycle-model difference per permutation to the measured v0.3.0 Compact normal minima. Packets use 3 + floor(n/32) permutations.
+
+| | Change per permutation | 0 B packet (5,149 cycles) | 1,024 B packet (52,498 cycles) |
+|---|--:|--:|--:|
+| Y1 | +214 | +642 (≈ +12 %) | +7,490 (≈ +14 %) |
+| Y2 | +246 | +738 (≈ +14 %) | +8,610 (≈ +16 %) |
+
+The Compact image would grow by 64 B (Y1) or 72 B (Y2): 3,804 → about 3,868 or 3,876 B, under the 4,150 B limit. This is derived and was not built.
+
+**Not done (EI AJETTU):** Fast (`plaque256_fast.inc`), Cortex-M4 and Pico measurements.
+
+### 8.4 Shortcuts that would change the candidates (proposal, 2026-12-24, untested)
+
+Within the specified Y1 and Y2, no further implementation shortcut was found. Two changes to the candidates would save instructions. Each would be a new candidate and would need the full criterion-1 run first:
+
+- **Drop `+ a'` from `c1`** (`c1 = c0 + rev32(b1)`).
+  - Saving: −2 instructions per row, or −64 per permutation, and `r8` is no longer needed.
+  - Cost: `c0` again follows from `(b1, c1)` alone, so the peel gets S_{R-1} words back.
+- **Y1 without `+ q` in `u`.**
+  - Saving: −1 instruction per row, or −32 per permutation.
+  - Cost: it removes the row and round dependence of the a-term.
