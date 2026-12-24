@@ -684,10 +684,14 @@ would reach about 0.75, and the network did not find it.
 
 \paragraph{What is not covered.}
 No bit-level SAT/SMT differential or linear trail proof, no formal
-algebraic-degree proof, no related-key or nonce-misuse analysis, no
-fault analysis and no physical power/EM side-channel measurement have
-been performed. The random difference distribution table of the second
-selection criterion was not run.
+algebraic-degree proof, no nonce-misuse analysis, no fault analysis and
+no physical power/EM side-channel measurement have been performed. The
+random difference distribution table of the second selection criterion
+was not run. A later targeted battery
+(\nolinkurl{cryptanalysis/V04_TARGETED_1H.md}: weight-3
+differential-linear scan, row difference distribution table, related-key
+and key--nonce tests) was completed after this manuscript's sources were
+fixed and is not summarized here.
 
 \section{Security status and limitations}
 The intended usage is strictly nonce-respecting: every nonce $N$ must
