@@ -705,6 +705,85 @@ static int run_impdiff(int v) {
     return fail;
 }
 
+/* ---- attack 3 check: sample both sides of every contradiction --------- */
+/* Added 2026-12-24 after the first impdiff run, to test the backward class
+ * rules, which run_impdiff checks only in the forward direction. For each
+ * contradiction (input d, output o, split t, first contradicting word w):
+ * 10^5 random pairs forward t rounds from the input difference and 10^5
+ * random pairs backward 6 - t rounds from the output difference (nonzero
+ * class words get random nonzero differences). A class holds if every pair
+ * fits it (Z: diff 0, E(v): diff v, N: diff != 0; A is not tested). */
+static int cls_ok(Cls c, W x) {
+    if (c.t == CZ) return x == 0;
+    if (c.t == CE) return x == c.v;
+    if (c.t == CN) return x != 0;
+    return 1;
+}
+static void out_pattern(int o, Cls B[16]) {
+    for (int w = 0; w < 16; w++) B[w] = mk(CZ, 0);
+    W D[16];
+    if (o < 136) { msb_pattern(o, D); for (int w = 0; w < 16; w++) if (D[w]) B[w] = mk(CE, D[w]); }
+    else if (o < 152) B[o - 136] = mk(CN, 0);
+    else { msb_pattern(16 + (o - 152), D); for (int w = 0; w < 16; w++) if (D[w]) B[w] = mk(CN, 0); }
+}
+static int run_idcheck(int v) {
+    const int R = 6, ND = 136, NOUT = 136 + 16 + 120;
+    const U64 NS = 100000;
+    int ncon = 0, fok = 0, bok = 0, both = 0, shown = 0;
+    double t0 = omp_get_wtime();
+    for (int tt = 1; tt < R; tt++) {
+        for (int o = 0; o < NOUT; o++) {
+            Cls B0[16], B[16];
+            out_pattern(o, B0);
+            memcpy(B, B0, sizeof B);
+            for (int x = 0; x < R - tt; x++) cround_bwd(v, B);
+            for (int d = 0; d < ND; d++) {
+                W D[16]; msb_pattern(d, D);
+                Cls F[16];
+                for (int w = 0; w < 16; w++) F[w] = D[w] ? mk(CE, D[w]) : mk(CZ, 0);
+                for (int x = 0; x < tt; x++) cround_fwd(v, F);
+                int w = -1;
+                for (int k = 0; k < 16 && w < 0; k++) if (contra(F[k], B[k])) w = k;
+                if (w < 0) continue;
+                ncon++;
+                U64 fbad = 0, bbad = 0;
+                U64 skf = skey(7, (unsigned)(d * 8 + tt)), skb = skey(8, (unsigned)(o * 8 + tt));
+                #pragma omp parallel for reduction(+:fbad, bbad)
+                for (U64 i = 0; i < NS; i++) {
+                    W s[16], u[16];
+                    fill_state(s, skf, i);
+                    for (int k = 0; k < 16; k++) u[k] = s[k] ^ D[k];
+                    for (int x = 0; x < tt; x++) { round_fwd(v, R - 1 - x, s); round_fwd(v, R - 1 - x, u); }
+                    fbad += !cls_ok(F[w], s[w] ^ u[w]);
+                    W y[16], z[16], e[16];
+                    fill_state(y, skb, i);
+                    fill_state(e, skb ^ 0x5555555555555555ULL, i);
+                    for (int k = 0; k < 16; k++) {
+                        W dk = 0;
+                        if (B0[k].t == CE) dk = B0[k].v;
+                        else if (B0[k].t == CN) dk = e[k] ? e[k] : 1u;
+                        z[k] = y[k] ^ dk;
+                    }
+                    for (int x = 0; x < R - tt; x++) { round_inv(v, x, y); round_inv(v, x, z); }
+                    bbad += !cls_ok(B[w], y[w] ^ z[w]);
+                }
+                fok += fbad == 0; bok += bbad == 0; both += (fbad == 0 && bbad == 0);
+                if (shown < 4) {
+                    static const char *CN_[4] = {"0", "E", "N", "A"};
+                    printf("        input %d, output %d, split %d+%d, word w%d: fwd %s%s%08x (%llu/%llu bad), "
+                           "bwd %s%s%08x (%llu/%llu bad)\n", d, o, tt, R - tt, w,
+                           CN_[F[w].t], F[w].t == CE ? "=" : " ", F[w].v, (unsigned long long)fbad, (unsigned long long)NS,
+                           CN_[B[w].t], B[w].t == CE ? "=" : " ", B[w].v, (unsigned long long)bbad, (unsigned long long)NS);
+                    shown++;
+                }
+            }
+        }
+    }
+    printf("  %-5s contradictions %d: forward class holds in all samples %d, backward %d, both %d (%.1f s)\n",
+           VNAME[v], ncon, fok, bok, both, omp_get_wtime() - t0);
+    return ncon > 0 && both < ncon;
+}
+
 /* ---- attack 4a: 8R inside-out zero sums -------------------------------- */
 static int cube_bits(int c, int bits[20]) {
     int n = 0;
@@ -922,6 +1001,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[1], "zerosum")) f = run_zerosum(v);
         else if (!strcmp(argv[1], "cube20")) { run_cube20(v); f = 0; }
         else if (!strcmp(argv[1], "dl")) f = run_dl(v);
+        else if (!strcmp(argv[1], "idcheck")) f = run_idcheck(v);
         else { fprintf(stderr, "bad test\n"); return 2; }
         rc |= f;
         fflush(stdout);
