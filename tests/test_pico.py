@@ -164,7 +164,7 @@ assert cpu.reg_read(a.UC_ARM_REG_PC) == addr("sleep_ms")
 if len(sys.argv) == 4:
     profile, fast = sys.argv[2:]
     mode = "Fast" if fast == "ON" else "Compact"
-    assert any(f"v0.2.0 {profile} {mode} |" in line for line in serial), serial[:3]
+    assert any(f"v0.3.0 {profile} {mode} |" in line for line in serial), serial[:3]
     assert len(payload) <= (6580 if fast == "ON" else 4095)
     print(profile, mode, "packet image", len(payload), "bytes")
 print(serial[-1].strip())

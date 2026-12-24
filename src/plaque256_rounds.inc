@@ -10,7 +10,9 @@
     .endr
 .endm
 
-/* Arguments are physical word indices. P^4 exchanges the two halves.
+/* Arguments are physical word indices for the v0.3 routing
+ * ORDER = (7,2,8,13,11,14,4,1,15,10,0,5,3,6,12,9): round t of a group reads
+ * logical word i at ORDER^t[i]. P^4 exchanges the two halves.
  * The caller supplies start_round and row macros. */
 .macro four_rounds
     start_round
@@ -19,18 +21,18 @@
     row 8,9,10,11
     row 12,13,14,15
     start_round
-    row 1,6,11,12
-    row 5,10,15,0
-    row 9,14,3,4
-    row 13,2,7,8
+    row 7,2,8,13
+    row 11,14,4,1
+    row 15,10,0,5
+    row 3,6,12,9
     start_round
-    row 6,15,4,13
-    row 10,3,8,1
-    row 14,7,12,5
-    row 2,11,0,9
+    row 1,8,15,6
+    row 5,12,11,2
+    row 9,0,7,14
+    row 13,4,3,10
     start_round
-    row 15,8,5,2
-    row 3,12,9,6
-    row 7,0,13,10
-    row 11,4,1,14
+    row 2,15,9,4
+    row 14,3,5,8
+    row 10,7,1,12
+    row 6,11,13,0
 .endm

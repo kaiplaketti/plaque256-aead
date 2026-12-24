@@ -113,7 +113,7 @@ def build(dest, compiler, fast=False, profile="normal"):
     for n in lengths:
         offsets.append(len(packets))
         ct, tag = seal(key, nonce, ad, plain[:n], profile)
-        if len(ct) != n or len(tag) != 16:
+        if len(ct) != n or len(tag) != 32:
             raise ValueError("unexpected board packet size")
         packets.extend(ct + tag)
 

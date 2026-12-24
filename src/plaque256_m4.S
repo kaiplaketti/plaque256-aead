@@ -9,15 +9,47 @@
 #include "plaque256_rounds.inc"
 .section .text.map119,"ax",%progbits
 .altmacro
+/* Fully unrolled: rc = 65 + 4r + j is an immediate and k = T[r & 7] + rc*PHI
+ * a literal for row 0 of each round (rows 1..3 add PHI). P^4 is the half
+ * swap i <-> i^8, so the four rounds after a group index slots with the
+ * other flip and no words move between groups. R = 12 runs its first four
+ * rounds from a half swapped state (flip 8), which ends at the identity
+ * layout and joins the eight-round code. Branches depend only on the
+ * public round count. */
+.set rnd,0
+.set jrow,0
+.set flip,0
 .macro start_round
-    subs r1,#8
-    sub r12,r1,#65
-    adr lr,.Lkeys
-    ldr r2,[lr,r12]
+    .set rnd,rnd-1
+    .set jrow,0
+.endm
+.macro round_key
+    .if jrow
+        add r2,r2,r3
+    .else
+        .if (rnd - (rnd / 8) * 8) == 0
+            ldr r2,=(0x077cb531 + (65+4*rnd)*PHI - (((0x077cb531 + (65+4*rnd)*PHI) >> 32) << 32))
+        .elseif (rnd - (rnd / 8) * 8) == 1
+            ldr r2,=(0xfb98b520 + (65+4*rnd)*PHI - (((0xfb98b520 + (65+4*rnd)*PHI) >> 32) << 32))
+        .elseif (rnd - (rnd / 8) * 8) == 2
+            ldr r2,=(0xa360ae4f + (65+4*rnd)*PHI - (((0xa360ae4f + (65+4*rnd)*PHI) >> 32) << 32))
+        .elseif (rnd - (rnd / 8) * 8) == 3
+            ldr r2,=(0x65a9f710 + (65+4*rnd)*PHI - (((0x65a9f710 + (65+4*rnd)*PHI) >> 32) << 32))
+        .elseif (rnd - (rnd / 8) * 8) == 4
+            ldr r2,=(0x98f95da0 + (65+4*rnd)*PHI - (((0x98f95da0 + (65+4*rnd)*PHI) >> 32) << 32))
+        .elseif (rnd - (rnd / 8) * 8) == 5
+            ldr r2,=(0x72df5310 + (65+4*rnd)*PHI - (((0x72df5310 + (65+4*rnd)*PHI) >> 32) << 32))
+        .elseif (rnd - (rnd / 8) * 8) == 6
+            ldr r2,=(0xef89aca0 + (65+4*rnd)*PHI - (((0xef89aca0 + (65+4*rnd)*PHI) >> 32) << 32))
+        .else
+            ldr r2,=(0x05193adf + (65+4*rnd)*PHI - (((0x05193adf + (65+4*rnd)*PHI) >> 32) << 32))
+        .endif
+    .endif
 .endm
 .macro update a,b,c,d
+    round_key
     eor r12,r\a,r\d
-    eor r\a,r12,r1
+    eor r\a,r12,#(65+4*rnd+jrow)
     mul r12,r12,r3
     add lr,r2,r\a
     lsr r12,r12,#27
@@ -25,16 +57,19 @@
     ror r8,r8,r12
     add r\b,r\b,r8
     eor r\c,r\c,r\b
-    eor r12,r\c,r1
+    eor r12,r\c,#(65+4*rnd+jrow)
     mul r12,r12,r3
     add r8,lr,r\c
     lsr r12,r12,#27
     ror r8,r8,r12
     eor r\d,r\d,r8
-    adds r1,#1
-    add r2,r2,r3
+    .set jrow,jrow+1
 .endm
-.macro row a,b,c,d
+/* Physical slot = four_rounds index XOR flip; slots 0,4,8,12 live in r4-r7. */
+.macro row a0,b0,c0,d0
+    row_ %(\a0^flip),%(\b0^flip),%(\c0^flip),%(\d0^flip)
+.endm
+.macro row_ a,b,c,d
     .if (\a - (\a / 4) * 4) == 0
         ldr r9,[r0,#4*\b]
         ldr r10,[r0,#4*\c]
@@ -69,8 +104,12 @@
         str r11,[r0,#4*\c]
     .endif
 .endm
-.balign 4
-.Lkeys: first_keys
+/* Four rounds from round first down to first-3 with slot flip f. */
+.macro quartet first,f
+    .set rnd,\first+1
+    .set flip,\f
+    four_rounds
+.endm
 .global map119
 .type map119,%function
 .thumb_func
@@ -79,27 +118,28 @@ map119:
     beq.w .Lreturn
     push {r4-r11,lr}
     ldr r3,=PHI
-    lsls r1,#2
-    adds r1,#69
-    .irp n,4,5,6,7
-        ldr r\n,[r0,#(16*(\n-4))]
-    .endr
-.Lblock:
-    four_rounds
-    mov r8,r4
-    mov r4,r6
-    mov r6,r8
-    mov r8,r5
-    mov r5,r7
-    mov r7,r8
+    cmp r1,#12
+    bne.w .Lidentity
+    /* R = 12: half swap the memory words, load r4-r7 swapped (flip 8). */
     .irp off,4,8,12,20,24,28
         ldr r8,[r0,#\off]
         ldr r9,[r0,#(32+\off)]
         str r9,[r0,#\off]
         str r8,[r0,#(32+\off)]
     .endr
-    cmp r1,#69
-    bne.w .Lblock
+    .irp n,4,5,6,7
+        ldr r\n,[r0,#(16*((\n-4)^2))]
+    .endr
+    quartet 11,8
+    b.w .Ljoin
+.ltorg
+.Lidentity:
+    .irp n,4,5,6,7
+        ldr r\n,[r0,#(16*(\n-4))]
+    .endr
+.Ljoin:
+    quartet 7,0
+    quartet 3,8
     .irp n,4,5,6,7
         str r\n,[r0,#(16*(\n-4))]
     .endr

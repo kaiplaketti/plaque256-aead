@@ -7,6 +7,7 @@
 #include "hardware/structs/systick.h"
 #include "hardware/xip_cache.h"
 #include "kernels.h"
+#define TAG_BYTES 32u /* PLAQUE-256 v0.3: S[32:64] XOR K[0:32] */
 
 #define REPS 64u
 #define MASK 0xffffffu
@@ -33,7 +34,7 @@ static uint8_t ALIGNED key[32], ALIGNED iv[16], ALIGNED aad[16];
 /* No other core, interrupt handler, USB or DMA has access to the private
    output or temporary plaintext. Do not publish a buffer before success. */
 static uint8_t ALIGNED plain[1024], ALIGNED cipher[1024], ALIGNED out[1040];
-static uint8_t ALIGNED work[1040], ALIGNED mac[16];
+static uint8_t ALIGNED work[1040], ALIGNED mac[TAG_BYTES];
 static uint8_t ALIGNED ctx[48], ALIGNED stack_area[4096];
 static unsigned hz, overhead;
 typedef struct {
@@ -168,8 +169,8 @@ static int verify_one(const implementation *a, unsigned i) {
         const uint8_t *v = expected(j);
         packet enc = request(a, n, 0), dec = request(a, n, 1);
         memset(cipher, 0xa5, n);
-        memset(mac, 0xa5, 16);
-        if (a->init(&enc) || a->seal(&enc) || memcmp(cipher, v, n) || memcmp(mac, v + n, 16))
+        memset(mac, 0xa5, TAG_BYTES);
+        if (a->init(&enc) || a->seal(&enc) || memcmp(cipher, v, n) || memcmp(mac, v + n, TAG_BYTES))
             return 0;
         reset_buffers();
         if (a->init(&dec) || a->open_msg(&dec) || !valid_output(a, n))
@@ -198,7 +199,7 @@ static int verify_one(const implementation *a, unsigned i) {
         reset_buffers();
         /* Exercise NULL,0 workspace on the path that previously nested two frames. */
         if (a->init(&dec) || !stack_probe(a->open_msg, &dec, &times[i][j]) || !valid_output(a, n) ||
-            memcmp(cipher, v, n) || memcmp(mac, v + n, 16))
+            memcmp(cipher, v, n) || memcmp(mac, v + n, TAG_BYTES))
             return 0;
     }
     return 1;
@@ -209,12 +210,12 @@ static int bench_one(const implementation *a, unsigned i) {
         const uint8_t *v = expected(j);
         packet p = request(a, n, 1);
         memcpy(cipher, v, n);
-        memcpy(mac, v + n, 16);
+        memcpy(mac, v + n, TAG_BYTES);
         result *r = &times[i][j];
         for (int cold = 1; cold >= 0; cold--) {
             reset_buffers();
             if (a->init(&p) || !series(a->open_msg, &p, cold, cold ? &r->cold : &r->warm) ||
-                !valid_output(a, n) || memcmp(cipher, v, n) || memcmp(mac, v + n, 16))
+                !valid_output(a, n) || memcmp(cipher, v, n) || memcmp(mac, v + n, TAG_BYTES))
                 return 0;
         }
     }
@@ -239,9 +240,9 @@ static void report(void) {
 static int run(void) {
     overhead = calibrate();
     printf(
-        "\r\n=== 160 | RP2040 %u Hz | software AEAD open | AAD=16 tag=16 | N=%u SysTick=%u ===\r\n",
+        "\r\n=== 160 | RP2040 %u Hz | software AEAD open | AAD=16 tag=32 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 v0.2.0 " BOARD_VARIANT " | open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 v0.3.0 " BOARD_VARIANT " | open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",

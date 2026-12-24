@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: MIT
- * V2 Fast. Carry six words over a round boundary. Number rows 0..3.
- * After ascending rows: r8=A2, r10=B2, r11=C0, ip=C3, lr=D1, r6=B3.
- * After descending rows: r8=A3, r10=B1, r11=C1, ip=C2, lr=D2, r6=B0.
- * For next row j the inputs are B[j], C[j+1], D[j+2], A[j+3] mod 4.
- * Every unlisted word remains in its physical state slot. r9 is untouched.
+ * V2 Fast, v0.3 routing ORDER = (7,2,8,13,11,14,4,1,15,10,0,5,3,6,12,9).
+ * Every round processes rows 0..3 in ascending order. With this routing the
+ * next round's row j reads b = C[-j mod 4], so all four C words cross each
+ * round boundary in high registers and every b input is a single ADD:
+ *   r11 = C0 (row 0), r10 = C2 (row 2), and r8/ip alternate between C1 and
+ *   C3 with the round parity (C1 feeds row 3, C3 feeds row 1).
+ * Row 0 also takes a = D1 from lr and d = B3 in place in r6, left there by
+ * row 3. Every other word stays in its physical state slot. r9 is untouched.
  */
 .syntax unified
 .cpu cortex-m0
@@ -25,92 +28,60 @@ map119:
     beq .Lprefix
     b .Leight
 
-/* Slot numbers are P^i offsets. */
-.macro vrow j,a,b,c,d,dir
-    .if \dir == 1
-        .set order,\j
+/* Slot numbers are ORDER^i offsets. Source/target m = state slot,
+ * n = keep in the working register, k = input already in rd, otherwise
+ * the named register. rd holds d and d', rb holds b'. */
+.macro getw reg,src,slot
+    .ifc \src,m
+        ldr \reg,[r0,#(4*(\slot))]
     .else
-        .set order,3-\j
+        mov \reg,\src
     .endif
-    .if order
-        .if \dir == 1
-            adds r1,#1
-            adds r2,r2,r3
-        .else
-            subs r1,#1
-            subs r2,r2,r3
+.endm
+.macro putw reg,dst,slot
+    .ifc \dst,m
+        str \reg,[r0,#(4*(\slot))]
+    .else
+        .ifnc \dst,n
+            mov \dst,\reg
         .endif
     .endif
-
-    .if incoming && order == 0
-        mov r5,r8
-        eors r6,r5
-        movs r4,r6
-        muls r6,r3
-        lsrs r6,r6,#27
-    .else
-        .if incoming && order == 1
-            mov r4,r10
-        .else
-            ldr r4,[r0,#(4*(\a))]
-        .endif
-        ldr r5,[r0,#(4*(\d))]
-        eors r4,r5
-        movs r7,r4
+.endm
+.macro vrow j,a,b,c,d,sa,sb,sc,sd,oa,ob,oc,od,rd=r5,rb=r6
+    .if \j
+        adds r1,#1
+        adds r2,r2,r3
     .endif
+    getw r4,\sa,\a
+    .ifnc \sd,k
+        getw \rd,\sd,\d
+    .endif
+    eors r4,\rd
+    movs r7,r4              /* a XOR d = a' XOR rc */
     eors r4,r1
-    .if outgoing && ((\dir == 1 && order == 2) || (\dir == -1 && order == 0))
-        mov r8,r4
+    putw r4,\oa,\a
+    adds r4,r4,r2           /* common k + a' */
+    muls r7,r3
+    lsrs r7,r7,#27
+    adds \rb,r4,\rd
+    rors \rb,r7
+    .ifc \sb,m
+        ldr r7,[r0,#(4*(\b))]
+        adds \rb,\rb,r7
     .else
-        str r4,[r0,#(4*(\a))]
+        add \rb,\sb
     .endif
-    adds r4,r4,r2
-    .if incoming && order == 0
-        adds r7,r4,r5
-        rors r7,r6
-        add r7,r11
-        str r7,[r0,#(4*(\b))]
-        mov r6,lr
-        eors r7,r6
-    .else
-        muls r7,r3
-        lsrs r7,r7,#27
-        adds r6,r4,r5
-        rors r6,r7
-        .if incoming && order == 1
-            add r6,ip
-        .else
-            ldr r7,[r0,#(4*(\b))]
-            adds r6,r6,r7
-        .endif
-    .endif
-    .if !incoming || order != 0
-        .if outgoing && order == 2
-            mov r10,r6
-        .elseif !outgoing || order != 3
-            str r6,[r0,#(4*(\b))]
-        .endif
-        ldr r7,[r0,#(4*(\c))]
-        eors r7,r6
-    .endif
-    .if outgoing && ((\dir == 1 && order == 0) || (\dir == -1 && order == 2))
-        mov r11,r7
-    .elseif outgoing && ((\dir == 1 && order == 3) || (\dir == -1 && order == 1))
-        mov ip,r7
-    .else
-        str r7,[r0,#(4*(\c))]
-    .endif
+    putw \rb,\ob,\b
+    getw r7,\sc,\c
+    eors r7,\rb
+    putw r7,\oc,\c
     adds r4,r4,r7
     eors r7,r1
     muls r7,r3
     lsrs r7,r7,#27
     rors r4,r7
-    eors r5,r4
-    .if outgoing && order == 1
-        mov lr,r5
-    .else
-        str r5,[r0,#(4*(\d))]
-    .endif
+    eors \rd,r4
+    putw \rd,\od,\d
 .endm
 
 .macro round_key r,j,t
@@ -118,31 +89,50 @@ map119:
     movs r1,#rc
     ldr r2,=((\t + rc*PHI) & 0xffffffff)
 .endm
+/* One round. in = 1 takes the carried words, out = 1 leaves them.
+ * Parity p: C1 goes to r8 when p = 0 and to ip when p = 1, C3 to the other.
+ * Row 1 reads the previous C3 and row 3 the previous C1, each from the
+ * register that the same row then overwrites with its own c'. */
+.macro vrows in,out,f,r1c,r3c,a0,b0,c0,d0,a1,b1,c1,d1,a2,b2,c2,d2,a3,b3,c3,d3
+    .if \in
+        .if \out
+            vrow 0,(\a0^\f),(\b0^\f),(\c0^\f),(\d0^\f),lr,r11,m,k,m,m,r11,m,r6,r5
+            vrow 1,(\a1^\f),(\b1^\f),(\c1^\f),(\d1^\f),m,\r1c,m,m,m,m,\r1c,lr
+            vrow 2,(\a2^\f),(\b2^\f),(\c2^\f),(\d2^\f),m,r10,m,m,m,m,r10,m
+            vrow 3,(\a3^\f),(\b3^\f),(\c3^\f),(\d3^\f),m,\r3c,m,m,m,n,\r3c,m
+        .else
+            vrow 0,(\a0^\f),(\b0^\f),(\c0^\f),(\d0^\f),lr,r11,m,k,m,m,m,m,r6,r5
+            vrow 1,(\a1^\f),(\b1^\f),(\c1^\f),(\d1^\f),m,\r1c,m,m,m,m,m,m
+            vrow 2,(\a2^\f),(\b2^\f),(\c2^\f),(\d2^\f),m,r10,m,m,m,m,m,m
+            vrow 3,(\a3^\f),(\b3^\f),(\c3^\f),(\d3^\f),m,\r3c,m,m,m,m,m,m
+        .endif
+    .else
+        vrow 0,(\a0^\f),(\b0^\f),(\c0^\f),(\d0^\f),m,m,m,m,m,m,r11,m
+        vrow 1,(\a1^\f),(\b1^\f),(\c1^\f),(\d1^\f),m,m,m,m,m,m,\r1c,lr
+        vrow 2,(\a2^\f),(\b2^\f),(\c2^\f),(\d2^\f),m,m,m,m,m,m,r10,m
+        vrow 3,(\a3^\f),(\b3^\f),(\c3^\f),(\d3^\f),m,m,m,m,m,n,\r3c,m
+    .endif
+.endm
+/* Even rounds write C1 to r8 and C3 to ip; odd rounds the reverse. Row 1 of
+ * an even round reads C3 of the odd round before it from r8, row 3 reads C1
+ * from ip, so r1c/r3c name both the source and the target register. */
+.macro vround in,out,p,f,rows:vararg
+    .if \p
+        vrows \in,\out,\f,ip,r8,\rows
+    .else
+        vrows \in,\out,\f,r8,ip,\rows
+    .endif
+.endm
+/* Four rounds r = first .. first-3 with the four_rounds slot lists. */
 .macro quartet first,flip,firstblock,lastblock,t0,t1,t2,t3
-    .set incoming,1-\firstblock
-    .set outgoing,1
     round_key \first,0,\t0
-    vrow 0,0^\flip,1^\flip,2^\flip,3^\flip,1
-    vrow 1,4^\flip,5^\flip,6^\flip,7^\flip,1
-    vrow 2,8^\flip,9^\flip,10^\flip,11^\flip,1
-    vrow 3,12^\flip,13^\flip,14^\flip,15^\flip,1
-    .set incoming,1
-    round_key (\first-1),3,\t1
-    vrow 3,13^\flip,2^\flip,7^\flip,8^\flip,-1
-    vrow 2,9^\flip,14^\flip,3^\flip,4^\flip,-1
-    vrow 1,5^\flip,10^\flip,15^\flip,0^\flip,-1
-    vrow 0,1^\flip,6^\flip,11^\flip,12^\flip,-1
+    vround (1-\firstblock),1,0,\flip, 0,1,2,3, 4,5,6,7, 8,9,10,11, 12,13,14,15
+    round_key (\first-1),0,\t1
+    vround 1,1,1,\flip, 7,2,8,13, 11,14,4,1, 15,10,0,5, 3,6,12,9
     round_key (\first-2),0,\t2
-    vrow 0,6^\flip,15^\flip,4^\flip,13^\flip,1
-    vrow 1,10^\flip,3^\flip,8^\flip,1^\flip,1
-    vrow 2,14^\flip,7^\flip,12^\flip,5^\flip,1
-    vrow 3,2^\flip,11^\flip,0^\flip,9^\flip,1
-    .set outgoing,1-\lastblock
-    round_key (\first-3),3,\t3
-    vrow 3,11^\flip,4^\flip,1^\flip,14^\flip,-1
-    vrow 2,7^\flip,0^\flip,13^\flip,10^\flip,-1
-    vrow 1,3^\flip,12^\flip,9^\flip,6^\flip,-1
-    vrow 0,15^\flip,8^\flip,5^\flip,2^\flip,-1
+    vround 1,1,0,\flip, 1,8,15,6, 5,12,11,2, 9,0,7,14, 13,4,3,10
+    round_key (\first-3),0,\t3
+    vround 1,(1-\lastblock),1,\flip, 2,15,9,4, 14,3,5,8, 10,7,1,12, 6,11,13,0
 .endm
 .Lprefix:
     quartet 11,0,1,1,0x65a9f710,0xa360ae4f,0xfb98b520,0x077cb531

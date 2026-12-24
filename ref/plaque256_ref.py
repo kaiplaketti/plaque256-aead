@@ -1,13 +1,14 @@
-"""PLAQUE-256 v0.2.0 reference for public test vectors only. SPDX-License-Identifier: MIT"""
+"""PLAQUE-256 v0.3 reference for public test vectors only. SPDX-License-Identifier: MIT"""
 from hmac import compare_digest
 from struct import pack, unpack
 
 T = (0x077CB531, 0xFB98B520, 0xA360AE4F, 0x65A9F710,
      0x98F95DA0, 0x72DF5310, 0xEF89ACA0, 0x05193ADF)
-ORDER = (1, 6, 11, 12, 5, 10, 15, 0, 9, 14, 3, 4, 13, 2, 7, 8)
+ORDER = (7, 2, 8, 13, 11, 14, 4, 1, 15, 10, 0, 5, 3, 6, 12, 9)
 MASK = (1 << 32) - 1
 PHI = 0x9E3779B9
-PROFILES = {"normal": (8, b"J7077-v3"), "extra_safe": (12, b"J7077-x3")}
+PROFILES = {"normal": (8, b"PLQ3-n08"), "extra_safe": (12, b"PLQ3-x12")}
+TAG_BYTES = 32
 
 
 def ror32(v, i):
@@ -58,7 +59,6 @@ def _packet(key, nonce, ad, data, decrypt, profile="normal"):
             s[32 + i] ^= b
 
     step(0x71)
-    step(0x72)
     inject(key)
     for j, b in enumerate(ad):
         s[j % 32] ^= b
@@ -77,8 +77,7 @@ def _packet(key, nonce, ad, data, decrypt, profile="normal"):
     inject(key)
     inject(pack("<QQ", len(ad), len(data)))
     step(0x76)
-    step(0x77)
-    tag = bytes(s[32 + i] ^ key[i] for i in range(16))
+    tag = bytes(s[32 + i] ^ key[i] for i in range(TAG_BYTES))
     return bytes(result), tag
 
 

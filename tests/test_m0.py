@@ -31,13 +31,14 @@ FLASH = 0x10000000
 RETURN = FLASH + 0xF000
 CTX, KEY, IV, AD, PT, CT, DST, TAG, WORK, PACKET = [RAM + i * 4096 for i in range(10)]
 SAVED = [0x12340000 + i for i in range(8)]
+TAGLEN = 32
 PERM8 = (
-    "7e0743f0c25a6e54cd646505b50802189c0c0c3b9bce05c2acaab83d03f90ebb"
-    "945e3d2de827e593c75ebfa6b708c1e24427f3a4fe4f7a3ad4ce37bbfadc4101"
+    "20434ac9e5e0ef2daba8d224796a26372cafe82adfd3efe85f0a4a328f423c07"
+    "4f388b9761b3db721d4f640da267adcade6a961b846f54005d1b427c7d777397"
 )
 PERM12 = (
-    "7883f04daa0c13707228f48491f10321b624c1b0a44bfbf76c93f710aba6ed53"
-    "2299551ecf91015501e046b262e859f430a79194a137a753ccd016e5b62c5508"
+    "87ab81ed0e6a07508341aa460e2e133306b0b155b557a903ecdd8c096837b22b"
+    "46bde0ffefac8295e14d65791b80d9dcba635c29d303157cad56b7a8f55cb7ca"
 )
 
 
@@ -95,7 +96,7 @@ def full_api(b):
             assert call("init_ex", CTX, KEY + offset, 0, 0, rounds) == 0
             base = (CTX, IV + offset, AD + offset, len(ad))
             assert call("seal", *base, PT + offset, n, CT + offset, TAG + offset) == 0
-            assert b.read(CT + offset, n) == ct and b.read(TAG + offset, 16) == tag
+            assert b.read(CT + offset, n) == ct and b.read(TAG + offset, TAGLEN) == tag
             for method in ("open", "open_private", "open_work", "open_take"):
                 b.write(DST + offset, b"X" * (n + 1))
                 b.write(WORK + offset, b"Y" * (n + 1))
@@ -105,14 +106,16 @@ def full_api(b):
                 assert b.read(DST + offset, n + 1) == pt + b"X"
                 if method == "open_work":
                     assert b.read(WORK + offset, n + 1) == bytes(n) + b"Y"
-            b.write(TAG + offset, bytes([tag[0] ^ 1]))
-            assert call("open", *base, CT + offset, n, DST + offset, TAG + offset) == 0xFFFFFFFF
-            assert b.read(DST + offset, n) == bytes(n)
+            for pos in (0, TAGLEN - 1):
+                b.write(TAG + offset, tag)
+                b.write(TAG + offset + pos, bytes([tag[pos] ^ 1]))
+                assert call("open", *base, CT + offset, n, DST + offset, TAG + offset) == 0xFFFFFFFF
+                assert b.read(DST + offset, n) == bytes(n)
             call("forget", CTX)
             assert b.read(CTX, 48) == bytes(48)
             cases += 1
     assert cases == 2178
-    print("Thumb: 2178 KAT, both profiles, all seven API functions, rejection, ABI PASS")
+    print("Thumb: 2178 KAT, both profiles, all seven API functions, first/last tag byte rejection, ABI PASS")
 
 
 def empty_packet(b):
@@ -123,7 +126,7 @@ def empty_packet(b):
     assert b.call("plaque256_init", CTX, KEY) == 0
     base = (CTX, IV, AD, len(ad))
     assert b.call("plaque256_seal", *base, 0, 0, 0, TAG) == 0
-    assert b.read(TAG, 16) == tag
+    assert b.read(TAG, TAGLEN) == tag
     for bad in (False, True):
         if bad:
             b.write(TAG, b"X")
@@ -178,7 +181,7 @@ def stack_paths(b):
                 ct, dst, tag, work = (addr+offset for addr in (CT, DST, TAG, WORK))
                 assert b.call("plaque256_seal", *base, PT+offset, n, ct, tag) == 0
                 peaks["seal"] = max(peaks.get("seal", 0), b.watermark(0xa5))
-                ciphertext, mac = bytes(b.read(ct, n)), bytes(b.read(tag, 16))
+                ciphertext, mac = bytes(b.read(ct, n)), bytes(b.read(tag, TAGLEN))
                 for method, out, extra in (
                     ("open_private", ct, ()), ("open_private", dst, ()),
                     ("open_work", dst, (0, 0)), ("open_work", ct, (0, 0)),
@@ -215,7 +218,7 @@ def packet_boundaries(b):
                 b.write(PT+x-1, b"L" + pt + b"R")
                 assert b.call("plaque256_seal", *base, PT+x, n, PT+x, TAG+y) == 0
                 assert b.read(PT+x-1, n+2) == b"L" + ct + b"R"
-                assert b.read(TAG+y, 16) == tag
+                assert b.read(TAG+y, TAGLEN) == tag
                 for bad in (False, True):
                     b.write(TAG+y, bytes([tag[0] ^ bad]) + tag[1:])
                     for addr in (DST+y, WORK+z):

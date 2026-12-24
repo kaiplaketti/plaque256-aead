@@ -43,6 +43,6 @@ for an in [0,16,32,65]:
                     b.cpu.hook_del(h)
                     assert rc==case['result']==(0xffffffff if bad else 0)
                     assert case['writes']==n and b.read(dst,n)==(bytes(n) if bad else pt)
-                    assert case['calls']==5+an//32+n//32+(0 if bad else (n-1)//32),case
+                    assert case['calls']==3+an//32+n//32+(0 if bad else (n-1)//32),case
                     count+=1
 print(count,'open traces: tag return before output, failure wipe, permutation counts PASS')

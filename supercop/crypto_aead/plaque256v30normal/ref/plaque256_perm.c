@@ -1,5 +1,6 @@
-/* PLAQUE-256 / PLAKETTI-256 v0.2.0. Portable C99 V2 countdown permutation.
- * Round index runs r = rounds-1 .. 0. Routing is P(j,h) = (j+h, h+1) mod 4. */
+/* PLAQUE-256 / PLAKETTI-256 v0.3. Portable C99 V2 countdown permutation.
+ * Round index runs r = rounds-1 .. 0. Routing is new[i] = old[ORDER[i]] with
+ * ORDER = (7, 2, 8, 13, 11, 14, 4, 1, 15, 10, 0, 5, 3, 6, 12, 9). */
 #include <stdint.h>
 typedef uint32_t W;
 
@@ -24,22 +25,22 @@ void map119(W s[16], unsigned rounds) {
         }
         /* Two 8-cycles of new[i] = old[ORDER[i]]. */
         W t = s[0];
-        s[0] = s[1];
-        s[1] = s[6];
-        s[6] = s[15];
-        s[15] = s[8];
-        s[8] = s[9];
-        s[9] = s[14];
-        s[14] = s[7];
-        s[7] = t;
-        t = s[2];
-        s[2] = s[11];
-        s[11] = s[4];
-        s[4] = s[5];
-        s[5] = s[10];
-        s[10] = s[3];
-        s[3] = s[12];
-        s[12] = s[13];
-        s[13] = t;
+        s[0] = s[7];
+        s[7] = s[1];
+        s[1] = s[2];
+        s[2] = s[8];
+        s[8] = s[15];
+        s[15] = s[9];
+        s[9] = s[10];
+        s[10] = t;
+        t = s[3];
+        s[3] = s[13];
+        s[13] = s[6];
+        s[6] = s[4];
+        s[4] = s[11];
+        s[11] = s[5];
+        s[5] = s[14];
+        s[14] = s[12];
+        s[12] = t;
     }
 }
