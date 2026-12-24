@@ -22,6 +22,10 @@
  *          l in {0, c0[t], d0[t], c0[t]^d0[t], rev32(d0)[t], rev32(d0)[t]^c0[t]};
  *          a bit counts as recovered if any prediction exceeds the threshold.
  *          Word classes: x * PHI maps 0->0, MSB->MSB, other exact->nonzero.)
+ *   V04_Y2_XOR  as V04_Y2, but c1 = (c0 + rev32(b1)) ^ a1. Inverse:
+ *          c0 = (c1 ^ a1) - rev32(b1). Peel and word-class rules as for Y
+ *          (c0 needs a1, b1, c1). (Added 2026-12-24 at the user's request,
+ *          same criteria and seed; definitions fixed before any run.)
  * Routing g2_best ORDER, new[i] = old[ORDER[i]]; rounds r = R-1 .. 0.
  * V03 is checked against ref/plaque256_ref.py vectors before every run.
  *
@@ -75,6 +79,22 @@
  *  dl      Attack 4c. DL MSB pair: the 120 two-word MSB input differences,
  *          N = 5 * 10^6 pairs, R = 4, 5; max |p - 0.5| over 512 output-bit
  *          differences in sd = 0.5/sqrt(N). FAIL if > 5.0 sd at R = 5.
+ *  sac3    (added 2026-12-24 at the user's request, before any run; not
+ *          part of the original four attacks.) 3R SAC: for each of the 512
+ *          input bits, N = 2^16 random states (skey(7, bit)); flip the bit,
+ *          R = 3 permutation, count flips of each of the 512 output bits.
+ *          z = (count - N/2) / (sqrt(N)/2) per cell, 262,144 cells.
+ *          FAIL if any |z| > 5.6 (the user's stated 1 % family-wise
+ *          Bonferroni limit; the exact two-sided value is printed too).
+ *  dl4     (added 2026-12-24 at the user's request, before any run.) 4R
+ *          differential-linear: input differences dw1 = 0x00000001 and
+ *          dw1 = 0x80000000 (state word 1 only), N = 2^22 random states
+ *          (skey(8, d)), R = 4 permutation. For each row j = 0..3 of the
+ *          output state (a = w4j, b = w4j+1, c = w4j+2) and bit t = 0..31,
+ *          the mask bit c[t] ^ b[(t+24)&31] ^ a[t] is XORed between the two
+ *          outputs; z = (#zero - N/2) / (sqrt(N)/2), 2 x 128 = 256 cells.
+ *          FAIL if any |z| > 5.0 (the user's stated limit; the exact 1 %
+ *          Bonferroni value for 256 cells is printed too).
  *  stream  Attack 4d. PractRand stream, mode "perm" of
  *          cryptanalysis/v03_routing/src/practrand_stream.c with the variant.
  *          Run: v04_redteam stream V 4 5368709120 |
@@ -84,8 +104,9 @@
  * Build: gcc -O3 -march=native -fopenmp cryptanalysis/v04_redteam.c -lm \
  *            -o cryptanalysis/v04_redteam
  * Usage: v04_redteam TEST VARIANT   (TEST in selftest bij peel init impdiff
- *                                    zerosum cube20 dl; VARIANT in V03 V04_A
- *                                    V04_B V04_C all)
+ *                                    zerosum cube20 dl idcheck sac3 dl4;
+ *                                    VARIANT in V03 V04_A V04_B V04_C
+ *                                    V04_ADCS V04_Y1 V04_Y2 V04_Y2_XOR all)
  *        v04_redteam stream VARIANT ROUNDS BYTES
  * Statistical tests at the stated sample sizes; not a security proof.
  */
@@ -103,9 +124,9 @@ typedef uint64_t U64;
 #define SEED 0x20261224ULL
 #define MSB 0x80000000u
 
-enum { V03, V04A, V04B, V04C, V04ADCS, V04Y1, V04Y2, NVAR };
-static const char *VNAME[NVAR] = {"V03", "V04_A", "V04_B", "V04_C", "V04_ADCS", "V04_Y1", "V04_Y2"};
-#define ISY(v) ((v) == V04Y1 || (v) == V04Y2)
+enum { V03, V04A, V04B, V04C, V04ADCS, V04Y1, V04Y2, V04Y2X, NVAR };
+static const char *VNAME[NVAR] = {"V03", "V04_A", "V04_B", "V04_C", "V04_ADCS", "V04_Y1", "V04_Y2", "V04_Y2_XOR"};
+#define ISY(v) ((v) == V04Y1 || (v) == V04Y2 || (v) == V04Y2X)
 
 static const W T_TAB[8] = {
     0x077cb531u, 0xfb98b520u, 0xa360ae4fu, 0x65a9f710u,
@@ -166,7 +187,7 @@ static inline void row_fwd(int v, int r, int j, W p[4]) {
     if (ISY(v)) {
         a = a + yF(v, c, d, q, k);
         b = b + ror32(k + a + d, idx(a, q));
-        c = c + rev32(b) + a;
+        c = v == V04Y2X ? (c + rev32(b)) ^ a : c + rev32(b) + a;
         d = d ^ ror32(k + c + a, idx(c, q));
         p[0] = a; p[1] = b; p[2] = c; p[3] = d;
         return;
@@ -191,7 +212,7 @@ static inline void row_inv(int v, int r, int j, W p[4]) {
     W a = p[0], b = p[1], c = p[2], d = p[3];
     W d0 = d ^ ror32(k + c + a, idx(c, q));
     if (ISY(v)) {
-        W c0y = c - rev32(b) - a;
+        W c0y = v == V04Y2X ? (c ^ a) - rev32(b) : c - rev32(b) - a;
         W b0y = b - ror32(k + a + d0, idx(a, q));
         p[0] = a - yF(v, c0y, d0, q, k); p[1] = b0y; p[2] = c0y; p[3] = d0;
         return;
@@ -339,7 +360,7 @@ static void peel_round(int v, int r, const int kout[16], const W sout[16],
         if (ISY(v)) {
             kc0 = ka && kb && kc;
             if (kd0) d0 = d ^ ror32(k + c + a, idx(c, q));
-            if (kc0) c0 = c - rev32(b) - a;
+            if (kc0) c0 = v == V04Y2X ? (c ^ a) - rev32(b) : c - rev32(b) - a;
             if (ka && kb && kd0) { kb0 = 1; b0 = b - ror32(k + a + d0, idx(a, q)); }
             if (ka && kc0 && kd0) { ka0 = 1; a0 = a - yF(v, c0, d0, q, k); }
             if (ka && !ka0) { rel[*nrel].row = j; rel[*nrel].V = a; (*nrel)++; }
@@ -559,8 +580,8 @@ static Cls cF(Cls rot, Cls sum) {
     if (sum.t == CE) return mk(CN, 0);
     return sum;
 }
-static int HOP[NVAR] = {L_ID, L_REV32, L_REV16, L_ROR16, L_REV32, L_ID, L_ID};
-static int GOP[NVAR] = {L_ID, L_REV16, L_REV32, L_ID, L_REV16, L_ID, L_ID};
+static int HOP[NVAR] = {L_ID, L_REV32, L_REV16, L_ROR16, L_REV32, L_ID, L_ID, L_ID};
+static int GOP[NVAR] = {L_ID, L_REV16, L_REV32, L_ID, L_REV16, L_ID, L_ID, L_ID};
 /* x * PHI (PHI odd): bijective; MSB difference passes exactly */
 static Cls cmul(Cls x) {
     if (x.t == CE) return x.v == MSB ? x : mk(CN, 0);
@@ -593,7 +614,7 @@ static void crow_fwd(int v, Cls p[4]) {
     if (ISY(v)) {
         a = cadd(a, cyF(v, c, d));
         b = cadd(b, cF(a, cconst(cadd(a, d))));
-        c = cadd(cadd(c, clin(b, L_REV32)), a);
+        c = v == V04Y2X ? cx(cadd(c, clin(b, L_REV32)), a) : cadd(cadd(c, clin(b, L_REV32)), a);
         d = cx(d, cF(c, cconst(cadd(c, a))));
         p[0] = a; p[1] = b; p[2] = c; p[3] = d;
         return;
@@ -615,7 +636,7 @@ static void crow_bwd(int v, Cls p[4]) {
     Cls a = p[0], b = p[1], c = p[2], d = p[3];
     Cls d0 = cx(d, cF(c, cconst(cadd(c, a))));
     if (ISY(v)) {
-        Cls c0y = cadd(cadd(c, clin(b, L_REV32)), a);
+        Cls c0y = v == V04Y2X ? cadd(cx(c, a), clin(b, L_REV32)) : cadd(cadd(c, clin(b, L_REV32)), a);
         Cls b0y = cadd(b, cF(a, cconst(cadd(a, d0))));
         p[0] = cadd(a, cyF(v, c0y, d0)); p[1] = b0y; p[2] = c0y; p[3] = d0;
         return;
@@ -1044,6 +1065,96 @@ static int run_dl(int v) {
     return fail;
 }
 
+/* ---- sac3 / dl4 (added 2026-12-24, definitions in the header) ---------- */
+static double bonf_z(double cells) {   /* two-sided z with 2 Q(z) = 0.01 / cells */
+    double lo = 0, hi = 12;
+    for (int it = 0; it < 200; it++) { double mid = (lo + hi) / 2; if (norm_tail2(mid) > 0.01 / cells) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+}
+static int run_sac3(int v) {
+    const U64 N = 1ULL << 16;
+    const double sd = sqrt((double)N) / 2.0, lim = 5.6;
+    double t0 = omp_get_wtime(), zmax = 0, psum = 0; int over = 0, nfix = 0, bi = 0, bo = 0;
+    for (int ib = 0; ib < 512; ib++) {
+        U64 sk = skey(7, (unsigned)ib);
+        U64 cnt[512] = {0};
+        #pragma omp parallel
+        {
+            U64 lc[512] = {0}, acc8[64]; memset(acc8, 0, sizeof acc8); int pend = 0;
+            #pragma omp for schedule(static)
+            for (U64 i = 0; i < N; i++) {
+                W a[16], b[16]; fill_state(a, sk, i);
+                memcpy(b, a, sizeof b); b[ib >> 5] ^= 1u << (ib & 31);
+                perm_fwd(v, a, 3); perm_fwd(v, b, 3);
+                for (int w = 0; w < 16; w++) {
+                    W x = a[w] ^ b[w];
+                    acc8[4*w] += SPREAD[x & 0xFF]; acc8[4*w+1] += SPREAD[(x >> 8) & 0xFF];
+                    acc8[4*w+2] += SPREAD[(x >> 16) & 0xFF]; acc8[4*w+3] += SPREAD[x >> 24];
+                }
+                if (++pend == 255) {
+                    for (int q = 0; q < 64; q++) for (int y = 0; y < 8; y++) lc[q*8+y] += (acc8[q] >> (8*y)) & 0xFF;
+                    memset(acc8, 0, sizeof acc8); pend = 0;
+                }
+            }
+            for (int q = 0; q < 64; q++) for (int y = 0; y < 8; y++) lc[q*8+y] += (acc8[q] >> (8*y)) & 0xFF;
+            #pragma omp critical
+            for (int k = 0; k < 512; k++) cnt[k] += lc[k];
+        }
+        for (int k = 0; k < 512; k++) {
+            /* cnt index q*8+y is byte q, bit y: word q/4, bit 8*(q%4)+y */
+            int ob = (k >> 3) / 4 * 32 + 8 * ((k >> 3) % 4) + (k & 7);
+            double z = fabs((double)cnt[k] - (double)N / 2) / sd;
+            psum += (double)cnt[k] / (double)N;
+            if (cnt[k] == 0 || cnt[k] == N) nfix++;
+            if (z > lim) over++;
+            if (z > zmax) { zmax = z; bi = ib; bo = ob; }
+        }
+    }
+    printf("  %-5s 3R SAC, 512 x 512 cells x %llu states: max |z| %.2f (in w%d bit %d -> out w%d bit %d), "
+           "cells |z| > %.1f: %d / 262144, cells p in {0,1}: %d, mean p %.5f, exact 1%% Bonferroni z %.2f (%.1f s)\n",
+           VNAME[v], (unsigned long long)N, zmax, bi / 32, bi % 32, bo / 32, bo % 32, lim, over, nfix,
+           psum / 262144.0, bonf_z(262144.0), omp_get_wtime() - t0);
+    printf("        -> %s\n", over ? "FAIL" : "PASS");
+    return over != 0;
+}
+static int run_dl4(int v) {
+    const U64 N = 1ULL << 22;
+    const double sd = sqrt((double)N) / 2.0, lim = 5.0;
+    const W DIN[2] = {0x00000001u, 0x80000000u};
+    double t0 = omp_get_wtime(), zmax = 0; int over = 0, bd = 0, bj = 0, bt = 0;
+    for (int dd = 0; dd < 2; dd++) {
+        U64 sk = skey(8, (unsigned)dd);
+        U64 zero[128] = {0};
+        #pragma omp parallel
+        {
+            U64 lz[128] = {0};
+            #pragma omp for schedule(static)
+            for (U64 i = 0; i < N; i++) {
+                W a[16], b[16]; fill_state(a, sk, i);
+                memcpy(b, a, sizeof b); b[1] ^= DIN[dd];
+                perm_fwd(v, a, 4); perm_fwd(v, b, 4);
+                for (int j = 0; j < 4; j++) {
+                    W da = a[4*j] ^ b[4*j], db = a[4*j+1] ^ b[4*j+1], dc = a[4*j+2] ^ b[4*j+2];
+                    W m = dc ^ ror32(db, 24) ^ da;   /* bit t = c[t] ^ b[(t+24)&31] ^ a[t] */
+                    for (int t = 0; t < 32; t++) lz[32*j+t] += !((m >> t) & 1u);
+                }
+            }
+            #pragma omp critical
+            for (int k = 0; k < 128; k++) zero[k] += lz[k];
+        }
+        for (int k = 0; k < 128; k++) {
+            double z = fabs((double)zero[k] - (double)N / 2) / sd;
+            if (z > lim) over++;
+            if (z > zmax) { zmax = z; bd = dd; bj = k / 32; bt = k % 32; }
+        }
+    }
+    printf("  %-5s 4R DL, dw1 in {0x00000001, 0x80000000} x %llu states, 256 cells: max |z| %.2f "
+           "(dw1 0x%08x, row %d bit %d), cells |z| > %.1f: %d / 256, exact 1%% Bonferroni z %.2f (%.1f s)\n",
+           VNAME[v], (unsigned long long)N, zmax, DIN[bd], bj, bt, lim, over, bonf_z(256.0), omp_get_wtime() - t0);
+    printf("        -> %s\n", over ? "FAIL" : "PASS");
+    return over != 0;
+}
+
 /* ---- PractRand stream -------------------------------------------------- */
 static int run_stream(int v, int R, U64 total) {
     setvbuf(stdout, 0, _IOFBF, 1 << 20);
@@ -1092,6 +1203,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[1], "cube20")) { run_cube20(v); f = 0; }
         else if (!strcmp(argv[1], "dl")) f = run_dl(v);
         else if (!strcmp(argv[1], "idcheck")) f = run_idcheck(v);
+        else if (!strcmp(argv[1], "sac3")) f = run_sac3(v);
+        else if (!strcmp(argv[1], "dl4")) f = run_dl4(v);
         else { fprintf(stderr, "bad test\n"); return 2; }
         rc |= f;
         fflush(stdout);
