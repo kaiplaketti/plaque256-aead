@@ -15,10 +15,13 @@
  *   - Y row: rows 0 and 1 keep c + a' in lr (free there). Rows 2 and 3
  *     reload c and form c' = c + rev32(b') + (k + a') - k. Row 3 of an
  *     out round keeps b' in r6 and parks rev32(b') + a' in its c' register.
+ *   - V04_Y2_XOR (PLAQUE256_V04 == 3), c' = (c + rev32(b')) ^ a': rows 0
+ *     and 1 keep c in lr; every row forms a' = (k + a') - k for the XOR,
+ *     row 3 of an out round in r2 (k is reloaded by the next round_key).
  *   - r1..r3, ip and lr are zero on return.
  */
-#if PLAQUE256_V04 != 1 && PLAQUE256_V04 != 2
-#error "PLAQUE256_V04 must be 1 (V04_Y1) or 2 (V04_Y2)"
+#if PLAQUE256_V04 != 1 && PLAQUE256_V04 != 2 && PLAQUE256_V04 != 3
+#error "PLAQUE256_V04 must be 1 (V04_Y1), 2 (V04_Y2) or 3 (V04_Y2_XOR)"
 #endif
 .syntax unified
 .cpu cortex-m0
@@ -91,8 +94,10 @@ map119:
     adds r4,r4,r7           /* a' = a + F */
     putw r4,\oa,\a
     .if \j < 2
+#if PLAQUE256_V04 != 3
         adds \rb,\rb,r4
-        mov lr,\rb          /* c + a' */
+#endif
+        mov lr,\rb          /* c + a' (Y2_XOR: c) */
     .endif
     movs r7,r4
     eors r7,r1
@@ -109,6 +114,26 @@ map119:
     .endif
     putw \rb,\ob,\b
     rev r7,\rb
+#if PLAQUE256_V04 == 3
+    .if \j < 2
+        add r7,lr           /* c + rev32(b') */
+        subs \rb,r4,r2      /* a' */
+        eors r7,\rb
+    .else
+        .ifc \ob,n
+            mov \oc,r7
+            ldr r7,[r0,#(4*(\c))]
+            add r7,\oc
+            subs r2,r4,r2   /* a' (k is dead until round_key) */
+            eors r7,r2
+        .else
+            ldr \rb,[r0,#(4*(\c))]
+            adds r7,r7,\rb
+            subs \rb,r4,r2
+            eors r7,\rb
+        .endif
+    .endif
+#else
     .if \j < 2
         add r7,lr
     .else
@@ -125,6 +150,7 @@ map119:
             subs r7,r7,r2
         .endif
     .endif
+#endif
     putw r7,\oc,\c          /* c' = c + rev32(b') + a' */
     adds r4,r4,r7
     eors r7,r1

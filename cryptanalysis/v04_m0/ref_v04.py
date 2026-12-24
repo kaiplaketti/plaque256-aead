@@ -1,4 +1,4 @@
-"""Python reference for the research candidates V04_Y1 and V04_Y2.
+"""Python reference for the research candidates V04_Y1, V04_Y2 and V04_Y2_XOR.
 SPDX-License-Identifier: MIT
 
 permute(block, rounds, variant) mirrors ref/plaque256_ref.permute with the
@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ref"))
 import plaque256_ref as R  # noqa: E402
 
 M = 0xFFFFFFFF
-VARIANTS = ("V03", "V04_Y1", "V04_Y2")
+VARIANTS = ("V03", "V04_Y1", "V04_Y2", "V04_Y2_XOR")
 _V03 = R.permute
 
 
@@ -43,13 +43,13 @@ def words(v, s, rounds):
             else:
                 if v == "V04_Y1":
                     F = rev32((((rev32(d) + c + q) & M) * R.PHI) & M)
-                elif v == "V04_Y2":
+                elif v in ("V04_Y2", "V04_Y2_XOR"):
                     F = ror((k + d + c) & M, ((((d + c + q) & M) * R.PHI) & M) >> 27)
                 else:
                     raise ValueError(v)
                 a = (a + F) & M
                 b = (b + ror((k + a + d) & M, idx(a))) & M
-                c = (c + rev32(b) + a) & M
+                c = ((c + rev32(b)) & M) ^ a if v == "V04_Y2_XOR" else (c + rev32(b) + a) & M
             d = d ^ ror((k + c + a) & M, idx(c))
             rows += [a, b, c, d]
         s = [rows[R.ORDER[i]] for i in range(16)]

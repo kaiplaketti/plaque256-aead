@@ -12,13 +12,13 @@ HDR := include/plaque256.h include/j7.h
 ASM := src/plaque256_m0.S
 M0 = build/m0$(V04_SUFFIX)
 # Research builds of the v0.4 candidates, not PLAQUE-256 v0.3:
-# PLAQUE256_V04=1 (V04_Y1) or 2 (V04_Y2) swaps in the src/v04 cores for the
+# PLAQUE256_V04=1 (V04_Y1), 2 (V04_Y2) or 3 (V04_Y2_XOR, no M4 core) swaps in the src/v04 cores for the
 # M0 library and image, the Pico firmware and the M4 library. The v0.3 KAT
 # suite does not apply; cryptanalysis/v04_m0/check_v04.py checks these builds.
 PLAQUE256_V04 ?=
 ifneq ($(PLAQUE256_V04),)
-ifeq ($(filter 1 2,$(PLAQUE256_V04)),)
-$(error PLAQUE256_V04 must be 1 (V04_Y1) or 2 (V04_Y2))
+ifeq ($(filter 1 2 3,$(PLAQUE256_V04)),)
+$(error PLAQUE256_V04 must be 1 (V04_Y1), 2 (V04_Y2) or 3 (V04_Y2_XOR))
 endif
 ifneq ($(filter rv32 check-rv32,$(MAKECMDGOALS)),)
 $(error PLAQUE256_V04 has no RISC-V core)
@@ -26,6 +26,7 @@ endif
 ASM := src/v04/plaque256_m0_v04.S
 V04_FLAGS := -DPLAQUE256_V04=$(PLAQUE256_V04)
 V04_SUFFIX := -v04y$(PLAQUE256_V04)
+V04_NAME := $(word $(PLAQUE256_V04),V04_Y1 V04_Y2 V04_Y2_XOR)
 endif
 # Host builds keep SAVE_STATE. Cortex-M0 C frames stay inside 168 B without
 # that snapshot. The Thumb-1 V2 permutation itself uses 16 B.
@@ -88,7 +89,7 @@ $(M0)/library.elf: $(M0)/libplaque256.a examples/pico/image.ld
 	$(ARM_CC) $(M0FLAGS) -nostdlib -Wl,-T,examples/pico/image.ld,--build-id=none,-z,noexecstack \
 	  -Wl,--whole-archive $< -Wl,--no-whole-archive -lgcc -o $@
 measured: | $(M0)
-	$(PYTHON) -B examples/pico/build_image.py $(M0) $(ARM_CC) $(IMAGE_FLAGS) $(if $(PLAQUE256_V04),--perm V04_Y$(PLAQUE256_V04))
+	$(PYTHON) -B examples/pico/build_image.py $(M0) $(ARM_CC) $(IMAGE_FLAGS) $(if $(PLAQUE256_V04),--perm $(V04_NAME))
 m0: $(M0)/library.elf measured
 	$(ARM_PREFIX)size $(M0)/library.elf $(M0)/measured.elf $(M0)/perm.o
 	$(if $(PLAQUE256_V04),$(PYTHON) -B cryptanalysis/v04_m0/check_v04.py m0 $(M0) $(PLAQUE256_V04),$(PYTHON) -B tests/test_m0.py $(M0))
@@ -113,7 +114,7 @@ PICO_ENV := env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS -u CPATH -u LIBRARY
 
 pico:
 	$(PICO_ENV) cmake -S examples/pico -B $(PICO_DIR) -G Ninja -DPICO_BOARD=pico -DPLAQUE256_M0_FAST=$(PLAQUE256_M0_FAST) -DPICO_PROFILE=$(PICO_PROFILE) \
-	  -DPICO_PERM=$(if $(PLAQUE256_V04),V04_Y$(PLAQUE256_V04),V03) \
+	  -DPICO_PERM=$(if $(PLAQUE256_V04),$(V04_NAME),V03) \
 	  -DPICO_RIVALS="$(PICO_RIVALS)" \
 	  -DPICO_SDK_PATH="$(PICO_SDK_PATH)" \
 	  -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$$($(PYTHON) -c 'import sys; print(sys.executable)')"

@@ -1,4 +1,4 @@
-"""Generate a Compact Cortex-M0 map119 for V03, V04_Y1 or V04_Y2 (research only).
+"""Generate a Compact Cortex-M0 map119 for V03, V04_Y1, V04_Y2 or V04_Y2_XOR (research only).
 SPDX-License-Identifier: MIT
 
 Same frame as src/plaque256_m0.S: one round per loop iteration, r0 state,
@@ -44,6 +44,40 @@ TAIL_Y = [
     ('i', 'eors r5,r4'),             # d'
     ('st', 'd', 'r5', 'r7'),
 ]
+# V04_Y2_XOR: c' = (c + rev32(b')) ^ a'. c waits in r8; a' = (k + a') - k.
+TAIL_YX = [
+    ('i', 'mov r8,r7'),              # c
+    ('i', 'movs r6,r4'),
+    ('i', 'eors r6,r1'),
+    ('i', 'muls r6,r3'),
+    ('i', 'lsrs r6,r6,#27'),         # i(a')
+    ('i', 'adds r4,r4,r2'),          # S = k + a'
+    ('i', 'adds r7,r4,r5'),          # S + d
+    ('i', 'rors r7,r6'),
+    ('ld', 'r6', 'b'),
+    ('i', 'adds r7,r7,r6'),          # b'
+    ('st', 'b', 'r7', 'r6'),
+    ('i', 'rev r6,r7'),
+    ('i', 'add r6,r8'),              # c + rev32(b')
+    ('i', 'subs r7,r4,r2'),          # a'
+    ('i', 'eors r6,r7'),             # c'
+    ('st', 'c', 'r6', 'r7'),
+    ('i', 'adds r4,r4,r6'),          # k + a' + c'
+    ('i', 'eors r6,r1'),
+    ('i', 'muls r6,r3'),
+    ('i', 'lsrs r6,r6,#27'),         # i(c')
+    ('i', 'rors r4,r6'),
+    ('i', 'eors r5,r4'),             # d'
+    ('st', 'd', 'r5', 'r7'),
+]
+Y2_HEAD = [
+    ('ld', 'r5', 'd'), ('ld', 'r7', 'c'),
+    ('i', 'adds r6,r5,r7'),                           # s = d + c
+    ('i', 'adds r4,r6,r1'), ('i', 'muls r4,r3'), ('i', 'lsrs r4,r4,#27'),
+    ('i', 'adds r6,r6,r2'), ('i', 'rors r6,r4'),      # ROR(k + d + c, ...)
+    ('ld', 'r4', 'a'), ('i', 'adds r4,r4,r6'),        # a'
+    ('st', 'a', 'r4', 'r6'),
+]
 ROWS = {
     'V03': [
         ('ld', 'r4', 'a'), ('ld', 'r5', 'd'),
@@ -64,14 +98,8 @@ ROWS = {
         ('ld', 'r4', 'a'), ('i', 'adds r4,r4,r6'),        # a'
         ('st', 'a', 'r4', 'r6'),
     ] + TAIL_Y,
-    'V04_Y2': [
-        ('ld', 'r5', 'd'), ('ld', 'r7', 'c'),
-        ('i', 'adds r6,r5,r7'),                           # s = d + c
-        ('i', 'adds r4,r6,r1'), ('i', 'muls r4,r3'), ('i', 'lsrs r4,r4,#27'),
-        ('i', 'adds r6,r6,r2'), ('i', 'rors r6,r4'),      # ROR(k + d + c, ...)
-        ('ld', 'r4', 'a'), ('i', 'adds r4,r4,r6'),        # a'
-        ('st', 'a', 'r4', 'r6'),
-    ] + TAIL_Y,
+    'V04_Y2': Y2_HEAD + TAIL_Y,
+    'V04_Y2_XOR': Y2_HEAD + TAIL_YX,
 }
 ROLE = {'a': 0, 'b': 1, 'c': 2, 'd': 3}
 

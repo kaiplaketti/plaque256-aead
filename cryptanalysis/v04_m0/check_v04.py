@@ -32,7 +32,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 mode, out, v = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3])
-VARIANT = f"V04_Y{v}" if v else "V03"
+VARIANT = ("V03", "V04_Y1", "V04_Y2", "V04_Y2_XOR")[v]
 sys.path.insert(0, str(HERE))
 import ref_v04  # noqa: E402
 

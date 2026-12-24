@@ -81,7 +81,7 @@ def rivals_image(src, dest, asm, header):
 def build(dest, compiler, fast=False, profile="normal", perm="V03", rivals=None):
     # perm V04_Y1 / V04_Y2: research cores from src/v04 (not PLAQUE-256 v0.3)
     # and expected packets from cryptanalysis/v04_m0/ref_v04.py.
-    v04 = {"V03": None, "V04_Y1": 1, "V04_Y2": 2}[perm]
+    v04 = {"V03": None, "V04_Y1": 1, "V04_Y2": 2, "V04_Y2_XOR": 3}[perm]
     dest.mkdir(exist_ok=True, parents=True)
     elf = dest / "measured.elf"
     flags = [
@@ -219,7 +219,7 @@ if __name__ == "__main__":
     parser.add_argument("compiler")
     parser.add_argument("--fast", action="store_true")
     parser.add_argument("--profile", choices=("normal", "extra_safe"), default="normal")
-    parser.add_argument("--perm", choices=("V03", "V04_Y1", "V04_Y2"), default="V03")
+    parser.add_argument("--perm", choices=("V03", "V04_Y1", "V04_Y2", "V04_Y2_XOR"), default="V03")
     parser.add_argument("--rivals", type=Path, default=None,
                         help="experiment 168 directory: also measure its Ascon, ChaCha and AES kernels")
     args = parser.parse_args()

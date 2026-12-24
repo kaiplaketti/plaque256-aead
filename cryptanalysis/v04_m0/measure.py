@@ -66,7 +66,7 @@ def perm(v, s, R):
                     F = ror((k + d + c) & M, ((u * PHI) & M) >> 27)
                 a = (a + F) & M
                 b = (b + ror((k + a + d) & M, idx(a))) & M
-                c = (c + rev32(b) + a) & M
+                c = ((c + rev32(b)) & M) ^ a if v == 'V04_Y2_XOR' else (c + rev32(b) + a) & M
             d = d ^ ror((k + c + a) & M, idx(c))
             rows += [a, b, c, d]
         s = [rows[ORDER[i]] for i in range(16)]
