@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.4.0 — unreleased (branch v0.4-dev)
+
+**Breaks v0.3.0 wire compatibility.** v0.4.0 packets and tags do not
+interoperate with v0.3.0 or earlier. The C API and ABI are unchanged.
+
+- New row update (candidate `V04_Y2`, selected in
+  [cryptanalysis/V04_CANDIDATE_EVAL.md](cryptanalysis/V04_CANDIDATE_EVAL.md)
+  section 11): `a += ROR32(k + d + c, ((d + c + rc) * phi) >> 27)` and
+  `c += REV32(b) + a`; the `b` and `d` assignments, routing, constants,
+  pre-mix, padding, domain markers and tag are unchanged.
+- New domain literals `PLQ4-n08` and `PLQ4-x12`.
+- New vectors `LWC_AEAD_KAT_256_96_v040_normal.txt`,
+  `..._v040_extra_safe.txt` (1,089 each) and `wycheproof_plaque256_v040.json`
+  (20 cases). The v0.3.0 and v0.2.0 vectors remain for those releases.
+- Cortex-M0 Compact, Cortex-M0 Fast, Cortex-M4 and RV32 back ends implement
+  the new row. Every Cortex-M assembly return clears `r1..r3` and `ip`, and
+  `lr` where the function returns with `pop {pc}`.
+- RV32 is now built and tested locally (rv32im_zbb, rv32im, rv32i under
+  qemu-riscv32). `tests/test_rv32.c` now checks the full 32-byte tag.
+- SUPERCOP wrappers `plaque256v40normal` / `plaque256v40extrasafe` replace
+  `plaque256v30*`.
+- Packet image limits for the RP2040 checks: Compact 4,150 B, Fast 6,700 B.
+- `tests/test_pico.py` expects the v0.4.0 banner and stops at the serial
+  wait of `examples/pico/main.c`.
+- The research selectors (`PLAQUE256_V04`, `src/v04/`) and the rejected
+  V04_Y1 and V04_Y2_XOR cores are removed.
+- No security claim is made.
+
 ## v0.3.0 — 2026-12-24
 
 **Breaks v0.2.0 ABI and wire compatibility.** v0.3.0 packets and tags do

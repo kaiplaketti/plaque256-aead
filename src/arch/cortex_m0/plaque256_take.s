@@ -48,10 +48,20 @@ plaque256_open_take:
     mov r0,r4
     ldr r4,[sp,#24]
     ldr r3,[sp,#16]
+    mov lr,r3                @ return address: lr cannot be cleared here
     add sp,#8
-    bx r3
+    movs r1,#0
+    movs r2,#0
+    movs r3,#0
+    mov ip,r1
+    bx lr
 .Lfail:
     movs r0,#0
+    movs r1,#0
+    movs r2,#0
+    movs r3,#0
+    mov ip,r1
+    mov lr,r1
     pop {r4,pc}
 .size plaque256_open_take, .-plaque256_open_take
 .section .note.GNU-stack,"",%progbits

@@ -4,7 +4,8 @@ SPDX-License-Identifier: MIT
 permute(block, rounds, variant) mirrors ref/plaque256_ref.permute with the
 Y row (see cryptanalysis/V04_CANDIDATE_EVAL.md section 7). install(variant)
 replaces plaque256_ref.permute, so plaque256_ref.seal/open_packet then use
-the candidate. The candidates are research only, not PLAQUE-256 v0.3.
+the candidate. Since v0.4.0, ref/plaque256_ref.permute is V04_Y2 itself
+(domain PLQ4); this module keeps the research variants for the reports.
 """
 from pathlib import Path
 from struct import pack, unpack
@@ -15,7 +16,7 @@ import plaque256_ref as R  # noqa: E402
 
 M = 0xFFFFFFFF
 VARIANTS = ("V03", "V04_Y1", "V04_Y2", "V04_Y2_XOR")
-_V03 = R.permute
+_REF = R.permute
 
 
 def ror(v, i):
@@ -62,12 +63,12 @@ def permute(block, rounds=8, variant="V03"):
 
 def install(variant):
     """Make plaque256_ref (seal, open_packet, permute) use variant."""
-    if variant == "V03":
-        R.permute = _V03
+    if variant == "V04_Y2":
+        R.permute = _REF
     else:
         R.permute = lambda block, rounds=8: permute(block, rounds, variant)
     return R
 
 
-# The V03 path must equal the committed reference.
-assert permute(bytes(range(64)), 8) == _V03(bytes(range(64)), 8)
+# The V04_Y2 path must equal the committed v0.4 reference.
+assert permute(bytes(range(64)), 8, "V04_Y2") == _REF(bytes(range(64)), 8)

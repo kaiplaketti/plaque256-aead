@@ -355,7 +355,7 @@ static int run(void) {
     printf(
         "\r\n=== 160 | RP2040 %u Hz | software AEAD open | AAD=16 tag=32 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 v0.3.0 " BOARD_VARIANT " | open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 v" BOARD_VERSION " " BOARD_VARIANT " | open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",

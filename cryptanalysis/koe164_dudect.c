@@ -9,7 +9,7 @@
 static uint64_t rng=0x9e3779b97f4a7c15ULL;
 static uint8_t rnd(void){rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;return rng>>32;}
 static void fill(uint8_t*p,unsigned n){for(unsigned i=0;i<n;i++)p[i]=rnd();}
-static uint8_t key0[32],key1[32],keyr[32],tag_scratch[16],iv[12],ad[16],pt0[1024],pt1[1024],ct0[1024],ct1[1024],out[1024],tag0[16],tag1[16];
+static uint8_t key0[32],key1[32],keyr[32],tag_scratch[32],iv[12],ad[16],pt0[1024],pt1[1024],ct0[1024],ct1[1024],out[1024],tag0[32],tag1[32]; /* 32-byte tag since v0.3 */
 static plaque256_ctx ctx;
 static volatile unsigned sink;
 #define BATCH 200
@@ -57,7 +57,7 @@ static void run(const char*name,int mode,unsigned n){
                 plaque256_init(&ctx,cls?key1:key0,0);
                 sink+=plaque256_open(&ctx,iv,ad,16,cls?ct1:ct0,n,out,cls?tag1:tag0);
             }else{
-                uint8_t bad[16];memcpy(bad,tag0,16);bad[cls?15:0]^=1;
+                uint8_t bad[32];memcpy(bad,tag0,32);bad[cls?15:0]^=1;
                 plaque256_init(&ctx,key0,0);
                 sink+=plaque256_open(&ctx,iv,ad,16,ct0,n,out,bad);
             }

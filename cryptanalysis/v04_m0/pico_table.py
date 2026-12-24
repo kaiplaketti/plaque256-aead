@@ -15,7 +15,7 @@ print("name,variant,image_bytes,func,bytes,warm_min,warm_min_max_over_runs,stack
 for name in names:
     t = open(f"{logdir}/{name}.txt", encoding="utf-8", errors="replace").read().replace("\r", "")
     blocks = [b for b in t.split("=== 160 |")[1:] if "160 RESULT -> PASS" in b]
-    variant = re.search(r"^PLAQUE-256 v0\.3\.0 (.*?) \|", blocks[0], re.M).group(1) if blocks else "?"
+    variant = re.search(r"^PLAQUE-256 v0\.\d\.\d (.*?) \|", blocks[0], re.M).group(1) if blocks else "?"
     image = re.search(r"kernel=(\d+) B", blocks[0]).group(1) if blocks else "?"
     runs = collections.defaultdict(list)
     for b in blocks:

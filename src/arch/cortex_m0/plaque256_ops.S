@@ -1,10 +1,19 @@
 @ SPDX-License-Identifier: MIT
 @ ARMv6-M, little endian. Only the internal state and context key are
 @ guaranteed word aligned. A caller-supplied nonce can have any alignment.
-@ Adapted from main for the V2 profiles. v0.3 domain literals PLQ3-n08 / PLQ3-x12.
+@ Adapted from main for the V2 profiles. v0.4 domain literals PLQ4-n08 / PLQ4-x12.
+@ Every return clears r1..r3 and ip. lr is the return address of these
+@ leaf functions, so it cannot be cleared here.
 .syntax unified
 .cpu cortex-m0
 .thumb
+.macro clear_ret
+    movs r1,#0
+    movs r2,#0
+    movs r3,#0
+    mov ip,r1
+    bx lr
+.endm
 
 .section .text.plaque_wipe64,"ax",%progbits
 .global plaque_wipe64
@@ -18,6 +27,7 @@ plaque_wipe64:
     stmia r0!,{r1-r3}
     .endr
     str r1,[r0]
+    mov ip,r1
     bx lr
 .size plaque_wipe64,.-plaque_wipe64
 .section .text.plaque_inject,"ax",%progbits
@@ -43,7 +53,7 @@ plaque_inject:
     subs r0,#8
     stmia r0!,{r2,r3}
     pop {r4-r7}
-    bx lr
+    clear_ret
 .size plaque_inject,.-plaque_inject
 @ Variable length work, failed output and key context. Never round up.
 .section .text.plaque_wipe_buffer,"ax",%progbits
@@ -76,7 +86,7 @@ plaque_wipe_buffer:
     strb r2,[r0,r1]
     bne .Lbyte
 .Ldone:
-    bx lr
+    clear_ret
 .size plaque_wipe_buffer,.-plaque_wipe_buffer
 .section .text.plaque256_copyout,"ax",%progbits
 .global plaque256_copyout
@@ -114,7 +124,7 @@ plaque256_copyout:
     strb r3,[r0,r2]
     bne .Lcopy_byte
 .Lcopy_done:
-    bx lr
+    clear_ret
 .size plaque256_copyout,.-plaque256_copyout
 .section .text.plaque_block,"ax",%progbits
 .global plaque_block
@@ -156,7 +166,7 @@ plaque_block:
     .endr
 .Lend_block:
     pop {r4-r7}
-    bx lr
+    clear_ret
 .size plaque_block,.-plaque_block
 
 @ V2 seed + one pre-mix. r0 state, r1 key, r2 nonce, r3 public rounds.
@@ -184,7 +194,7 @@ plaque_seed:
     .endr
     add r4,ip
     mov ip,r1
-    ldr r1,=0x33514c50          @ "PLQ3"
+    ldr r1,=0x34514c50          @ "PLQ4"
     adds r3,r3,r1
     subs r0,#48
     stmia r0!,{r3-r6}
@@ -211,9 +221,8 @@ plaque_seed:
     .endr
     rors r6,r7
     stmia r0!,{r3-r6}
-    movs r3,#0
     pop {r4-r7}
-    bx lr
+    clear_ret
 .ltorg
 .size plaque_seed,.-plaque_seed
 .section .note.GNU-stack,"",%progbits

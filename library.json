@@ -1,6 +1,6 @@
 {
   "name": "PLAQUE-256",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Experimental PLAQUE-256 / PLAKETTI-256 AEAD for public test vectors. Portable C99 backend.",
   "keywords": [
     "aead",

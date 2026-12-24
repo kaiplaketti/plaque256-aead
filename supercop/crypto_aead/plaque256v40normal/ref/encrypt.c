@@ -1,5 +1,5 @@
-/* SUPERCOP / eBAEAD wrapper for PLAQUE-256 v0.3.0, extra_safe profile
- * (12-round countdown map119, g2_best routing, domain PLQ3-x12, 32-byte tag).
+/* SUPERCOP / eBAEAD wrapper for PLAQUE-256 v0.4.0, normal profile
+ * (8-round countdown map119, g2_best routing, v0.4 row, domain PLQ4-n08, 32-byte tag).
  * Self-contained: compile every .c file in this directory, e.g.
  * gcc -O3 -march=native *.c with the SUPERCOP driver. */
 #include "api.h"
@@ -14,7 +14,7 @@ int crypto_aead_encrypt(unsigned char *c, unsigned long long *clen,
     (void)nsec;
     if (mlen > 0xFFFFFFFFu || adlen > 0xFFFFFFFFu)
         return -1;
-    if (plaque256_init_extra_safe(&ctx, k, 0))
+    if (plaque256_init(&ctx, k, 0))
         return -1;
     /* Detached tag goes right after the ciphertext, as SUPERCOP expects. */
     int rc = plaque256_seal(&ctx, npub, ad, (uint32_t)adlen, m, (uint32_t)mlen, c,
@@ -39,7 +39,7 @@ int crypto_aead_decrypt(unsigned char *m, unsigned long long *mlen,
     plen = clen - CRYPTO_ABYTES;
     if (plen > 0xFFFFFFFFu || adlen > 0xFFFFFFFFu)
         return -1;
-    if (plaque256_init_extra_safe(&ctx, k, 0))
+    if (plaque256_init(&ctx, k, 0))
         return -1;
     int rc = plaque256_open(&ctx, npub, ad, (uint32_t)adlen, c, (uint32_t)plen, m,
                             c + plen);

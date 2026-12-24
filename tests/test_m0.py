@@ -33,13 +33,14 @@ CTX, KEY, IV, AD, PT, CT, DST, TAG, WORK, PACKET = [RAM + i * 4096 for i in rang
 SAVED = [0x12340000 + i for i in range(8)]
 TAGLEN = 32
 PERM8 = (
-    "20434ac9e5e0ef2daba8d224796a26372cafe82adfd3efe85f0a4a328f423c07"
-    "4f388b9761b3db721d4f640da267adcade6a961b846f54005d1b427c7d777397"
+    "550d873385d326581ba1244f692dec82d96f5ef35177d8a382cbd879530951c6"
+    "ada87a260119ab5a9ad9648fbc573ad00ee83af5b9bce7aaeefd6d1a1585c353"
 )
 PERM12 = (
-    "87ab81ed0e6a07508341aa460e2e133306b0b155b557a903ecdd8c096837b22b"
-    "46bde0ffefac8295e14d65791b80d9dcba635c29d303157cad56b7a8f55cb7ca"
+    "e9f8a6b58191595e7c09fe1811be615c83cf07304753b9a855b64da28fbc7abb"
+    "97560e1d0553fc6cd0210d5ae020d712abd8179ef6055b99f2ababe8191a2af2"
 )
+DIRTY = 0xDEADBEEF
 
 
 class Board:
@@ -250,7 +251,7 @@ def check_trace(b):
         print(f"map119 {r} rounds: identical PC and memory address traces for 16 inputs")
 
 
-def direct_core(b):
+def direct_core(b, stack=32):
     from plaque256_ref import permute
     for rounds in (8, 12):
         for i in range(1024):
@@ -258,8 +259,8 @@ def direct_core(b):
             b.write(PT, block)
             b.call("map119", PT, rounds)
             assert b.read(PT, 64) == permute(block, rounds), (rounds, i)
-            assert b.watermark(0xa5) <= 32
-    print("M0 map119 vs Python: 1024 states per profile PASS")
+            assert b.watermark(0xa5) <= stack
+    print(f"map119 vs Python: 1024 states per profile PASS, stack <= {stack} B")
 
 
 def take_arguments(b):
@@ -274,10 +275,63 @@ def take_arguments(b):
     print("M0 open_take NULL, alias, short capacity and overlap rejection PASS")
 
 
-def permutation(b):
+def clears(b, asm_take=True):
+    """Every assembly entry point returns with r1..r3 and ip zero; those that
+    return with pop {pc} also clear lr (leaf bx lr paths keep the return
+    address). The registers hold 0xDEADBEEF before each call."""
+    from unicorn.arm_const import UC_ARM_REG_R12
+    c = b.cpu
+
+    def run(name, *args, lr_clear):
+        if name not in b.fn:
+            return 0
+        for r in range(4):
+            c.reg_write(UC_ARM_REG_R0 + r, DIRTY)
+        c.reg_write(UC_ARM_REG_R12, DIRTY)
+        b.call(name, *args)
+        regs = [c.reg_read(UC_ARM_REG_R0 + r) for r in (1, 2, 3)] + [c.reg_read(UC_ARM_REG_R12)]
+        assert regs == [0, 0, 0, 0], (name, [hex(x) for x in regs])
+        lr = c.reg_read(UC_ARM_REG_LR)
+        assert lr == 0 if lr_clear else lr in (0, RETURN | 1), (name, hex(lr))
+        return 1
+
+    n = 0
+    for rounds in (8, 12):
+        b.write(PT, hashlib.sha512(bytes([rounds])).digest())
+        n += run("map119", PT, rounds, lr_clear=True)
+    key, iv = bytes(range(32)), bytes(range(12))
+    b.inputs(key, iv, bytes(range(64)), bytes(16))
+    # plaque_seed marks a build with src/arch/cortex_m0/plaque256_ops.S
+    # (elsewhere plaque256_copyout is the C function of the same name).
+    ops = "plaque_seed" in b.fn
+    n += ops and run("plaque_wipe64", CT, lr_clear=False)
+    n += ops and run("plaque_inject", CT, KEY, lr_clear=False)
+    for size in (0, 5, 16, 37):
+        for off in (0, 1):
+            n += ops and run("plaque_wipe_buffer", WORK + off, size, lr_clear=False)
+            n += ops and run("plaque256_copyout", DST + off, PT, size, lr_clear=False)
+    for dec in (0, 1):
+        n += ops and run("plaque_block", CT, PT, DST, dec, lr_clear=False)
+    for rounds in (8, 12):
+        for off in (0, 1):
+            b.write(IV + off, iv)
+            n += ops and run("plaque_seed", CT, KEY, IV + off, rounds, lr_clear=False)
+    if asm_take:   # src/arch/cortex_m0/plaque256_take.s (M0 builds); C on M4
+        ct, tag = seal(key, iv, bytes(16), bytes(range(40)), "normal")
+        b.write(CT, ct)
+        b.write(TAG, tag)
+        for work in (0, WORK):
+            assert b.call("plaque256_init_ex", CTX, KEY, 0, 0, 8) == 0
+            ok = run("plaque256_open_take", CTX, IV, AD, 16, CT, 40, work, TAG, 40,
+                     lr_clear=not work)
+            n += ok
+    print(f"{n} assembly calls return with r1, r2, r3, ip = 0 (lr = 0 after pop {{pc}}) PASS")
+
+
+def permutation(b, stack=32):
     b.write(PT, bytes(64))
     b.call("map119", PT, 8)
-    assert b.watermark(0xA5) <= 32
+    assert b.watermark(0xA5) <= stack
     assert b.read(PT, 64).hex() == PERM8
     b.write(PT, bytes(64))
     b.call("map119", PT, 12)
@@ -288,10 +342,16 @@ def permutation(b):
 if __name__ == "__main__":
     if "--m4" in sys.argv:
         from unicorn.arm_const import UC_CPU_ARM_CORTEX_M4
-        full_api(Board(OUT / "library.elf", UC_CPU_ARM_CORTEX_M4))
+        m4 = Board(OUT / "library.elf", UC_CPU_ARM_CORTEX_M4)
+        permutation(m4, 36)
+        direct_core(m4, 36)
+        clears(m4, asm_take=False)
+        check_trace(m4)
+        full_api(m4)
         sys.exit(0)
     board = Board(OUT / "library.elf")
     permutation(board)
+    clears(board)
     direct_core(board)
     take_arguments(board)
     full_api(board)

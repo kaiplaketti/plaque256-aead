@@ -19,11 +19,7 @@ set(PICO_PROFILE normal CACHE STRING "PLAQUE-256 packet profile")
 if(NOT PICO_PROFILE MATCHES "^(normal|extra_safe)$")
     message(FATAL_ERROR "PICO_PROFILE must be normal or extra_safe")
 endif()
-set(PICO_PERM V03 CACHE STRING "V03, or research candidate V04_Y1 / V04_Y2 / V04_Y2_XOR")
-if(NOT PICO_PERM MATCHES "^(V03|V04_Y1|V04_Y2|V04_Y2_XOR)$")
-    message(FATAL_ERROR "PICO_PERM must be V03, V04_Y1, V04_Y2 or V04_Y2_XOR")
-endif()
-set(IMAGE_ARGS --profile "${PICO_PROFILE}" --perm "${PICO_PERM}")
+set(IMAGE_ARGS --profile "${PICO_PROFILE}")
 if(PLAQUE256_M0_FAST)
     list(APPEND IMAGE_ARGS --fast)
 endif()
@@ -43,12 +39,6 @@ add_custom_command(
             "${ROOT}/include/plaque256.h" "${ROOT}/src/plaque256.c"
             "${ROOT}/src/plaque256_rounds.inc"
             "${ROOT}/src/plaque256_m0.S"
-            "${ROOT}/src/v04/plaque256_m0_v04.S"
-            "${ROOT}/src/v04/plaque256_fast_v04.inc"
-            "${ROOT}/src/v04/plaque256_compact_y1.inc"
-            "${ROOT}/src/v04/plaque256_compact_y2.inc"
-            "${ROOT}/src/v04/plaque256_compact_y3.inc"
-            "${ROOT}/cryptanalysis/v04_m0/ref_v04.py"
     VERBATIM)
 add_executable(pico_160 main.c probe.s "${CORES}/kernels.s" "${CORES}/kernels.h")
 target_include_directories(pico_160 PRIVATE "${CORES}" "${CMAKE_CURRENT_SOURCE_DIR}")

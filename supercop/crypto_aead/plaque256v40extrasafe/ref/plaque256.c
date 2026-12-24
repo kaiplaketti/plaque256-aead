@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * PLAQUE-256 v0.3. V2 countdown profiles, single init and final calls, 32-byte tag.
+ * PLAQUE-256 v0.4. V2 countdown profiles, single init and final calls, 32-byte tag.
  */
 #include "plaque256.h"
 #include <stddef.h>
@@ -159,15 +159,15 @@ static void count_le(B *s, W value) {
 #ifndef M0_PACKET_OPS
 static NOINLINE void seed(B *s, const B *k, const B *iv, unsigned rounds) {
 #ifdef PORTABLE_WORDS
-    static const B magic_n[8] = {0x50, 0x4c, 0x51, 0x33, 0x2d, 0x6e, 0x30, 0x38}; /* PLQ3-n08 */
-    static const B magic_x[8] = {0x50, 0x4c, 0x51, 0x33, 0x2d, 0x78, 0x31, 0x32}; /* PLQ3-x12 */
+    static const B magic_n[8] = {0x50, 0x4c, 0x51, 0x34, 0x2d, 0x6e, 0x30, 0x38}; /* PLQ4-n08 */
+    static const B magic_x[8] = {0x50, 0x4c, 0x51, 0x34, 0x2d, 0x78, 0x31, 0x32}; /* PLQ4-x12 */
     copy(s, rounds == PLAQUE256_ROUNDS_EXTRA_SAFE ? magic_x : magic_n, 8);
     for (W i = 8; i < 32; ++i)
         s[i] = 0;
     copy(s + 16, iv, 12);
     copy(s + 32, k, 32);
 #else
-    put4(s, 0x33514c50u); /* "PLQ3" */
+    put4(s, 0x34514c50u); /* "PLQ4" */
     put4(s + 4, rounds == PLAQUE256_ROUNDS_EXTRA_SAFE ? 0x3231782du : 0x38306e2du); /* "-x12" / "-n08" */
     put4(s + 8, 0);
     put4(s + 12, 0);

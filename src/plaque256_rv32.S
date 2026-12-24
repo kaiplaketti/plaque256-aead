@@ -34,22 +34,48 @@
     or x29,x29,x31
 #endif
 .endm
+/* v0.4 row (SPEC.md section 2): x\a..x\d = a, b, c, d; x6 rc, x28 k, x7 PHI. */
+.macro rev32 out,src
+#ifdef __riscv_zbb
+    rev8 \out,\src
+#else
+    srli \out,\src,24
+    slli x30,\src,24
+    or \out,\out,x30
+    srli x30,\src,16
+    andi x30,x30,255
+    slli x30,x30,8
+    or \out,\out,x30
+    srli x30,\src,8
+    andi x30,x30,255
+    slli x30,x30,16
+    or \out,\out,x30
+#endif
+.endm
 .macro update a,b,c,d
-    xor x31,x\a,x\d
-    xor x\a,x31,x6
+    add x31,x\d,x\c          /* s = d + c */
+    add x29,x31,x6
+    product x30,x29
+    srli x30,x30,27         /* ((s + rc) * PHI) >> 27 */
+    add x29,x28,x31
+    rotate                  /* ror32(k + s, ...) */
+    add x\a,x\a,x29          /* a' */
+    xor x31,x\a,x6
     product x30,x31
     srli x30,x30,27
-    add x1,x28,x\a
+    add x1,x28,x\a           /* k + a' */
     add x29,x1,x\d
     rotate
-    add x\b,x\b,x29
-    xor x\c,x\c,x\b
+    add x\b,x\b,x29          /* b' */
+    rev32 x29,x\b
+    add x\c,x\c,x29
+    add x\c,x\c,x\a          /* c' = c + rev32(b') + a' */
     add x29,x1,x\c
     xor x31,x\c,x6
     product x30,x31
     srli x30,x30,27
     rotate
-    xor x\d,x\d,x29
+    xor x\d,x\d,x29          /* d' */
     addi x6,x6,1
     add x28,x28,x7
 .endm

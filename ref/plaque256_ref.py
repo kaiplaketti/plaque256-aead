@@ -1,4 +1,4 @@
-"""PLAQUE-256 v0.3 reference for public test vectors only. SPDX-License-Identifier: MIT"""
+"""PLAQUE-256 v0.4 reference for public test vectors only. SPDX-License-Identifier: MIT"""
 from hmac import compare_digest
 from struct import pack, unpack
 
@@ -7,7 +7,7 @@ T = (0x077CB531, 0xFB98B520, 0xA360AE4F, 0x65A9F710,
 ORDER = (7, 2, 8, 13, 11, 14, 4, 1, 15, 10, 0, 5, 3, 6, 12, 9)
 MASK = (1 << 32) - 1
 PHI = 0x9E3779B9
-PROFILES = {"normal": (8, b"PLQ3-n08"), "extra_safe": (12, b"PLQ3-x12")}
+PROFILES = {"normal": (8, b"PLQ4-n08"), "extra_safe": (12, b"PLQ4-x12")}
 TAG_BYTES = 32
 
 
@@ -23,7 +23,14 @@ def premix(words):
     return out
 
 
+def rev32(x):
+    return int.from_bytes(x.to_bytes(4, "little"), "big")
+
+
 def permute(block, rounds=8):
+    """v0.4 row (V04_Y2): a' = a + ror32(k + d + c, ((d + c + rc) * PHI) >> 27),
+    b' = b + ror32(k + a' + d, i(a')), c' = c + rev32(b') + a',
+    d' = d ^ ror32(k + c' + a', i(c')), i(x) = ((x ^ rc) * PHI) >> 27."""
     words = list(unpack("<16I", block))
     for r in range(rounds - 1, -1, -1):
         rows = []
@@ -31,9 +38,9 @@ def permute(block, rounds=8):
             a, b, c, d = words[4 * j:4 * j + 4]
             rc = 65 + 4 * r + j
             k = (T[r & 7] + PHI * rc) & MASK
-            a ^= d ^ rc
+            a = (a + ror32((k + d + c) & MASK, ((d + c + rc) * PHI & MASK) >> 27)) & MASK
             b = (b + ror32((k + a + d) & MASK, ((a ^ rc) * PHI & MASK) >> 27)) & MASK
-            c ^= b
+            c = (c + rev32(b) + a) & MASK
             d ^= ror32((k + c + a) & MASK, ((c ^ rc) * PHI & MASK) >> 27)
             rows.extend((a, b, c, d))
         words = [rows[ORDER[i]] for i in range(16)]
