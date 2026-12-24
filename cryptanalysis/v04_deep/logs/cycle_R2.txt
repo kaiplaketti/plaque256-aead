@@ -1,0 +1,1 @@
+# cycle R=2 L=2^20 starts 1026: returns 0, symmetric iterates 0, iterates with equal rows 0, flagged 0 (7.6 s)

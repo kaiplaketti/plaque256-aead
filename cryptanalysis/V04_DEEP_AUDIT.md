@@ -203,4 +203,223 @@ Lisäyksiä tehtiin kolme: AEAD-testin putkikontrollit R = 1 ja 2 (savutesti
 näytti, ettei R = 3 laukaise yksittäisbittitestejä), `self`-tarkistus ja
 boomerangin kaikkien konfiguraatioiden tulostus lokiin.
 
-Tulokset (luvut 1–4) lisätään erillisessä commitissa ajojen jälkeen.
+Luvut 1–4 lisättiin ajojen jälkeen erillisessä commitissa; luku 0 on
+ennallaan.
+
+## 1. Tulokset
+
+Ajot tehtiin commitista `db811dc` (`logs/commit.txt`). Ennen ajoja
+`check_ref.py` oli OK kaikille neljälle binäärille. Testit 1–3 ja 4a ajettiin
+12 säikeellä samaan aikaan PractRandin kanssa. Kone oli samaan aikaan muussa
+käytössä (kuormitus noin 18), mikä vaikuttaa vain ajoaikoihin.
+
+### 1.1 Yhteenveto
+
+| Testi | Kontrolli | Testatut kierrokset |
+|---|---|---|
+| 1a/b ketjutus, 10 eroa | R = 2: Pr = 1 -bittejä 160 / ero (yhden rivin erot), nollasanoja noin 2^-6 | R = 3..6: 0 liputusta; nollasanoja 0; max \|z\| 3,64 / 4,12 / 3,79 / 3,83 |
+| 1c boomerang, 100 konf. | R = 2: 996 liputettua sanaa; R = 3: 3 nollasanaa (odotus 3,1), 0 liputusta | R = 4..6: 0 liputusta; täysiä paluita 0; nollasanoja 4 / 1 / 3 (odotus 3,1); max \|z\| 4,17 / 4,31 / 4,63 |
+| 2 kuutiot d = 24 | R = 2: 16 / 16 rakennetta liputettu (C = 33..201) | R = 3..5: 0 / 48; C ≤ 8 / 7 / 10 (raja 14) |
+| 2 ANF-aste | R = 1, 2: matala aste (liputtuu) | R = 3, 4: 0 / 32 solua; jakauma kuin satunnaisfunktiolla |
+| 3a yhden bitin ero | R = 1, 2: PT-erot liputtuvat (61 621 ja 8 180 bittiä) | **1 liputus** (R = 5, PT0 bitti 132 → CT1 bitti 41, z = 6,39); R = 4 ja 8: 0. Jälkikäteinen varmistus: ei toistu (luku 2) |
+| 3b nonce-väärinkäyttö | R = 1, 2: liputtuvat | R = 4, 5, 8: 0 liputusta, 0 tagitörmäystä |
+| 3c domain-erotus | `self` liputtuu R = 1..3 | R = 4, 5, 8: 0 liputusta, 0 tagitörmäystä |
+| 4a symmetria ja syklit | (kaikki kierrokset testattuja) | 0 / 24 624 rivietäisyyttä liputettu; 0 paluuta, 0 symmetristä iteraattia |
+| 4b PractRand 64 GiB, R = 4 | – | ei poikkeamia millään pituudella 256 MiB .. 64 GiB |
+
+Esirekisteröidyillä säännöillä testattujen kierrosten **ainoa liputus** on
+testin 3a yksi solu R = 5:llä. Koko 3a-perheen virheellisen liputuksen
+todennäköisyys on enintään 0,01, eikä R = 4 näytä mitään samassa
+solussa. Varmistusta ei esirekisteröity testille 3, joten luvun 2
+varmistusajo on jälkikäteinen.
+
+### 1.2 Testi 1: (0, 0, M, M)-ketjutus ja boomerang
+
+- **R = 2 (kontrolli).** Yhden rivin erot r0..r3 antavat viidessä
+  16 lähtösanasta Δw = 0 aina (8 388 608 / 8 388 608), koska ero ei
+  ehdi niihin kahdessa kierroksessa. Neljässä muussa sanassa Δw = 0
+  noin 131 000 kertaa (≈ 2^-6,0), eli
+  V04_TARGETED_1H.md:n c′-kumoutuminen näkyy suoraan. Lisäksi 160 bittiä on
+  Pr = 1 ja 288 ylittää rajan. Kahden rivin erot 02 ja 13 antavat
+  myös nollasanoja ja 64 Pr = 1 -bittiä. Erot 01, 03, 12 ja 23 antavat
+  64 vinoa bittiä (\|z\| ≈ 67) yhdessä sanassa mutta ei nollasanoja
+  (23: kaksi).
+- **R = 3..6.** Kaikilla 10 erolla ja 16 sanalla nollasanoja on 0, eikä
+  yksikään bitti ylitä rajaa 5,031. Suurimmat \|z\|-arvot ovat 3,644 (R = 3,
+  ero r13), 4,116 (R = 4, r02), 3,792 (R = 5, r02) ja 3,830 (R = 6, r13).
+  Ketju katkeaa siis jo kolmannella kierroksella: 2^-6-kumoutuminen ei
+  jatku toiselle kierrokselle tällä otoksella näkyvästi.
+- **Boomerang.** R = 2:lla 100 konfiguraatiosta saadaan 1,56 · 10^9
+  sanapaluuta, 996 liputettua sanaa ja 4 813 Pr = 1 -paluubittiä.
+  R = 3:lla (kontrolli) ja R = 4..6:lla sanapaluita on 3, 4, 1 ja 3, mikä
+  vastaa nolla-odotusta 100 × 16 × 2^-9 ≈ 3,1. Mikään solu ei saavuta
+  rajaa 2. Täysiä paluita ei ole yhtään, eikä yksikään bitti ylitä rajaa
+  5,404. Suurimmat \|z\|-arvot ovat 4,547 (R = 3), 4,167, 4,307 ja 4,633.
+  Lokit: `chain_R*.txt`, `boom_R*.txt`.
+
+### 1.3 Testi 2: rivilinjatut kuutiot ja ANF-aste
+
+- **Kuutiot.** R = 2:lla kaikki 16 rakennetta liputtuvat (C = 33..201,
+  tasapainon \|z\| enintään 26,5; 2 251 bittiä summautuu nollaan kaikilla
+  8 vakiolla). R = 3, 4, 5: C on 2..8, 0..7 ja 2..10 (raja 14), tasapainon
+  \|z\| enintään 2,38, 1,91 ja 2,09, ja kaikilla vakioilla nollaksi
+  summautuvia bittejä on yhteensä 34, 32 ja 31 (nolla-odotus
+  16 × 512 × 2^-8 = 32). Liputettuja rakenteita 0 / 48.
+- **ANF-aste** (pienin / suurin aste 512 lähtöbitin ja 32 rakenteen yli;
+  "täysi" = aste d):
+
+  | d | R = 1 | R = 2 | R = 3 | R = 4 |
+  |--:|---|---|---|---|
+  | 4 | −1 / 4, täysi 3,8 % | −1 / 4, 29 % | 1 / 4, 50,3 % | 1 / 4, 49,8 % |
+  | 8 | −1 / 8, 3,6 % | −1 / 8, 29 % | 6 / 8, 49,0 % | 6 / 8, 49,6 % |
+  | 12 | −1 / 12, 3,9 % | −1 / 12, 30 % | 10 / 12, 49,7 % | 10 / 12, 50,6 % |
+  | 14 | −1 / 14, 4,0 % | −1 / 14, 29 % | 12 / 14, 49,7 % | 13 / 14, 49,9 % |
+  | 15 | −1 / 15, 4,0 % | −1 / 15, 29 % | 14 / 15, 50,5 % | 13 / 15, 50,9 % |
+  | 16 | −1 / 16, 4,7 % | −1 / 16, 30 % | 15 / 16, 49,7 % | 15 / 16, 49,8 % |
+
+  Kaikki d = 1..16 ovat lokeissa `anf_R*.txt`. R = 1:llä ja 2:lla monet
+  lähtöbitit eivät riipu aktiivisista biteistä lainkaan (aste −1 tai 0), ja
+  astetta ≤ d − 2 on 4 100–15 100 / 16 384, joten jokainen solu liputtuisi.
+  R = 3:lla ja 4:llä täyden asteen osuus on 49–51 % (satunnaisfunktio:
+  50 %). Astetta ≤ d − 2 olevien määrä on nolla-odotuksen 16 384 · 2^-(d+1)
+  tasolla (esim. d = 8: 41 ja 32, odotus 32; d = 12: 4 ja 1, odotus 2), eikä
+  yksikään solu liputu. Pienin aste d = 16:lla on 15 molemmilla
+  kierroksilla. Kun d ≤ 3, R = 3:lla ja 4:llä esiintyy myös nollafunktioita
+  (aste −1); niiden määrä vastaa satunnaisodotusta 2^-(2^d) (d = 3:
+  68 ja 77, odotus 64).
+
+### 1.4 Testi 3: monilohkoinen AEAD
+
+- **3a.** Kontrolleissa R = 1 ja 2 PT-erot liputtavat 61 621 ja 8 180
+  bittiä, ja ΔCT1 seuraa ΔPT:tä täsmälleen (\|z\| = 512). AD-erot eivät
+  liputu edes R = 1:llä, kuten luvussa 0.4 ennakoitiin (vähintään 4 steppiä
+  ennen lähtöä). Testatut kierrokset:
+
+  | R | AD0 max \|z\| | PT0 max \|z\| | yli 5,827 | 64-b tagitörmäykset |
+  |--:|---|---|--:|--:|
+  | 3 (kontr.) | 4,367 | 4,816 | 0 | 0 |
+  | 4 | 4,566 | 4,836 | 0 | 0 |
+  | 5 | 4,539 | **6,387** (PT0 bitti 132 → CT1 bitti 41) | **1** | 0 |
+  | 8 | 5,059 | 4,641 | 0 | 0 |
+
+  ΔCT0 = ΔPT pätee jokaisessa PT-parissa kaikilla kierroksilla. Saman
+  syötebitin 132 suurin \|z\| on 3,414 R = 4:llä ja 3,824 R = 8:lla.
+  Täysiä tagitörmäyksiä ei ole.
+- **3b.** R = 4, 5, 8: max \|z\| 4,059 / 4,391 / 4,297 (raja 5,448), 0
+  liputusta. 64-bittisiä tagitörmäyksiä ei ole pareissa eikä kaikkien
+  2^19 tagin kesken. Odotettu avainvirran uudelleenkäyttö toteutuu
+  jokaisessa parissa: CT0 ⊕ PT0 on vakio ja ΔCT0 = ΔPT (0 poikkeusta).
+  Tämä on duplex-moodin ominaisuus samalla (K, N):llä, ei löydös.
+  Kontrollit R = 1 ja 2 liputtavat 7 723 ja 1 008 solua.
+- **3c.** R = 4, 5, 8: kaikkien 256 × 256 bittiparin suurin \|z\| on
+  4,617 / 4,531 / 4,883, avainvirtaeron 3,957 / 3,273 / 3,781 ja
+  tagibittien tasapainon enintään 3,883 (raja 5,662). Liputuksia ja
+  64-bittisiä tagitörmäyksiä ei ole yhdessäkään testissä (`adpt`,
+  `swap`, `magic`, `profiles`). `self`-tarkistus liputtuu R = 1..3:lla
+  odotetusti (256 diagonaalia, 1 024 avainvirtabittiä, 262 144
+  törmäystä). Tilastollista riippuvuutta tagien välillä ei havaittu
+  tällä otoksella; havaintoraja on \|corr\| ≈ 5,7 / 512 ≈ 0,011.
+
+### 1.5 Testi 4: symmetria, syklit ja PractRand
+
+- **4a.** Rivien väliset Hamming-etäisyydet yhden P_R:n jälkeen:
+
+  | R | min | max | keskiarvo | hajonta | yhtä suuret rivit | liputetut |
+  |--:|--:|--:|--:|--:|--:|--:|
+  | 1 | 43 | 85 | 63,89 | 5,667 | 0 | 0 |
+  | 2 | 41 | 84 | 63,87 | 5,641 | 0 | 0 |
+  | 3 | 41 | 85 | 64,13 | 5,626 | 0 | 0 |
+  | 4 | 45 | 84 | 64,07 | 5,666 | 0 | 0 |
+
+  Nolla-jakauma on keskiarvo 64 ja hajonta 5,657. Symmetria rikkoutuu siis
+  jo yhdellä kierroksella: nollatilan riviparietäisyydet R = 1:llä ovat
+  60, 60, 63, 66, 63, 73 ja ykköstilan 71, 63, 61, 58, 70, 64.
+  Iteroinnissa (L = 2^20, R = 1, 2, 3, 4, 8, 1 026 alkutilaa) ei ollut
+  yhtään paluuta alkutilaan, kiintopistettä, symmetristä iteraattia eikä
+  iteraattia, jossa kaksi riviä olisi yhtä suuria. Lokit: `sym.txt`,
+  `cycle_R*.txt`.
+- **4b.** PractRand 0.96 (core, standard folding), R = 4: "no anomalies"
+  jokaisella pituudella 256 MiB, 512 MiB, 1, 2, 4, 8, 16, 32 ja 64 GiB.
+  Testejä oli 64 GiB:llä 308. Yhtään "unusual"-tason tai vakavampaa
+  merkintää ei tullut. Ajoaika oli 582 s. RNG_test palautti 0, ja
+  generaattori päättyi signaaliin 141 (SIGPIPE), mikä on odotettua, kun
+  lukija lopettaa. Loki: `practrand_r4_64g.txt`.
+
+## 2. Jälkikäteinen varmistus (ei esirekisteröity)
+
+Testin 3a ainoa liputus (R = 5, PT0 bitti 132 → CT1 bitti 41, z = 6,387,
+korrelaatio 0,0125) ajettiin uudelleen erillisellä harnessilla
+`confirm_posthoc.c`. Mittaus on sama, mutta RNG-virta on riippumaton
+(`CONF`) ja N = 2^24, eli 64-kertainen otos. Harnessi läpäisi
+`check_ref.py`:n.
+
+| R | z (CT1 bitti 41) | korrelaatio | max \|z\| 1 024 bitin yli |
+|--:|--:|--:|--:|
+| 4 | −0,845 | −0,00021 | 3,134 |
+| 5 | +0,051 | +0,00001 | 3,762 |
+| 6 | −1,167 | −0,00028 | 3,475 |
+
+Jos korrelaatio 0,0125 olisi todellinen, z:n pitäisi olla noin 51.
+Liputus ei siis toistu, ja se on tulkittavissa α = 0,01 -tason vääräksi
+hälytykseksi. Rajaa 4,422 (Bonferroni 1 024 bitin yli) ei ylitä mikään
+bitti. Tämä tulkinta on jälkikäteinen. Esirekisteröidyllä säännöllä
+raportoidaan 1 liputus testissä 3a. Loki: `logs/confirm_posthoc.txt`.
+
+## 3. Rajoitteet
+
+- **Ei turvallisuustodiste.** Testit havaitsevat vain sen, mitä ne mittaavat
+  annetulla otoksella. Havaintorajat ovat noin:
+  - ketjutus: \|corr\| ≈ 5,0 / √(2^23) ≈ 1,7 · 10⁻³;
+  - boomerang: noin 1,9 · 10⁻³ bittiä kohden ja sanapaluun
+    todennäköisyys noin 2^-22;
+  - AEAD: noin 1,1 · 10⁻².
+
+  Rakenne, joka on näitä heikompi, jää näkymättä.
+- **Erojen valinta.** Ketjutus ja boomerang käyttävät vain (0, 0, M, M)
+  -eroja ja niiden rivikaksikkoja, eivät kolmen tai neljän rivin
+  yhdistelmiä, muita bittipaikkoja tai eri ylä- ja alaeroja kuin näitä
+  kymmentä. Boomerang mittaa vain täyden paluun, sanapaluut ja
+  yksittäiset bitit.
+- **Kuutiot.** Kuutiot kattavat 16 rakennetta ja 8 vakiota; superpolynomia
+  ei rekonstruoitu, vaan testi on vakio-summa-testi. d = 24 on pieni
+  verrattuna 512-bittiseen tilaan, eikä kuutioita valittu optimoimalla.
+- **ANF.** Asteet koskevat vain 1–16 aktiivista bittiä yhden rivin
+  sanoissa ja kahta bittiasettelua; ne ovat alarajoja kokonaisasteelle
+  eivätkä kerro asteesta kaikkien 512 muuttujan suhteen.
+- **AEAD.** Testit käyttävät 128 + 128 tavun viestejä, ja yhden bitin erot
+  ovat vain lohkossa 0. Väärinkäyttötestissä on vain 32 bittipaikkaa ja
+  32 kiinteää (K, N, AD) -kolmikkoa kierrosta kohden. Domain-testit
+  mittaavat vain parittaiset bittikorrelaatiot ja 64-bittiset
+  törmäykset, eivät monibittisiä relaatioita.
+- **Symmetria.** Symmetrisen alitilan koko on 2^128; siitä testattiin
+  1 026 pistettä. Syklit tarkistettiin vain pituuteen 2^20 asti eikä
+  koko permutaation sykli­rakennetta. Puuttuva paluu ei todista, ettei
+  lyhyitä syklejä ole, vaan sen, ettei niitä osunut tähän otokseen.
+- **PractRand** on yleinen tilastollinen testijoukko eikä kryptoanalyysi.
+  Virta on deterministinen ja laskuripohjainen; R = 4 on supistettu
+  kierrosmäärä. Läpäisy ei kerro täyden permutaation turvallisuudesta.
+- **Monivertailu.** α = 0,01 on perhekohtainen. Perheitä on kymmenen
+  (ketjun nollasanat ja bitit, boomerangin nollasanat ja bitit, kuutiot,
+  ANF, 3a, 3b, 3c, 4a), joten yhden väärän hälytyksen todennäköisyys
+  koko patterissa on noin 0,1. Yksi liputus (3a) on tämän rajoissa.
+- **Ajoaika.** Pyydetyillä otoksilla testit 1–3 ja 4a vievät noin 15
+  minuuttia ja PractRand 64 GiB noin 10 minuuttia 12–16 säikeellä.
+  Otoksia ei suurennettu jälkikäteen (paitsi luvun 2 varmistus).
+- **Ympäristö.** WSL2:n kello tuotti yhteen `.time`-tiedostoon
+  (`aead_domain_R5.time`) negatiivisen ajan (−1,41 s). Tulokseen tällä ei
+  ole vaikutusta, koska laskurit eivät riipu ajasta.
+
+## 4. Lokit ja toisto
+
+```sh
+bash cryptanalysis/v04_deep/run_all.sh build       # gcc, check_ref, thresholds
+bash cryptanalysis/v04_deep/run_all.sh practrand   # 4b (taustalla)
+OMP_NUM_THREADS=12 bash cryptanalysis/v04_deep/run_all.sh main
+# jälkikäteinen (luku 2):
+gcc -O3 -march=native -fopenmp cryptanalysis/v04_deep/confirm_posthoc.c -lm -o build/v04d_confirm
+for R in 4 5 6; do build/v04d_confirm $R 132 24; done
+```
+
+Lokit ovat hakemistossa `cryptanalysis/v04_deep/logs/`, ja niiden
+tarkistussummat ovat tiedostossa `logs/SHA256SUMS`
+(`cd cryptanalysis/v04_deep/logs && sha256sum -c SHA256SUMS`).

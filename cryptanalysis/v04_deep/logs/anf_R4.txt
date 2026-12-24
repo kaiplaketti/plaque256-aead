@@ -1,0 +1,18 @@
+# anf R=4 (tested) (32 structures x 512 bits per d)
+d= 1 min -1 max  1 mean  0.250 full(deg=d)  8160/16384  deg<=d-2  4065 (flag >= 4287)  hist[-1..d]: 4065 4159 8160
+d= 2 min -1 max  2 mean  1.312 full(deg=d)  8140/16384  deg<=d-2  2045 (flag >= 2195)  hist[-1..d]: 978 1067 6199 8140
+d= 3 min -1 max  3 mean  2.424 full(deg=d)  8171/16384  deg<=d-2  1016 (flag >= 1133)  hist[-1..d]: 77 52 887 7197 8171
+d= 4 min  1 max  4 mean  3.466 full(deg=d)  8163/16384  deg<=d-2   522 (flag >= 591)  hist[-1..d]: 0 0 6 516 7699 8163
+d= 5 min  3 max  5 mean  4.489 full(deg=d)  8260/16384  deg<=d-2   256 (flag >= 313)  hist[-1..d]: 0 0 0 0 256 7868 8260
+d= 6 min  4 max  6 mean  5.493 full(deg=d)  8202/16384  deg<=d-2   132 (flag >= 169)  hist[-1..d]: 0 0 0 0 0 132 8050 8202
+d= 7 min  5 max  7 mean  6.492 full(deg=d)  8123/16384  deg<=d-2    58 (flag >= 94)  hist[-1..d]: 0 0 0 0 0 0 58 8203 8123
+d= 8 min  6 max  8 mean  7.494 full(deg=d)  8124/16384  deg<=d-2    32 (flag >= 54)  hist[-1..d]: 0 0 0 0 0 0 0 32 8228 8124
+d= 9 min  7 max  9 mean  8.498 full(deg=d)  8178/16384  deg<=d-2    20 (flag >= 32)  hist[-1..d]: 0 0 0 0 0 0 0 0 20 8186 8178
+d=10 min  8 max 10 mean  9.502 full(deg=d)  8234/16384  deg<=d-2     9 (flag >= 20)  hist[-1..d]: 0 0 0 0 0 0 0 0 0 9 8141 8234
+d=11 min  9 max 11 mean 10.496 full(deg=d)  8139/16384  deg<=d-2     6 (flag >= 13)  hist[-1..d]: 0 0 0 0 0 0 0 0 0 0 6 8239 8139
+d=12 min 10 max 12 mean 11.506 full(deg=d)  8287/16384  deg<=d-2     1 (flag >= 9)  hist[-1..d]: 0 0 0 0 0 0 0 0 0 0 0 1 8096 8287
+d=13 min 11 max 13 mean 12.501 full(deg=d)  8211/16384  deg<=d-2     1 (flag >= 7)  hist[-1..d]: 0 0 0 0 0 0 0 0 0 0 0 0 1 8172 8211
+d=14 min 13 max 14 mean 13.499 full(deg=d)  8176/16384  deg<=d-2     0 (flag >= 5)  hist[-1..d]: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 8208 8176
+d=15 min 13 max 15 mean 14.509 full(deg=d)  8344/16384  deg<=d-2     1 (flag >= 4)  hist[-1..d]: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 8039 8344
+d=16 min 15 max 16 mean 15.498 full(deg=d)  8152/16384  deg<=d-2     0 (flag >= 3)  hist[-1..d]: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 8232 8152
+# R=4 flagged (R, d) cells 0 (0.4 s)

@@ -1,0 +1,14 @@
+# sym: 1026 starts, flag HD <= 35 or >= 93
+R=1 zero state: row-pair HD 60 60 63 66 63 73
+R=1 ones state: row-pair HD 71 63 61 58 70 64
+R=1: row-pair HD min 43 max 85 mean 63.890 sd 5.667 (null 64, 5.657); equal row pairs 0, symmetric outputs 0, flagged 0
+R=2 zero state: row-pair HD 64 62 58 60 62 62
+R=2 ones state: row-pair HD 59 64 63 61 58 65
+R=2: row-pair HD min 41 max 84 mean 63.872 sd 5.641 (null 64, 5.657); equal row pairs 0, symmetric outputs 0, flagged 0
+R=3 zero state: row-pair HD 62 60 67 64 61 53
+R=3 ones state: row-pair HD 70 62 64 72 70 68
+R=3: row-pair HD min 41 max 85 mean 64.127 sd 5.626 (null 64, 5.657); equal row pairs 0, symmetric outputs 0, flagged 0
+R=4 zero state: row-pair HD 61 49 70 62 55 65
+R=4 ones state: row-pair HD 68 55 67 71 59 68
+R=4: row-pair HD min 45 max 84 mean 64.070 sd 5.666 (null 64, 5.657); equal row pairs 0, symmetric outputs 0, flagged 0
+# sym flagged 0

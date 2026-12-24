@@ -1,0 +1,6 @@
+# domain R=8 N=2^18 (tested) flag |z| > 5.662
+adpt     cross max|z| 4.504 (A43,B120) over 0; diagonal (dtag) max|z| 2.934 over 0; marginals max|z| 3.055 over 0; tag64 collisions 0
+swap     cross max|z| 4.359 (A133,B74) over 0; diagonal (dtag) max|z| 3.148 over 0; marginals max|z| 3.027 over 0; keystream diff max|z| 3.586 (CT0.bit97) over 0; tag64 collisions 0
+magic    cross max|z| 4.449 (A187,B22) over 0; diagonal (dtag) max|z| 2.965 over 0; marginals max|z| 3.500 over 0; keystream diff max|z| 3.539 (CT1.bit136) over 0; tag64 collisions 0
+profiles cross max|z| 4.883 (A249,B17) over 0; diagonal (dtag) max|z| 3.668 over 0; marginals max|z| 3.656 over 0; keystream diff max|z| 3.781 (CT2.bit194) over 0; tag64 collisions 0
+# R=8 flagged 0 (1.4 s)

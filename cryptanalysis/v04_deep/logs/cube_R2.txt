@@ -1,0 +1,18 @@
+# cube R=2 d=24 (control)  flag C >= 14 or |z| > 3.709
+struct  0 row 0 cd hi: const_bits 162 zero_all8 161 ones 1403/4096 z -20.16  zero bits per constant: 345 325 335 328 339 340 343 338  FLAG
+struct  1 row 0 cd lo: const_bits  33 zero_all8  33 ones 1924/4096 z -3.88  zero bits per constant: 259 266 286 267 281 270 263 280  FLAG
+struct  2 row 0 ab hi: const_bits 197 zero_all8 194 ones 1200/4096 z -26.50  zero bits per constant: 367 365 353 349 357 376 351 378  FLAG
+struct  3 row 0 ab lo: const_bits 175 zero_all8 173 ones 1305/4096 z -23.22  zero bits per constant: 359 357 354 356 346 335 344 340  FLAG
+struct  4 row 1 cd hi: const_bits 163 zero_all8 161 ones 1434/4096 z -19.19  zero bits per constant: 348 342 337 333 328 336 317 321  FLAG
+struct  5 row 1 cd lo: const_bits  34 zero_all8  33 ones 1886/4096 z -5.06  zero bits per constant: 271 283 280 260 311 255 263 287  FLAG
+struct  6 row 1 ab hi: const_bits 198 zero_all8 194 ones 1203/4096 z -26.41  zero bits per constant: 355 363 371 365 362 366 349 362  FLAG
+struct  7 row 1 ab lo: const_bits 172 zero_all8 170 ones 1363/4096 z -21.41  zero bits per constant: 326 350 341 351 326 341 345 353  FLAG
+struct  8 row 2 cd hi: const_bits 160 zero_all8 160 ones 1415/4096 z -19.78  zero bits per constant: 345 335 345 327 316 335 332 346  FLAG
+struct  9 row 2 cd lo: const_bits  34 zero_all8  32 ones 1946/4096 z -3.19  zero bits per constant: 271 246 300 269 259 279 269 257  FLAG
+struct 10 row 2 ab hi: const_bits 194 zero_all8 194 ones 1208/4096 z -26.25  zero bits per constant: 354 357 344 368 363 371 367 364  FLAG
+struct 11 row 2 ab lo: const_bits 177 zero_all8 174 ones 1351/4096 z -21.78  zero bits per constant: 346 344 337 336 354 353 336 339  FLAG
+struct 12 row 3 cd hi: const_bits 162 zero_all8 160 ones 1387/4096 z -20.66  zero bits per constant: 343 324 342 339 348 344 340 329  FLAG
+struct 13 row 3 cd lo: const_bits  37 zero_all8  37 ones 1933/4096 z -3.59  zero bits per constant: 264 271 282 258 269 271 263 285  FLAG
+struct 14 row 3 ab hi: const_bits 201 zero_all8 197 ones 1231/4096 z -25.53  zero bits per constant: 343 375 350 365 360 349 364 359  FLAG
+struct 15 row 3 ab lo: const_bits 178 zero_all8 178 ones 1349/4096 z -21.84  zero bits per constant: 345 348 352 359 317 355 347 324  FLAG
+# R=2 flagged structures 0 (control, not counted) (17.4 s)
