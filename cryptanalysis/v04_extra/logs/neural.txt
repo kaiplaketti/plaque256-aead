@@ -1,0 +1,179 @@
+torch 2.7.1+cu118 device cuda NVIDIA GeForce RTX 3060 Laptop GPU seed 0x20261224 threshold 0.50791
+    R=2 w0_msb epoch  1/20 train_loss 0.04514 val_acc 1.00000
+    R=2 w0_msb epoch  2/20 train_loss 0.00269 val_acc 1.00000
+    R=2 w0_msb epoch  3/20 train_loss 0.00108 val_acc 1.00000
+    R=2 w0_msb epoch  4/20 train_loss 0.00060 val_acc 1.00000
+    R=2 w0_msb epoch  5/20 train_loss 0.00039 val_acc 1.00000
+    R=2 w0_msb epoch  6/20 train_loss 0.00028 val_acc 1.00000
+    R=2 w0_msb epoch  7/20 train_loss 0.00022 val_acc 1.00000
+    R=2 w0_msb epoch  8/20 train_loss 0.00018 val_acc 1.00000
+    R=2 w0_msb epoch  9/20 train_loss 0.00015 val_acc 1.00000
+    R=2 w0_msb epoch 10/20 train_loss 0.00013 val_acc 1.00000
+    R=2 w0_msb epoch 11/20 train_loss 0.00011 val_acc 1.00000
+    R=2 w0_msb epoch 12/20 train_loss 0.00010 val_acc 1.00000
+    R=2 w0_msb epoch 13/20 train_loss 0.00009 val_acc 1.00000
+    R=2 w0_msb epoch 14/20 train_loss 0.00009 val_acc 1.00000
+    R=2 w0_msb epoch 15/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w0_msb epoch 16/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w0_msb epoch 17/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w0_msb epoch 18/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w0_msb epoch 19/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w0_msb epoch 20/20 train_loss 0.00008 val_acc 1.00000
+{"R": 2, "diff": "w0_msb", "word": 0, "delta": "0x80000000", "seed": 539367924, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 1.0, "val_acc_hist": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "train_acc_first100k": 1.0, "threshold": 0.50791, "z": 316.23, "found": true, "gen_s": 8.3, "total_s": 739.2}
+    R=2 w1_lsb epoch  1/20 train_loss 0.03872 val_acc 1.00000
+    R=2 w1_lsb epoch  2/20 train_loss 0.00281 val_acc 1.00000
+    R=2 w1_lsb epoch  3/20 train_loss 0.00113 val_acc 1.00000
+    R=2 w1_lsb epoch  4/20 train_loss 0.00063 val_acc 1.00000
+    R=2 w1_lsb epoch  5/20 train_loss 0.00041 val_acc 1.00000
+    R=2 w1_lsb epoch  6/20 train_loss 0.00030 val_acc 1.00000
+    R=2 w1_lsb epoch  7/20 train_loss 0.00023 val_acc 1.00000
+    R=2 w1_lsb epoch  8/20 train_loss 0.00018 val_acc 1.00000
+    R=2 w1_lsb epoch  9/20 train_loss 0.00015 val_acc 1.00000
+    R=2 w1_lsb epoch 10/20 train_loss 0.00013 val_acc 1.00000
+    R=2 w1_lsb epoch 11/20 train_loss 0.00012 val_acc 1.00000
+    R=2 w1_lsb epoch 12/20 train_loss 0.00011 val_acc 1.00000
+    R=2 w1_lsb epoch 13/20 train_loss 0.00010 val_acc 1.00000
+    R=2 w1_lsb epoch 14/20 train_loss 0.00009 val_acc 1.00000
+    R=2 w1_lsb epoch 15/20 train_loss 0.00009 val_acc 1.00000
+    R=2 w1_lsb epoch 16/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w1_lsb epoch 17/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w1_lsb epoch 18/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w1_lsb epoch 19/20 train_loss 0.00008 val_acc 1.00000
+    R=2 w1_lsb epoch 20/20 train_loss 0.00008 val_acc 1.00000
+{"R": 2, "diff": "w1_lsb", "word": 1, "delta": "0x00000001", "seed": 539367925, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 1.0, "val_acc_hist": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "train_acc_first100k": 1.0, "threshold": 0.50791, "z": 316.23, "found": true, "gen_s": 13.4, "total_s": 512.4}
+    R=3 w0_msb epoch  1/20 train_loss 0.69440 val_acc 0.50172
+    R=3 w0_msb epoch  2/20 train_loss 0.69260 val_acc 0.49952
+    R=3 w0_msb epoch  3/20 train_loss 0.69152 val_acc 0.49974
+    R=3 w0_msb epoch  4/20 train_loss 0.68977 val_acc 0.49844
+    R=3 w0_msb epoch  5/20 train_loss 0.68653 val_acc 0.50180
+    R=3 w0_msb epoch  6/20 train_loss 0.68182 val_acc 0.50080
+    R=3 w0_msb epoch  7/20 train_loss 0.67397 val_acc 0.50142
+    R=3 w0_msb epoch  8/20 train_loss 0.66330 val_acc 0.49969
+    R=3 w0_msb epoch  9/20 train_loss 0.64899 val_acc 0.49983
+    R=3 w0_msb epoch 10/20 train_loss 0.63149 val_acc 0.50313
+    R=3 w0_msb epoch 11/20 train_loss 0.61162 val_acc 0.50100
+    R=3 w0_msb epoch 12/20 train_loss 0.59030 val_acc 0.50182
+    R=3 w0_msb epoch 13/20 train_loss 0.56845 val_acc 0.49896
+    R=3 w0_msb epoch 14/20 train_loss 0.54730 val_acc 0.50019
+    R=3 w0_msb epoch 15/20 train_loss 0.52824 val_acc 0.50065
+    R=3 w0_msb epoch 16/20 train_loss 0.51174 val_acc 0.50100
+    R=3 w0_msb epoch 17/20 train_loss 0.49853 val_acc 0.50049
+    R=3 w0_msb epoch 18/20 train_loss 0.48904 val_acc 0.50103
+    R=3 w0_msb epoch 19/20 train_loss 0.48309 val_acc 0.50075
+    R=3 w0_msb epoch 20/20 train_loss 0.48026 val_acc 0.50097
+{"R": 3, "diff": "w0_msb", "word": 0, "delta": "0x80000000", "seed": 539368924, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 0.50097, "val_acc_hist": [0.50172, 0.49952, 0.49974, 0.49844, 0.5018, 0.5008, 0.50142, 0.49969, 0.49983, 0.50313, 0.501, 0.50182, 0.49896, 0.50019, 0.50065, 0.501, 0.50049, 0.50103, 0.50075, 0.50097], "train_acc_first100k": 0.77545, "threshold": 0.50791, "z": 0.61, "found": false, "gen_s": 5.5, "total_s": 192.8}
+    R=3 w1_lsb epoch  1/20 train_loss 0.69456 val_acc 0.50040
+    R=3 w1_lsb epoch  2/20 train_loss 0.69211 val_acc 0.50191
+    R=3 w1_lsb epoch  3/20 train_loss 0.69072 val_acc 0.49981
+    R=3 w1_lsb epoch  4/20 train_loss 0.68833 val_acc 0.49978
+    R=3 w1_lsb epoch  5/20 train_loss 0.68479 val_acc 0.49777
+    R=3 w1_lsb epoch  6/20 train_loss 0.67909 val_acc 0.49791
+    R=3 w1_lsb epoch  7/20 train_loss 0.67084 val_acc 0.50056
+    R=3 w1_lsb epoch  8/20 train_loss 0.65936 val_acc 0.50026
+    R=3 w1_lsb epoch  9/20 train_loss 0.64472 val_acc 0.50024
+    R=3 w1_lsb epoch 10/20 train_loss 0.62675 val_acc 0.50074
+    R=3 w1_lsb epoch 11/20 train_loss 0.60694 val_acc 0.50052
+    R=3 w1_lsb epoch 12/20 train_loss 0.58551 val_acc 0.49752
+    R=3 w1_lsb epoch 13/20 train_loss 0.56370 val_acc 0.49842
+    R=3 w1_lsb epoch 14/20 train_loss 0.54280 val_acc 0.49923
+    R=3 w1_lsb epoch 15/20 train_loss 0.52363 val_acc 0.49840
+    R=3 w1_lsb epoch 16/20 train_loss 0.50713 val_acc 0.49777
+    R=3 w1_lsb epoch 17/20 train_loss 0.49407 val_acc 0.49900
+    R=3 w1_lsb epoch 18/20 train_loss 0.48461 val_acc 0.49902
+    R=3 w1_lsb epoch 19/20 train_loss 0.47865 val_acc 0.49893
+    R=3 w1_lsb epoch 20/20 train_loss 0.47591 val_acc 0.49896
+{"R": 3, "diff": "w1_lsb", "word": 1, "delta": "0x00000001", "seed": 539368925, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 0.49896, "val_acc_hist": [0.5004, 0.50191, 0.49981, 0.49978, 0.49777, 0.49791, 0.50056, 0.50026, 0.50024, 0.50074, 0.50052, 0.49752, 0.49842, 0.49923, 0.4984, 0.49777, 0.499, 0.49902, 0.49893, 0.49896], "train_acc_first100k": 0.78074, "threshold": 0.50791, "z": -0.66, "found": false, "gen_s": 3.8, "total_s": 191.6}
+    R=4 w0_msb epoch  1/20 train_loss 0.69431 val_acc 0.49843
+    R=4 w0_msb epoch  2/20 train_loss 0.69279 val_acc 0.49863
+    R=4 w0_msb epoch  3/20 train_loss 0.69158 val_acc 0.49974
+    R=4 w0_msb epoch  4/20 train_loss 0.68980 val_acc 0.49836
+    R=4 w0_msb epoch  5/20 train_loss 0.68672 val_acc 0.49839
+    R=4 w0_msb epoch  6/20 train_loss 0.68171 val_acc 0.50051
+    R=4 w0_msb epoch  7/20 train_loss 0.67431 val_acc 0.49721
+    R=4 w0_msb epoch  8/20 train_loss 0.66364 val_acc 0.50216
+    R=4 w0_msb epoch  9/20 train_loss 0.64950 val_acc 0.50156
+    R=4 w0_msb epoch 10/20 train_loss 0.63267 val_acc 0.50171
+    R=4 w0_msb epoch 11/20 train_loss 0.61287 val_acc 0.50180
+    R=4 w0_msb epoch 12/20 train_loss 0.59158 val_acc 0.50042
+    R=4 w0_msb epoch 13/20 train_loss 0.56992 val_acc 0.49975
+    R=4 w0_msb epoch 14/20 train_loss 0.54903 val_acc 0.49837
+    R=4 w0_msb epoch 15/20 train_loss 0.52996 val_acc 0.49908
+    R=4 w0_msb epoch 16/20 train_loss 0.51351 val_acc 0.49961
+    R=4 w0_msb epoch 17/20 train_loss 0.50050 val_acc 0.49888
+    R=4 w0_msb epoch 18/20 train_loss 0.49103 val_acc 0.49956
+    R=4 w0_msb epoch 19/20 train_loss 0.48507 val_acc 0.49925
+    R=4 w0_msb epoch 20/20 train_loss 0.48237 val_acc 0.49963
+{"R": 4, "diff": "w0_msb", "word": 0, "delta": "0x80000000", "seed": 539369924, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 0.49963, "val_acc_hist": [0.49843, 0.49863, 0.49974, 0.49836, 0.49839, 0.50051, 0.49721, 0.50216, 0.50156, 0.50171, 0.5018, 0.50042, 0.49975, 0.49837, 0.49908, 0.49961, 0.49888, 0.49956, 0.49925, 0.49963], "train_acc_first100k": 0.7747, "threshold": 0.50791, "z": -0.23, "found": false, "gen_s": 3.6, "total_s": 189.8}
+    R=4 w1_lsb epoch  1/20 train_loss 0.69459 val_acc 0.50208
+    R=4 w1_lsb epoch  2/20 train_loss 0.69233 val_acc 0.50232
+    R=4 w1_lsb epoch  3/20 train_loss 0.69090 val_acc 0.50233
+    R=4 w1_lsb epoch  4/20 train_loss 0.68869 val_acc 0.49823
+    R=4 w1_lsb epoch  5/20 train_loss 0.68522 val_acc 0.50151
+    R=4 w1_lsb epoch  6/20 train_loss 0.67960 val_acc 0.50047
+    R=4 w1_lsb epoch  7/20 train_loss 0.67127 val_acc 0.50157
+    R=4 w1_lsb epoch  8/20 train_loss 0.65979 val_acc 0.49973
+    R=4 w1_lsb epoch  9/20 train_loss 0.64509 val_acc 0.50134
+    R=4 w1_lsb epoch 10/20 train_loss 0.62744 val_acc 0.50217
+    R=4 w1_lsb epoch 11/20 train_loss 0.60735 val_acc 0.50112
+    R=4 w1_lsb epoch 12/20 train_loss 0.58584 val_acc 0.49900
+    R=4 w1_lsb epoch 13/20 train_loss 0.56418 val_acc 0.50081
+    R=4 w1_lsb epoch 14/20 train_loss 0.54326 val_acc 0.50030
+    R=4 w1_lsb epoch 15/20 train_loss 0.52400 val_acc 0.49976
+    R=4 w1_lsb epoch 16/20 train_loss 0.50762 val_acc 0.49932
+    R=4 w1_lsb epoch 17/20 train_loss 0.49454 val_acc 0.50029
+    R=4 w1_lsb epoch 18/20 train_loss 0.48512 val_acc 0.49947
+    R=4 w1_lsb epoch 19/20 train_loss 0.47926 val_acc 0.49970
+    R=4 w1_lsb epoch 20/20 train_loss 0.47640 val_acc 0.49959
+{"R": 4, "diff": "w1_lsb", "word": 1, "delta": "0x00000001", "seed": 539369925, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 0.49959, "val_acc_hist": [0.50208, 0.50232, 0.50233, 0.49823, 0.50151, 0.50047, 0.50157, 0.49973, 0.50134, 0.50217, 0.50112, 0.499, 0.50081, 0.5003, 0.49976, 0.49932, 0.50029, 0.49947, 0.4997, 0.49959], "train_acc_first100k": 0.77994, "threshold": 0.50791, "z": -0.26, "found": false, "gen_s": 4.0, "total_s": 193.7}
+    R=5 w0_msb epoch  1/20 train_loss 0.69456 val_acc 0.50343
+    R=5 w0_msb epoch  2/20 train_loss 0.69233 val_acc 0.50037
+    R=5 w0_msb epoch  3/20 train_loss 0.69092 val_acc 0.50255
+    R=5 w0_msb epoch  4/20 train_loss 0.68885 val_acc 0.50133
+    R=5 w0_msb epoch  5/20 train_loss 0.68528 val_acc 0.49947
+    R=5 w0_msb epoch  6/20 train_loss 0.68000 val_acc 0.49981
+    R=5 w0_msb epoch  7/20 train_loss 0.67204 val_acc 0.50233
+    R=5 w0_msb epoch  8/20 train_loss 0.66095 val_acc 0.50159
+    R=5 w0_msb epoch  9/20 train_loss 0.64662 val_acc 0.50101
+    R=5 w0_msb epoch 10/20 train_loss 0.62921 val_acc 0.50232
+    R=5 w0_msb epoch 11/20 train_loss 0.60951 val_acc 0.50077
+    R=5 w0_msb epoch 12/20 train_loss 0.58795 val_acc 0.50079
+    R=5 w0_msb epoch 13/20 train_loss 0.56603 val_acc 0.49952
+    R=5 w0_msb epoch 14/20 train_loss 0.54497 val_acc 0.50114
+    R=5 w0_msb epoch 15/20 train_loss 0.52556 val_acc 0.50087
+    R=5 w0_msb epoch 16/20 train_loss 0.50900 val_acc 0.50141
+    R=5 w0_msb epoch 17/20 train_loss 0.49587 val_acc 0.50170
+    R=5 w0_msb epoch 18/20 train_loss 0.48651 val_acc 0.50141
+    R=5 w0_msb epoch 19/20 train_loss 0.48050 val_acc 0.50129
+    R=5 w0_msb epoch 20/20 train_loss 0.47769 val_acc 0.50153
+{"R": 5, "diff": "w0_msb", "word": 0, "delta": "0x80000000", "seed": 539370924, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 0.50153, "val_acc_hist": [0.50343, 0.50037, 0.50255, 0.50133, 0.49947, 0.49981, 0.50233, 0.50159, 0.50101, 0.50232, 0.50077, 0.50079, 0.49952, 0.50114, 0.50087, 0.50141, 0.5017, 0.50141, 0.50129, 0.50153], "train_acc_first100k": 0.77766, "threshold": 0.50791, "z": 0.97, "found": false, "gen_s": 3.5, "total_s": 250.4}
+    R=5 w1_lsb epoch  1/20 train_loss 0.69447 val_acc 0.49927
+    R=5 w1_lsb epoch  2/20 train_loss 0.69239 val_acc 0.49725
+    R=5 w1_lsb epoch  3/20 train_loss 0.69109 val_acc 0.50075
+    R=5 w1_lsb epoch  4/20 train_loss 0.68906 val_acc 0.49879
+    R=5 w1_lsb epoch  5/20 train_loss 0.68570 val_acc 0.50130
+    R=5 w1_lsb epoch  6/20 train_loss 0.68026 val_acc 0.50049
+    R=5 w1_lsb epoch  7/20 train_loss 0.67244 val_acc 0.50220
+    R=5 w1_lsb epoch  8/20 train_loss 0.66144 val_acc 0.49835
+    R=5 w1_lsb epoch  9/20 train_loss 0.64651 val_acc 0.49883
+    R=5 w1_lsb epoch 10/20 train_loss 0.62927 val_acc 0.49841
+    R=5 w1_lsb epoch 11/20 train_loss 0.60916 val_acc 0.49863
+    R=5 w1_lsb epoch 12/20 train_loss 0.58775 val_acc 0.49806
+    R=5 w1_lsb epoch 13/20 train_loss 0.56577 val_acc 0.49882
+    R=5 w1_lsb epoch 14/20 train_loss 0.54458 val_acc 0.49898
+    R=5 w1_lsb epoch 15/20 train_loss 0.52549 val_acc 0.49952
+    R=5 w1_lsb epoch 16/20 train_loss 0.50888 val_acc 0.49992
+    R=5 w1_lsb epoch 17/20 train_loss 0.49574 val_acc 0.49939
+    R=5 w1_lsb epoch 18/20 train_loss 0.48631 val_acc 0.49957
+    R=5 w1_lsb epoch 19/20 train_loss 0.48037 val_acc 0.49962
+    R=5 w1_lsb epoch 20/20 train_loss 0.47759 val_acc 0.49955
+{"R": 5, "diff": "w1_lsb", "word": 1, "delta": "0x00000001", "seed": 539370925, "n_train": 1000000, "n_val": 100000, "epochs": 20, "val_acc_final": 0.49955, "val_acc_hist": [0.49927, 0.49725, 0.50075, 0.49879, 0.5013, 0.50049, 0.5022, 0.49835, 0.49883, 0.49841, 0.49863, 0.49806, 0.49882, 0.49898, 0.49952, 0.49992, 0.49939, 0.49957, 0.49962, 0.49955], "train_acc_first100k": 0.77782, "threshold": 0.50791, "z": -0.28, "found": false, "gen_s": 2.4, "total_s": 601.7}
+
+summary: R diff val_acc z found
+  2 w0_msb  1.00000 +316.23 YES
+  2 w1_lsb  1.00000 +316.23 YES
+  3 w0_msb  0.50097   +0.61 no
+  3 w1_lsb  0.49896   -0.66 no
+  4 w0_msb  0.49963   -0.23 no
+  4 w1_lsb  0.49959   -0.26 no
+  5 w0_msb  0.50153   +0.97 no
+  5 w1_lsb  0.49955   -0.28 no

@@ -1,0 +1,7 @@
+linscan variant=V04_Y2 R=3 seed=0x20261224 N=2^24 masks=528 pairs=278784 threads=6
+max |z| = 4.792  corr = +1.169801e-03  in w9.b25  out w13.b1  | exceed |z|>5.510: 0
+  bit->bit        max |z| = 4.792  corr = +1.169801e-03  in w9.b25  out w13.b1
+  bit->triple     max |z| = 4.000  corr = +9.766817e-04  in w12.b19  out w0.{0,24,31}
+  triple->bit     max |z| = 3.806  corr = -9.292364e-04  in w5.{0,24,31}  out w13.b26
+  triple->triple  max |z| = 3.301  corr = -8.058548e-04  in w8.{0,24,31}  out w14.{0,24,31}
+mean z^2 over all pairs = 0.9978 (about 1 for no bias)

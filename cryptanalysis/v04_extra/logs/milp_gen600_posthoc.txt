@@ -1,0 +1,26 @@
+V04_Y2 row table: 3108 nonzero transitions, 967 without cancellations
+git HEAD f692177b3af77724b364d793aa00dc73a508c502 dirty=False scipy 1.18.1 time_limit=600.0s/call jobs=5
+total solver wall time 326.9 s
+
+gen (any nonzero input):  R | A (rows) | B (rows+cancels)
+  2 |        2 |     2+0c
+  3 |        5 |     5+0c
+  4 |        8 |     8+0c
+  5 |       11 |    11+0c
+  6 |       13 |    13+0c
+  gen R=6 A trail:
+    .... | .... | .... | ...M   ....->....(c0)  ....->....(c0)  ....->....(c0)  ...M->MG..(c0)
+    ...G | .... | .... | ..M.   ...G->MMGM(c0)  ....->....(c0)  ....->....(c0)  ..M.->MMGM(c0)
+    .G.M | .G.M | M.M. | M.M.   .G.M->MG..(c0)  .G.M->MG..(c0)  M.M.->..MG(c0)  M.M.->..MG(c0)
+    .... | GMMG | GMMG | ....   ....->....(c0)  GMMG->M..M(c0)  GMMG->M..M(c0)  ....->....(c0)
+    M.M. | M.M. | .... | ....   M.M.->..MG(c0)  M.M.->..MG(c0)  ....->....(c0)  ....->....(c0)
+    GM.. | .... | .... | GM..   GM..->GGGG(c0)  ....->....(c0)  ....->....(c0)  GM..->GGGG(c0)
+    .G.G | .G.G | G.G. | G.G.   
+  gen R=6 B trail:
+    .... | .... | ...M | ....   ....->....(c0)  ....->....(c0)  ...M->MG..(c0)  ....->....(c0)
+    ..M. | .... | .... | ...G   ..M.->MMGM(c0)  ....->....(c0)  ....->....(c0)  ...G->MMGM(c0)
+    .G.M | .G.M | M.M. | M.M.   .G.M->MG..(c0)  .G.M->MG..(c0)  M.M.->..MG(c0)  M.M.->..MG(c0)
+    .... | GMMG | GMMG | ....   ....->....(c0)  GMMG->M..M(c0)  GMMG->M..M(c0)  ....->....(c0)
+    M.M. | M.M. | .... | ....   M.M.->..MM(c0)  M.M.->..MG(c0)  ....->....(c0)  ....->....(c0)
+    GM.. | .... | .... | MM..   GM..->GGGG(c0)  ....->....(c0)  ....->....(c0)  MM..->MGGG(c0)
+    .G.G | .G.G | G.G. | G.M.   

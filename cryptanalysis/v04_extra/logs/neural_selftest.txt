@@ -1,0 +1,1 @@
+numpy permutation vs ref.permute (R = 1..8 x 32 blocks) and input differences: OK
