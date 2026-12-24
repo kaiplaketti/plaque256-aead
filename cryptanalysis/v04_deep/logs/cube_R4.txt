@@ -1,0 +1,18 @@
+# cube R=4 d=24 (tested)  flag C >= 14 or |z| > 3.709
+struct  0 row 0 cd hi: const_bits   7 zero_all8   5 ones 2009/4096 z -1.22  zero bits per constant: 261 268 263 262 253 254 254 272
+struct  1 row 0 cd lo: const_bits   1 zero_all8   0 ones 2057/4096 z +0.28  zero bits per constant: 257 245 242 278 249 257 255 256
+struct  2 row 0 ab hi: const_bits   2 zero_all8   1 ones 2082/4096 z +1.06  zero bits per constant: 258 258 259 258 237 231 265 248
+struct  3 row 0 ab lo: const_bits   0 zero_all8   0 ones 2090/4096 z +1.31  zero bits per constant: 239 244 248 259 257 242 261 256
+struct  4 row 1 cd hi: const_bits   4 zero_all8   2 ones 1995/4096 z -1.66  zero bits per constant: 251 259 261 260 268 268 265 269
+struct  5 row 1 cd lo: const_bits   4 zero_all8   3 ones 2019/4096 z -0.91  zero bits per constant: 265 256 256 266 248 252 263 271
+struct  6 row 1 ab hi: const_bits   0 zero_all8   0 ones 2057/4096 z +0.28  zero bits per constant: 247 260 264 252 238 252 264 262
+struct  7 row 1 ab lo: const_bits   2 zero_all8   0 ones 2064/4096 z +0.50  zero bits per constant: 247 246 277 252 245 252 249 264
+struct  8 row 2 cd hi: const_bits   5 zero_all8   3 ones 2031/4096 z -0.53  zero bits per constant: 246 270 257 261 256 259 262 254
+struct  9 row 2 cd lo: const_bits   4 zero_all8   4 ones 2071/4096 z +0.72  zero bits per constant: 267 256 252 238 267 252 243 250
+struct 10 row 2 ab hi: const_bits   6 zero_all8   2 ones 2059/4096 z +0.34  zero bits per constant: 260 264 257 257 248 252 258 241
+struct 11 row 2 ab lo: const_bits   6 zero_all8   4 ones 1987/4096 z -1.91  zero bits per constant: 290 271 277 261 262 251 239 258
+struct 12 row 3 cd hi: const_bits   6 zero_all8   2 ones 1991/4096 z -1.78  zero bits per constant: 261 259 265 274 252 268 274 252
+struct 13 row 3 cd lo: const_bits   0 zero_all8   0 ones 2038/4096 z -0.31  zero bits per constant: 246 258 268 256 267 248 262 253
+struct 14 row 3 ab hi: const_bits   3 zero_all8   2 ones 2047/4096 z -0.03  zero bits per constant: 253 254 251 265 258 245 263 260
+struct 15 row 3 ab lo: const_bits   6 zero_all8   4 ones 2016/4096 z -1.00  zero bits per constant: 258 254 265 269 268 260 250 256
+# R=4 flagged structures 0 (30.9 s)

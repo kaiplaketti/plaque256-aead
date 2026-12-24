@@ -1,0 +1,3 @@
+build/v04t_dl3: 32 permutation vectors (R = 1..8), 20 packets (a = [2, 3, 4, 5, 8], S1 + tag): OK (0 bad)
+build/v04t_ddt: 32 permutation vectors (R = 1..8), 20 packets (a = [2, 3, 4, 5, 8], S1 + tag): OK (0 bad)
+build/v04t_rk: 32 permutation vectors (R = 1..8), 20 packets (a = [2, 3, 4, 5, 8], S1 + tag): OK (0 bad)

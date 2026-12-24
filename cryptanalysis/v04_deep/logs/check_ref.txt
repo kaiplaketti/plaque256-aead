@@ -1,0 +1,4 @@
+build/v04d_chain: 32 permutation vectors (R = 1..8), inverse mismatches 0, 60 multi-block seals (6 (R, magic) combos, CT + tag): OK (0 bad)
+build/v04d_cube: 32 permutation vectors (R = 1..8), inverse mismatches 0, 60 multi-block seals (6 (R, magic) combos, CT + tag): OK (0 bad)
+build/v04d_aead: 32 permutation vectors (R = 1..8), inverse mismatches 0, 60 multi-block seals (6 (R, magic) combos, CT + tag): OK (0 bad)
+build/v04d_symm: 32 permutation vectors (R = 1..8), inverse mismatches 0, 60 multi-block seals (6 (R, magic) combos, CT + tag), stream R = 4, 8 (16 blocks each): OK (0 bad)

@@ -23,6 +23,10 @@ set(IMAGE_ARGS --profile "${PICO_PROFILE}")
 if(PLAQUE256_M0_FAST)
     list(APPEND IMAGE_ARGS --fast)
 endif()
+set(PICO_RIVALS "" CACHE PATH "Experiment 168 directory: also measure its Ascon, ChaCha and AES kernels")
+if(PICO_RIVALS)
+    list(APPEND IMAGE_ARGS --rivals "${PICO_RIVALS}")
+endif()
 add_custom_command(
     OUTPUT "${CORES}/kernels.s" "${CORES}/kernels.h"
     BYPRODUCTS "${CORES}/measured.elf" "${CORES}/measured.bin"
@@ -42,7 +46,7 @@ set_source_files_properties(main.c PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra
 target_link_options(pico_160 PRIVATE -Wl,-z,noexecstack)
 pico_enable_stdio_usb(pico_160 1)
 pico_enable_stdio_uart(pico_160 0)
-target_link_libraries(pico_160 PRIVATE pico_stdlib hardware_xip_cache hardware_clocks)
+target_link_libraries(pico_160 PRIVATE pico_stdlib pico_bootrom hardware_xip_cache hardware_clocks)
 pico_add_extra_outputs(pico_160)
 add_custom_command(TARGET pico_160 POST_BUILD
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/elf_to_uf2.py"

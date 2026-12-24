@@ -1,0 +1,39 @@
+dl3 V04_Y2 R=4 seed=0x20261224 N=2^23 diffs=514 masks=17 tests=8738 zthr=4.865 threads=10
+output positions (row j: a', b', c' -> word):  r0: w10 w7 w1  r1: w6 w11 w13  r2: w2 w15 w9  r3: w14 w3 w5
+exceed |z|>4.865: 0 of 8738; |corr| = 1 exactly: 0
+per mask: strongest difference
+  T0   z=    +3.636 corr=+1.255274e-03 diff=w1.b11
+  T1   z=    +3.265 corr=+1.127243e-03 diff=w14.b14
+  T2   z=    +3.430 corr=+1.184225e-03 diff=w7.b10
+  T3   z=    -3.195 corr=-1.103163e-03 diff=w7.b31
+  CA0  z=    +3.298 corr=+1.138687e-03 diff=w14.b24
+  CA1  z=    -3.167 corr=-1.093626e-03 diff=w12.b26
+  CA2  z=    -2.898 corr=-1.000643e-03 diff=w5.b18
+  CA3  z=    -3.025 corr=-1.044273e-03 diff=w6.b0
+  CB0  z=    -3.447 corr=-1.190186e-03 diff=w2.b31
+  CB1  z=    +3.462 corr=+1.195192e-03 diff=w14.b18
+  CB2  z=    -3.561 corr=-1.229525e-03 diff=w1.b11
+  CB3  z=    -3.933 corr=-1.358032e-03 diff=w0.b12
+  BA0  z=    -3.175 corr=-1.096249e-03 diff=w13.b18
+  BA1  z=    -3.246 corr=-1.120806e-03 diff=w9.b9
+  BA2  z=    -3.337 corr=-1.152039e-03 diff=w3.b30
+  BA3  z=    -3.133 corr=-1.081705e-03 diff=w4.b24
+  ALL  z=    +3.163 corr=+1.091957e-03 diff=w8.b28
+top 10:
+   1 CB3  w0.b12   z=    -3.933 corr=-1.358032e-03
+   2 T0   w1.b11   z=    +3.636 corr=+1.255274e-03
+   3 CB3  w10.b24  z=    -3.623 corr=-1.250744e-03
+   4 CB2  w1.b11   z=    -3.561 corr=-1.229525e-03
+   5 CB1  w14.b18  z=    +3.462 corr=+1.195192e-03
+   6 CB0  w2.b31   z=    -3.447 corr=-1.190186e-03
+   7 CB1  w9.b0    z=    -3.441 corr=-1.188040e-03
+   8 T2   w7.b10   z=    +3.430 corr=+1.184225e-03
+   9 CB2  w10.b21  z=    +3.397 corr=+1.173019e-03
+  10 CB0  w15.b28  z=    +3.375 corr=+1.165390e-03
+confirm top 5 on fresh stream, N=2^26, zconf=3.090 (same sign)
+  1 CB3  w0.b12   scan z=  -3.933  fresh z=  +1.837 corr=+2.242029e-04  not confirmed
+  2 T0   w1.b11   scan z=  +3.636  fresh z=  +0.185 corr=+2.261996e-05  not confirmed
+  3 CB3  w10.b24  scan z=  -3.623  fresh z=  +0.576 corr=+7.033348e-05  not confirmed
+  4 CB2  w1.b11   scan z=  -3.561  fresh z=  -0.727 corr=-8.869171e-05  not confirmed
+  5 CB1  w14.b18  scan z=  +3.462  fresh z=  +0.223 corr=+2.723932e-05  not confirmed
+confirmed: 0 / 5

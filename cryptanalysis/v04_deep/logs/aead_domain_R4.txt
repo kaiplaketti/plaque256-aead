@@ -1,0 +1,5 @@
+# domain R=4 N=2^18 (tested) flag |z| > 5.662
+adpt     cross max|z| 4.430 (A143,B114) over 0; diagonal (dtag) max|z| 2.531 over 0; marginals max|z| 3.609 over 0; tag64 collisions 0
+swap     cross max|z| 4.234 (A88,B220) over 0; diagonal (dtag) max|z| 2.672 over 0; marginals max|z| 3.883 over 0; keystream diff max|z| 3.957 (CT0.bit123) over 0; tag64 collisions 0
+magic    cross max|z| 4.617 (A0,B250) over 0; diagonal (dtag) max|z| 2.949 over 0; marginals max|z| 3.566 over 0; keystream diff max|z| 3.051 (CT0.bit224) over 0; tag64 collisions 0
+# R=4 flagged 0 (1.7 s)

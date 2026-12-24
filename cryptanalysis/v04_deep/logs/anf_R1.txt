@@ -1,0 +1,18 @@
+# anf R=1 (control) (32 structures x 512 bits per d)
+d= 1 min -1 max  1 mean -0.347 full(deg=d)  1637/16384  deg<=d-2  7329 (flag >= 4287) FLAG  hist[-1..d]: 7329 7418 1637
+d= 2 min -1 max  2 mean -0.274 full(deg=d)   597/16384  deg<=d-2 14277 (flag >= 2195) FLAG  hist[-1..d]: 7187 7090 1510 597
+d= 3 min -1 max  3 mean -0.031 full(deg=d)   591/16384  deg<=d-2 14296 (flag >= 1133) FLAG  hist[-1..d]: 6545 6474 1277 1497 591
+d= 4 min -1 max  4 mean  0.227 full(deg=d)   616/16384  deg<=d-2 14256 (flag >= 591) FLAG  hist[-1..d]: 6255 6320 395 1286 1512 616
+d= 5 min -1 max  5 mean  0.432 full(deg=d)   679/16384  deg<=d-2 14236 (flag >= 313) FLAG  hist[-1..d]: 6364 6125 253 563 931 1469 679
+d= 6 min -1 max  6 mean  0.527 full(deg=d)   569/16384  deg<=d-2 15020 (flag >= 169) FLAG  hist[-1..d]: 6200 6306 246 552 766 950 795 569
+d= 7 min -1 max  7 mean  0.793 full(deg=d)   579/16384  deg<=d-2 14976 (flag >= 94) FLAG  hist[-1..d]: 6169 6160 71 343 498 796 939 829 579
+d= 8 min -1 max  8 mean  1.063 full(deg=d)   598/16384  deg<=d-2 14937 (flag >= 54) FLAG  hist[-1..d]: 6070 6223 10 88 330 475 756 985 849 598
+d= 9 min -1 max  9 mean  1.264 full(deg=d)   643/16384  deg<=d-2 14839 (flag >= 32) FLAG  hist[-1..d]: 6158 6138 11 92 293 449 100 691 907 902 643
+d=10 min -1 max 10 mean  1.367 full(deg=d)   606/16384  deg<=d-2 15062 (flag >= 20) FLAG  hist[-1..d]: 6082 6214 8 74 291 465 122 559 854 393 716 606
+d=11 min -1 max 11 mean  1.643 full(deg=d)   637/16384  deg<=d-2 14992 (flag >= 13) FLAG  hist[-1..d]: 6083 6205 0 6 37 322 476 120 451 848 444 755 637
+d=12 min -1 max 12 mean  1.896 full(deg=d)   637/16384  deg<=d-2 14967 (flag >= 9) FLAG  hist[-1..d]: 6090 6198 0 0 0 44 330 470 110 478 774 473 780 637
+d=13 min -1 max 13 mean  2.112 full(deg=d)   681/16384  deg<=d-2 14885 (flag >= 7) FLAG  hist[-1..d]: 6040 6248 0 0 4 51 277 445 139 28 468 733 452 818 681
+d=14 min -1 max 14 mean  2.214 full(deg=d)   662/16384  deg<=d-2 14981 (flag >= 5) FLAG  hist[-1..d]: 6158 6130 0 0 2 30 275 496 113 22 421 630 446 258 741 662
+d=15 min -1 max 15 mean  2.474 full(deg=d)   656/16384  deg<=d-2 14969 (flag >= 4) FLAG  hist[-1..d]: 6120 6168 0 0 0 1 24 297 460 138 25 416 584 422 314 759 656
+d=16 min -1 max 16 mean  2.760 full(deg=d)   762/16384  deg<=d-2 14838 (flag >= 3) FLAG  hist[-1..d]: 6178 6110 0 0 0 0 1 27 277 465 128 39 340 539 409 325 784 762
+# R=1 flagged (R, d) cells 0 (control, not counted) (0.3 s)

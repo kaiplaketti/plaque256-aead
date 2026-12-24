@@ -1,0 +1,3 @@
+build/v04x_rank4: 64 permutation vectors (V04_Y2 + V03, R = 1..8), 4 packets: OK (0 bad)
+build/v04x_linscan: 64 permutation vectors (V04_Y2 + V03, R = 1..8), 4 packets: OK (0 bad)
+build/v04x_integral: 64 permutation vectors (V04_Y2 + V03, R = 1..8), 4 packets: OK (0 bad)

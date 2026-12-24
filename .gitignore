@@ -20,3 +20,7 @@ paper/*.fls
 paper/*.fdb_latexmk
 .DS_Store
 /cryptanalysis/v03_routing/cpu_boom
+/cryptanalysis/v04_redteam
+cryptanalysis/v04_logs/
+/cryptanalysis/v040_overnight
+/cryptanalysis/v040_logs/

@@ -9,11 +9,83 @@ from elftools.elf.elffile import ELFFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GOLDEN = "221fe82f5e7cf9e2aa7a85830ac59e6ec25752f6e954db9ee3ba8a53d1e7a2c9"
+# SHA-256 of the v0.4.0 packet images measured in benchmarks/rp2040_v040.csv
+# (Arm GCC 13.2.1), keyed by (fast, profile).
+GOLDEN = {
+    (False, "normal"): "22ab706d356b1943795fd7a6b5f0337c43238f143dd1fc465e3ae10be7129688",
+    (False, "extra_safe"): "1eec372063c0d324007014d9b38099a38683f09551cc4f7f1912b62d2a9e4a8a",
+    (True, "normal"): "48b2923e59884ec30bd0d8d96338606dfae59df16d8d44f2ed61197f64ad0c21",
+    (True, "extra_safe"): "494a4427e04a284194cdeaa64a209e0d37962da3aba851b17069ca3fc80ff0eb",
+}
 CALLS = ("init", "seal", "open_msg", "open_work", "open_private")
 
 
-def build(dest, compiler, fast=False, profile="normal"):
+RIVALS = (("ASCON", "Ascon128", 2), ("CHACHA", "ChaChaPoly", 3), ("AES", "AES256GCM", 4))
+RIVAL_LENGTHS = (0, 8, 64, 128, 256, 512, 1024)  # experiment 168 expected.bin layout
+
+
+def rivals_image(src, dest, asm, header):
+    """Embed the experiment 168 Ascon, ChaCha20-Poly1305 and AES-256-GCM XIP
+    kernels byte for byte. Their images and expected packets are checked
+    against the SHA256SUMS of that experiment before use."""
+    import json
+    sums = {}
+    for line in (src / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        sums[name] = digest
+    def checked(name):
+        data = (src / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != sums[name]:
+            raise ValueError(f"{name} does not match experiment 168 SHA256SUMS")
+        return data
+    manifest = json.loads((src / "images" / "kernels.json").read_text())
+    known = checked("images/expected.bin")
+    stride = sum(RIVAL_LENGTHS) + 16 * len(RIVAL_LENGTHS)
+    if len(known) != 5 * stride:
+        raise ValueError("unexpected experiment 168 expected.bin size")
+    rows = []
+    for impl, title, profile in RIVALS:
+        target = impl.lower()
+        data = checked(f"images/{impl}.bin")
+        info = manifest[target]
+        if info["impl"] != impl or info["bytes"] != len(data):
+            raise ValueError(f"kernels.json does not describe {impl}.bin")
+        copy = dest / f"rival_{target}.bin"
+        copy.write_bytes(data)
+        label = "rival_" + target
+        asm.extend([f'.section .text.{label},"ax",%progbits', ".balign 16", label + ":"])
+        cursor = 0
+        for off, addr in sorted((int(k), v) for k, v in info["abs32"].items()):
+            if off > cursor:
+                asm.append(f'.incbin "{copy.as_posix()}",{cursor},{off - cursor}')
+            asm.append(f".word {label}+{addr}")
+            cursor = off + 4
+        if cursor < len(data):
+            asm.append(f'.incbin "{copy.as_posix()}",{cursor},{len(data) - cursor}')
+        calls = []
+        for fn in ("init", "seal", "open_msg"):
+            if fn not in info["api"]:
+                calls.append("NULL")
+                continue
+            sym = f"{label}_{fn}"
+            asm.extend([f".global {sym}", f".type {sym}, %function",
+                        f".thumb_set {sym}, {label}+{info['api'][fn]}"])
+            header.append(f"int {sym}(packet *);")
+            calls.append(sym)
+        rows.append(f'    {{"{title}", {len(data)}u, {profile}u, {", ".join(calls)}}},')
+    header.append("#define RIVALS 1")
+    header.append("static const unsigned rival_lengths[] = {" + ", ".join(map(str, RIVAL_LENGTHS)) + "};")
+    header.append(f"#define RIVAL_STRIDE {stride}u")
+    header.append("#define RIVAL_TABLE \\")
+    header.extend(r + " \\" for r in rows)
+    header.append("")
+    (dest / "rival_expected.bin").write_bytes(known)
+    asm.extend(['.section .rodata.rival_known,"a",%progbits', ".balign 4",
+                ".global rival_known", "rival_known:",
+                f'.incbin "{(dest / "rival_expected.bin").as_posix()}"'])
+
+
+def build(dest, compiler, fast=False, profile="normal", rivals=None):
     dest.mkdir(exist_ok=True, parents=True)
     elf = dest / "measured.elf"
     flags = [
@@ -70,9 +142,9 @@ def build(dest, compiler, fast=False, profile="normal"):
     digest = hashlib.sha256(blob).hexdigest()
     print(f"RP2040 packet image: {len(blob)} bytes, SHA-256 {digest}")
     print(
-        "Exact experiment 160 image"
-        if digest == GOLDEN
-        else "Compiler output differs from experiment 160. Measure this build separately."
+        "Exact v0.4.0 measured image (benchmarks/rp2040_v040.csv)"
+        if digest == GOLDEN.get((bool(fast), profile))
+        else "Compiler output differs from the measured v0.4.0 image. Measure this build separately."
     )
     (dest / "measured.bin").write_bytes(blob)
     asm = [".syntax unified", ".cpu cortex-m0plus", ".thumb"]
@@ -125,12 +197,17 @@ def build(dest, compiler, fast=False, profile="normal"):
 
     mode = "Fast" if fast else "Compact"
     header.append(f'#define BOARD_VARIANT "{profile} {mode}"')
-    header.append(f"#define IMAGE_LIMIT {6580 if fast else 4095}u")
+    header.append('#define BOARD_VERSION "0.4.0"')
+    # v0.4 limits: Compact <= 4150 B, Fast <= 6700 B (v0.3.0: 4095 / 6580 B).
+    limit = 6700 if fast else 4150
+    header.append(f"#define IMAGE_LIMIT {limit}u")
     array("lengths", lengths, "unsigned")
     array("offsets", offsets, "unsigned")
     for name, data in (("fixture_key", key), ("fixture_nonce", nonce),
                        ("fixture_ad", ad), ("fixture_plain", plain), ("known", packets)):
         array(name, data, "uint8_t")
+    if rivals:
+        rivals_image(Path(rivals).resolve(), dest, asm, header)
     asm.append('.section .note.GNU-stack,"",%progbits')
     (dest / "kernels.s").write_text("\n".join(asm) + "\n")
     (dest / "kernels.h").write_text("\n".join(header) + "\n")
@@ -142,5 +219,7 @@ if __name__ == "__main__":
     parser.add_argument("compiler")
     parser.add_argument("--fast", action="store_true")
     parser.add_argument("--profile", choices=("normal", "extra_safe"), default="normal")
+    parser.add_argument("--rivals", type=Path, default=None,
+                        help="experiment 168 directory: also measure its Ascon, ChaCha and AES kernels")
     args = parser.parse_args()
-    build(args.dest.resolve(), args.compiler, args.fast, args.profile)
+    build(args.dest.resolve(), args.compiler, args.fast, args.profile, args.rivals)

@@ -1,4 +1,4 @@
-"""Regenerate or verify the public v0.3 fixtures against the Python model."""
+"""Regenerate or verify the public v0.4 fixtures against the Python model."""
 
 from pathlib import Path
 import argparse
@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ref"))
 from plaque256_ref import seal, open_packet
 
-NORMAL = ROOT / "vectors/LWC_AEAD_KAT_256_96_v030_normal.txt"
-EXTRA = ROOT / "vectors/LWC_AEAD_KAT_256_96_v030_extra_safe.txt"
-WYCHE = ROOT / "vectors/wycheproof_plaque256_v030.json"
+NORMAL = ROOT / "vectors/LWC_AEAD_KAT_256_96_v040_normal.txt"
+EXTRA = ROOT / "vectors/LWC_AEAD_KAT_256_96_v040_extra_safe.txt"
+WYCHE = ROOT / "vectors/wycheproof_plaque256_v040.json"
 TAG = 32
 
 
@@ -111,12 +111,12 @@ def generate_wycheproof():
         })
     doc = {
         "algorithm": "PLAQUE-256",
-        "generatorVersion": "0.3.0",
+        "generatorVersion": "0.4.0",
         "numberOfTests": sum(len(g["tests"]) for g in groups),
-        "header": ["PLAQUE-256 v0.3 Wycheproof-style AEAD vectors"],
+        "header": ["PLAQUE-256 v0.4 Wycheproof-style AEAD vectors"],
         "notes": {
-            "normal": "8-round countdown V2_C profile, domain PLQ3-n08, 256-bit tag",
-            "extra_safe": "12-round countdown V2_C profile, domain PLQ3-x12, 256-bit tag",
+            "normal": "8-round countdown V2_C profile, v0.4 row, domain PLQ4-n08, 256-bit tag",
+            "extra_safe": "12-round countdown V2_C profile, v0.4 row, domain PLQ4-x12, 256-bit tag",
         },
         "testGroups": groups,
     }
@@ -125,7 +125,7 @@ def generate_wycheproof():
 
 def verify_wycheproof():
     doc = json.loads(WYCHE.read_text(encoding="ascii"))
-    if doc.get("algorithm") != "PLAQUE-256" or doc.get("generatorVersion") != "0.3.0":
+    if doc.get("algorithm") != "PLAQUE-256" or doc.get("generatorVersion") != "0.4.0":
         raise ValueError("wycheproof header mismatch")
     count = 0
     for group in doc["testGroups"]:
@@ -166,7 +166,7 @@ def verify():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="replace the v0.3 vector files")
+    parser.add_argument("--write", action="store_true", help="replace the v0.4 vector files")
     if parser.parse_args().write:
         NORMAL.write_bytes("".join(generate("normal")).encode("ascii"))
         EXTRA.write_bytes("".join(generate("extra_safe")).encode("ascii"))

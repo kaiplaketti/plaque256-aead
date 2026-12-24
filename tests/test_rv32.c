@@ -9,7 +9,7 @@ int run(void) {
         unsigned r = p[0], n = p[1], an = p[2];
         const uint8_t *key = p + 3, *iv = key + 32, *pt = iv + 12;
         const uint8_t *ad = pt + n, *ct = ad + an, *tag = ct + n;
-        uint8_t buf[32], out[32], t[16];
+        uint8_t buf[32], out[32], t[32];
         plaque256_ctx ctx;
         if (n > 32 || an > 32 || plaque256_init_ex(&ctx, key, 0, r))
             return 1;
@@ -17,7 +17,7 @@ int run(void) {
             return 2;
         for (unsigned j = 0; j < n; ++j)
             if (buf[j] != ct[j]) return 3;
-        for (unsigned j = 0; j < 16; ++j)
+        for (unsigned j = 0; j < 32; ++j)
             if (t[j] != tag[j]) return 4;
         if (plaque256_open(&ctx, iv, ad, an, buf, n, out, t))
             return 5;
@@ -26,7 +26,7 @@ int run(void) {
         t[0] ^= 1;
         if (plaque256_open(&ctx, iv, ad, an, buf, n, out, t) != -1)
             return 7;
-        p = tag + 16;
+        p = tag + 32;
     }
     return 0;
 }

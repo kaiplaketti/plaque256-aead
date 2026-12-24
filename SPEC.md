@@ -1,17 +1,22 @@
 # PLAQUE-256 / PLAKETTI-256 packet specification
 
-This document fixes the `v0.3` packet format. The default `normal` profile
+This document fixes the `v0.4` packet format. The default `normal` profile
 uses eight countdown rounds. The `extra_safe` profile uses twelve. The Python
 model (`ref/plaque256_ref.py`), the portable C99 library and the Cortex-M0
-Compact, Cortex-M0 Fast and Cortex-M4 back ends in `src/` implement this map.
-The SUPERCOP wrappers under `supercop/` pin copies of the same C99 sources.
-The RV32 back end has not been built or tested locally for `v0.3`. The
-`v0.2.0` format is preserved at git tag `v0.2.0` and its vectors in
-`vectors/*_v020_*`.
+Compact, Cortex-M0 Fast, Cortex-M4 and RV32 back ends in `src/` implement this
+map. The SUPERCOP wrappers under `supercop/` pin copies of the same C99 sources.
+The `v0.3.0` and `v0.2.0` formats are preserved at the git tags of the same
+name and their vectors in `vectors/*_v030_*` and `vectors/*_v020_*`.
 All examples use public data. Historical `v0.1.0` board measurements remain
 in the appendices.
 
-Changes from `v0.2.0`: routing order (section 2), domain literals (section 3),
+Changes from `v0.3.0`: the `a` and `c` assignments of the row update
+(section 2, selected as candidate `V04_Y2` in
+`cryptanalysis/V04_CANDIDATE_EVAL.md`) and the domain literals `PLQ4-n08` /
+`PLQ4-x12` (section 3). Routing, constants, pre-mix, padding, domain markers,
+tag and call counts are unchanged.
+
+Changes from `v0.2.0` to `v0.3.0`: routing order (section 2), domain literals (section 3),
 one permutation call in initialization (no `step(0x72)`), one permutation
 call in finalization (no `step(0x77)`), and a 32-byte tag
 `S[32:64] XOR K[0:32]`. The round function, constants, pre-mix, padding and
@@ -34,6 +39,14 @@ counts bytes. Indexing starts at zero and slices exclude the end index.
 `||` means concatenation. `LE32` and `LE64` encode unsigned integers in
 little-endian order. XOR on byte strings acts byte by byte. The first 32
 state bytes form the rate and the last 32 the capacity.
+
+Generic sizes (not a security proof): the capacity is `c = 256` bits, so
+generic attacks on the inner state of a duplex with an ideal permutation are
+bounded by the birthday bound of about `2^(c/2) = 2^128` permutation calls
+(128-bit generic collision resistance of the inner state). The key is 256
+bits. These are generic bounds for an ideal permutation. They make no
+statement about the PLAQUE-256 permutation itself, whose analysis is limited
+to the tests in `CRYPTANALYSIS.md` and `cryptanalysis/`.
 
 Seal returns the pair `(C, tag)`. Open returns M exactly when the recomputed
 tag equals the supplied 32 bytes. Otherwise it returns failure. The KAT file
@@ -72,21 +85,30 @@ The pre-mix is part of initialization. It is not repeated inside later
 
 ### Row updates and routing
 
-Round `r` uses the V2_C assignments in order on every row `j`. The right side
-always uses the latest value. The row constants are decimal.
+Round `r` uses the `v0.4` assignments in order on every row `j`. The right
+side always uses the latest value. The row constants are decimal.
 `rc = 65 + 4*r + j` and `k_{r,j} = T[r mod 8] + phi * rc`.
 The rotation index is `i(x) = floor(((phi * (x XOR rc)) mod 2^32) / 2^27)`.
+`REV32(x)` reverses the four bytes of the 32-bit word x.
 
 ```text
 (a, b, c, d) = X[j,0..3]
-a = a XOR d XOR rc
+s   = (d + c) mod 2^32
+L_a = ROR32((k_{r,j} + s) mod 2^32, floor(((phi * ((s + rc) mod 2^32)) mod 2^32) / 2^27))
+a   = (a + L_a) mod 2^32
 L_b = ROR32((k_{r,j} + a + d) mod 2^32, i(a))
-b = (b + L_b) mod 2^32
-c = c XOR b
+b   = (b + L_b) mod 2^32
+c   = (c + REV32(b) + a) mod 2^32
 L_d = ROR32((k_{r,j} + c + a) mod 2^32, i(c))
-d = d XOR L_d
+d   = d XOR L_d
 Y[j,0..3] = (a, b, c, d)
 ```
+
+The row is invertible: `d` follows from the outputs `(a, c, d)`, then
+`c_in = c - REV32(b) - a`, then `b_in`, then `a_in = a - L_a(c_in, d_in)`.
+
+`v0.3.0` used `a = a XOR d XOR rc` and `c = c XOR b`, with the same `b` and
+`d` assignments.
 
 Route all sixteen outputs simultaneously after every round, including the
 last countdown round `r = 0`. With word index `i = 4*j + h`, the routed word
@@ -108,14 +130,14 @@ are:
 
 `normal` (8 rounds):
 ```text
-20434ac9e5e0ef2daba8d224796a26372cafe82adfd3efe85f0a4a328f423c07
-4f388b9761b3db721d4f640da267adcade6a961b846f54005d1b427c7d777397
+550d873385d326581ba1244f692dec82d96f5ef35177d8a382cbd879530951c6
+ada87a260119ab5a9ad9648fbc573ad00ee83af5b9bce7aaeefd6d1a1585c353
 ```
 
 `extra_safe` (12 rounds):
 ```text
-87ab81ed0e6a07508341aa460e2e133306b0b155b557a903ecdd8c096837b22b
-46bde0ffefac8295e14d65791b80d9dcba635c29d303157cad56b7a8f55cb7ca
+e9f8a6b58191595e7c09fe1811be615c83cf07304753b9a855b64da28fbc7abb
+97560e1d0553fc6cd0210d5ae020d712abd8179ef6055b99f2ababe8191a2af2
 ```
 
 ## 3. Duplex processing
@@ -127,8 +149,8 @@ zero bytes.
 
 | Profile | Rounds | Domain literal | Literal bytes |
 |---|---:|---|---|
-| `normal` | 8 | `PLQ3-n08` | `50 4c 51 33 2d 6e 30 38` |
-| `extra_safe` | 12 | `PLQ3-x12` | `50 4c 51 33 2d 78 31 32` |
+| `normal` | 8 | `PLQ4-n08` | `50 4c 51 34 2d 6e 30 38` |
+| `extra_safe` | 12 | `PLQ4-x12` | `50 4c 51 34 2d 78 31 32` |
 
 ### Initialization and associated data
 
@@ -149,9 +171,9 @@ step(0x74)
 ```
 
 The eight literal prefix bytes select the profile. There is no terminating
-zero in either literal. The default profile is `normal`. In the `v0.2.0`
-C API, `extra_safe` is selected by `plaque256_init_extra_safe` or
-`plaque256_init_ex(..., 12)`; the C API has not yet been updated to `v0.3`.
+zero in either literal. The default profile is `normal`. In the C API,
+`extra_safe` is selected by `plaque256_init_extra_safe` or
+`plaque256_init_ex(..., 12)`.
 
 ### Message
 
@@ -225,8 +247,8 @@ The format is independent of buffer placement and the local usage counter.
 
 ## 5. Archived v0.1.0 board fixture
 
-This packet predates V2_C. Use the v0.3 vectors `vectors/LWC_AEAD_KAT_256_96_v030_normal.txt`,
-`vectors/LWC_AEAD_KAT_256_96_v030_extra_safe.txt` and `vectors/wycheproof_plaque256_v030.json`
+This packet predates V2_C. Use the v0.4 vectors `vectors/LWC_AEAD_KAT_256_96_v040_normal.txt`,
+`vectors/LWC_AEAD_KAT_256_96_v040_extra_safe.txt` and `vectors/wycheproof_plaque256_v040.json`
 for interoperability (`python3 -B vectors/check.py` verifies them).
 
 The original 8-byte packet from experiment 158 is record 12 of

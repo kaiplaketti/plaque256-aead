@@ -1,0 +1,3 @@
+V04_Y2 row table: 3108 nonzero transitions, 967 without cancellations
+numpy V04_Y2 permutation vs ref.permute, R = 1..8 x 64 blocks: OK
+sampled class transitions: 116 distinct, 0 outside the table (table has 3108 nonzero transitions) -> OK

@@ -1,17 +1,19 @@
-# PLAQUE-256 v0.3.0
+# PLAQUE-256 v0.4.0
 
 **PLAKETTI-256** · Experimental AEAD · MIT
 
-v0.3.0 keeps the V2 round function and supports `normal` (8 rounds) and
-`extra_safe` (12 rounds). It locks the `g2_best` routing between rounds,
-uses one permutation call for initialization and one for finalization, and
-outputs a **32-byte tag**. The C99 library, Python model and the Cortex-M0
-and Cortex-M4 back ends share **2,178 known-answer vectors**. Both endpoints
-must choose the same profile. **v0.3.0 packets are incompatible with
-v0.2.0 and v0.1.x.** Rebuild callers for the 32-byte tag; the context stays
-48 bytes.
+v0.4.0 replaces two of the four row assignments of the round function
+(candidate `V04_Y2`, see
+[cryptanalysis/V04_CANDIDATE_EVAL.md](cryptanalysis/V04_CANDIDATE_EVAL.md))
+and keeps everything else from v0.3.0: `normal` (8 rounds) and `extra_safe`
+(12 rounds), the `g2_best` routing, one permutation call each for
+initialization and finalization, and a **32-byte tag**. The C99 library,
+Python model and the Cortex-M0, Cortex-M4 and RV32 back ends share
+**2,178 known-answer vectors**. Both endpoints must choose the same profile.
+**v0.4.0 packets are incompatible with v0.3.0, v0.2.0 and v0.1.x.** The C
+API, ABI and the 48-byte context are unchanged from v0.3.0.
 
-[Pico measurements](#rp2040-results) · [Release notes](CHANGELOG.md) · [v0.3.0 cryptanalysis summary](CRYPTANALYSIS.md#8-v030-routing-final-and-initialization-experiments) · [v0.2.0 paper](paper/plaque256_v0.2.0.pdf) · [Cortex-M0 estimates (v0.2.0)](#cortex-m0-estimates) · [Archived v0.1.0 paper](paper/plaque256_v0.1.0.pdf)
+[Pico measurements](#rp2040-results) · [Release notes](CHANGELOG.md) · [v0.4.0 row selection](cryptanalysis/V04_CANDIDATE_EVAL.md) · [v0.3.0 cryptanalysis summary](CRYPTANALYSIS.md#8-v030-routing-final-and-initialization-experiments) · [v0.2.0 paper](paper/plaque256_v0.2.0.pdf) · [Cortex-M0 estimates (v0.2.0)](#cortex-m0-estimates) · [Archived v0.1.0 paper](paper/plaque256_v0.1.0.pdf)
 
 > **Research software for public test data.** The project has no established
 > security level. The number 256 identifies the key length. Use a reviewed,
@@ -23,20 +25,29 @@ v0.2.0 and v0.1.x.** Rebuild callers for the 32-byte tag; the context stays
 |---:|---:|---:|---:|---:|---|
 | 256 bits | 96 bits | 256 bits | 512 bits | 256 / 256 bits | V2 countdown, 8 or 12 rounds, `g2_best` routing |
 
-Locked v0.3.0 parameters ([SPEC.md](SPEC.md)):
+Locked v0.4.0 parameters ([SPEC.md](SPEC.md)):
+
+- Row update, `rc = 65 + 4r + j`, `k = T[r mod 8] + phi * rc`,
+  `i(x) = ((x XOR rc) * phi) >> 27`:
+  `a += ROR32(k + d + c, ((d + c + rc) * phi) >> 27)`,
+  `b += ROR32(k + a + d, i(a))`, `c += REV32(b) + a`,
+  `d ^= ROR32(k + c + a, i(c))`.
 
 - Routing `new[i] = old[ORDER[i]]` after every round, with
   `ORDER = (7,2,8,13,11,14,4,1,15,10,0,5,3,6,12,9)`. These are two
   8-cycles, so four rounds exchange the two halves of the state.
-- Domain literals `PLQ3-n08` (normal, 8 rounds) and `PLQ3-x12`
+- Domain literals `PLQ4-n08` (normal, 8 rounds) and `PLQ4-x12`
   (extra_safe, 12 rounds).
 - Initialization: seed, pre-mix and a single `step(0x71)`. Finalization:
   a single `step(0x76)` (option A, 1 × R + 1 × R). The tag is
   `S[32:64] XOR K[0:32]`.
 - A seal or open pass calls the permutation `3 + floor(a/32) + floor(n/32)`
   times for `a` bytes of AAD and `n` bytes of message.
-- The round function, `rc = 65 + 4r + j`, `T`, `phi`, pre-mix, zero words
-  and padding are unchanged from v0.2.0.
+- `T`, `phi`, the pre-mix, zero words, padding and routing are unchanged
+  from v0.3.0; v0.3.0 used `a ^= d ^ rc` and `c ^= b`.
+- The 256-bit capacity gives the generic duplex bound of about 2^128
+  permutation calls for an ideal permutation, with a 256-bit key. This is
+  a generic size, not a security level for PLAQUE-256.
 
 The duplex construction uses a Feistel-style ADD/XOR row update with data-selected
 rotations of cross-coupled sums derived from eight de Bruijn words. The [specification](SPEC.md) defines every
@@ -50,7 +61,7 @@ host suite needs no third-party Python packages.
 ```sh
 make                 # build/libplaque256.a
 make test            # Python, C99, explicit byte order and ASan/UBSan
-                     # both normal (8) and extra_safe (12) v0.3.0 corpora
+                     # both normal (8) and extra_safe (12) v0.4.0 corpora
 ```
 
 The Cortex-M0 target also needs Arm GNU Toolchain and two Python packages.
@@ -137,8 +148,8 @@ Private output always requires an explicit function call.
 
 ## Cortex-M0 estimates
 
-These archived v0.2.0 figures have not been regenerated for v0.3.0; see the
-[v0.3.0 board measurements](#physical-pico-measurements--v030) instead.
+These archived v0.2.0 figures have not been regenerated for v0.3.0 or
+v0.4.0; see the [v0.4.0 board measurements](#physical-pico-measurements--v040) instead.
 They use Unicorn instruction traces and a zero-wait-state
 cost model with one-cycle multiplication. Unicorn does not measure hardware
 cycles. The calls use aligned buffers and 16 bytes of AAD, excluding key
@@ -162,6 +173,105 @@ multiplier model. Stack figures exclude caller buffers and interrupt frames.
 See the [implementation notes](ROADMAP_v0.2.0.md) for toolchains and tests.
 
 ## RP2040 results
+
+### Physical Pico measurements · v0.4.0
+
+The [96 hardware records](benchmarks/rp2040_v040.csv) were taken on the
+original Raspberry Pi Pico at 125 MHz with the v0.3.0 harness: 16 B AAD, a
+32 B tag, 64 calls per series, two SysTick cycles subtracted per call and
+key setup excluded. Each of the four firmware images (Compact and Fast,
+normal and extra_safe, Arm GCC 13.2.1) ran 17 or 18 complete runs, each
+with all six VERIFY lines, goals PASS and RESULT PASS. The warm minima were
+identical in every run. The CSV holds the first complete run of each image
+(`python3 -B benchmarks/pico_csv.py LOGDIR benchmarks/rp2040_v040.csv`,
+logs from `cryptanalysis/v04_m0/pico_measure.sh`).
+
+With a warm cache **Fast is faster on every path and length**. With the
+normal profile and a private destination, Fast took 5,170 cycles at 8 B
+versus 6,347 for Compact. **With cold XIP Compact is faster on every path
+and length**, for both profiles. At 8 B private normal, cold XIP took
+24,390 cycles for Compact and 46,950 for Fast. Cold means a cache
+invalidation before the call; it does not include boot or wake-up time.
+
+| Build | Packet image | Peak stack | 1,024 B private normal | 1,024 B private extra_safe |
+|---|---:|---:|---:|---:|
+| Compact | 3,884 B | 168 B | 2.09 MB/s | 1.44 MB/s |
+| Fast | 6,404 B | 168 B | 2.44 MB/s | 1.64 MB/s |
+
+Warm XIP minima for `open_private`, v0.3.0 → v0.4.0 (cycles). The packet
+format, tag and number of permutation calls are the same; the difference
+is the v0.4.0 row update and its assembly.
+
+| Build | Profile | 8 B | 64 B | 1,024 B |
+|---|---|---:|---:|---:|
+| Fast | normal | 4,069 → 5,170 (+27.1 %) | 6,247 → 8,082 (+29.4 %) | 39,607 → 52,452 (+32.4 %) |
+| Fast | extra_safe | 5,745 → 7,365 (+28.2 %) | 9,041 → 11,741 (+29.9 %) | 59,171 → 78,071 (+31.9 %) |
+| Compact | normal | 5,594 → 6,347 (+13.5 %) | 8,278 → 9,533 (+15.2 %) | 52,498 → 61,283 (+16.7 %) |
+| Compact | extra_safe | 7,586 → 8,699 (+14.7 %) | 11,598 → 13,453 (+16.0 %) | 75,738 → 88,723 (+17.1 %) |
+
+Packet image limits are 4,150 B for Compact and 6,700 B for Fast (v0.3.0:
+4,095 and 6,580); the peak stack budget is 168 B.
+
+<details>
+<summary>All v0.4.0 opening times and RAM costs by build, profile and packet length</summary>
+
+The columns are the same as in the v0.2.0 table below. The 32 B tag is
+part of the caller's buffers and is not included in the RAM columns.
+
+<!-- BEGIN RP2040 V040 -->
+| Build | Profile | B | Path | Cold min | Cold avg | Common cycles | MB/s | Stack | Work | XIP RAM | SRAM RAM |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Compact | normal | 0 | open | 20,456 | 20,645 | 5,846 | 0.00 | 160 | 0 | 208 | 4,092 |
+| Compact | normal | 0 | work | 21,102 | 21,102 | 5,878 | 0.00 | 168 | 0 | 216 | 4,100 |
+| Compact | normal | 0 | private | 21,734 | 21,734 | 5,902 | 0.00 | 168 | 0 | 216 | 4,100 |
+| Compact | normal | 8 | open | 26,824 | 26,824 | 9,845 | 0.10 | 160 | 0 | 208 | 4,092 |
+| Compact | normal | 8 | work | 25,352 | 25,352 | 6,459 | 0.15 | 168 | 8 | 224 | 4,108 |
+| Compact | normal | 8 | private | 24,390 | 24,390 | 6,347 | 0.16 | 168 | 0 | 216 | 4,100 |
+| Compact | normal | 64 | open | 34,412 | 34,412 | 16,425 | 0.49 | 160 | 0 | 208 | 4,092 |
+| Compact | normal | 64 | work | 29,828 | 29,828 | 9,975 | 0.80 | 168 | 64 | 280 | 4,164 |
+| Compact | normal | 64 | private | 28,432 | 28,432 | 9,533 | 0.84 | 168 | 0 | 216 | 4,100 |
+| Compact | normal | 1,024 | open | 137,462 | 137,462 | 119,475 | 1.07 | 160 | 0 | 208 | 4,092 |
+| Compact | normal | 1,024 | work | 86,138 | 86,138 | 66,285 | 1.93 | 168 | 1,024 | 1,240 | 5,124 |
+| Compact | normal | 1,024 | private | 80,182 | 80,182 | 61,283 | 2.09 | 168 | 0 | 216 | 4,100 |
+| Compact | extra_safe | 0 | open | 23,008 | 23,264 | 8,198 | 0.00 | 160 | 0 | 208 | 4,092 |
+| Compact | extra_safe | 0 | work | 23,654 | 23,654 | 8,230 | 0.00 | 168 | 0 | 216 | 4,100 |
+| Compact | extra_safe | 0 | private | 24,286 | 24,286 | 8,254 | 0.00 | 168 | 0 | 216 | 4,100 |
+| Compact | extra_safe | 8 | open | 30,944 | 30,944 | 13,765 | 0.07 | 160 | 0 | 208 | 4,092 |
+| Compact | extra_safe | 8 | work | 27,904 | 27,904 | 8,811 | 0.11 | 168 | 8 | 224 | 4,108 |
+| Compact | extra_safe | 8 | private | 26,942 | 26,942 | 8,699 | 0.11 | 168 | 0 | 216 | 4,100 |
+| Compact | extra_safe | 64 | open | 41,668 | 41,668 | 23,481 | 0.34 | 160 | 0 | 208 | 4,092 |
+| Compact | extra_safe | 64 | work | 33,948 | 33,948 | 13,895 | 0.58 | 168 | 64 | 280 | 4,164 |
+| Compact | extra_safe | 64 | private | 32,552 | 32,552 | 13,453 | 0.59 | 168 | 0 | 216 | 4,100 |
+| Compact | extra_safe | 1,024 | open | 191,758 | 191,758 | 173,571 | 0.74 | 160 | 0 | 208 | 4,092 |
+| Compact | extra_safe | 1,024 | work | 113,778 | 113,778 | 93,725 | 1.37 | 168 | 1,024 | 1,240 | 5,124 |
+| Compact | extra_safe | 1,024 | private | 107,822 | 107,822 | 88,723 | 1.44 | 168 | 0 | 216 | 4,100 |
+| Fast | normal | 0 | open | 42,894 | 43,084 | 4,851 | 0.00 | 160 | 0 | 208 | 6,612 |
+| Fast | normal | 0 | work | 43,534 | 43,534 | 4,885 | 0.00 | 168 | 0 | 216 | 6,620 |
+| Fast | normal | 0 | private | 44,745 | 44,745 | 4,930 | 0.00 | 168 | 0 | 216 | 6,620 |
+| Fast | normal | 8 | open | 48,717 | 48,717 | 8,112 | 0.12 | 160 | 0 | 208 | 6,612 |
+| Fast | normal | 8 | work | 48,428 | 48,428 | 5,294 | 0.19 | 168 | 8 | 224 | 6,628 |
+| Fast | normal | 8 | private | 46,950 | 46,950 | 5,170 | 0.19 | 168 | 0 | 216 | 6,620 |
+| Fast | normal | 64 | open | 55,886 | 55,886 | 13,856 | 0.58 | 160 | 0 | 208 | 6,612 |
+| Fast | normal | 64 | work | 52,784 | 52,784 | 8,285 | 0.97 | 168 | 64 | 280 | 6,684 |
+| Fast | normal | 64 | private | 51,126 | 51,126 | 8,082 | 0.99 | 168 | 0 | 216 | 6,620 |
+| Fast | normal | 1,024 | open | 144,236 | 144,236 | 102,206 | 1.25 | 160 | 0 | 208 | 6,612 |
+| Fast | normal | 1,024 | work | 98,594 | 98,594 | 54,095 | 2.37 | 168 | 1,024 | 1,240 | 7,644 |
+| Fast | normal | 1,024 | private | 95,495 | 95,495 | 52,452 | 2.44 | 168 | 0 | 216 | 6,620 |
+| Fast | extra_safe | 0 | open | 46,144 | 46,404 | 7,046 | 0.00 | 160 | 0 | 208 | 6,612 |
+| Fast | extra_safe | 0 | work | 46,784 | 46,784 | 7,080 | 0.00 | 168 | 0 | 216 | 6,620 |
+| Fast | extra_safe | 0 | private | 47,995 | 47,995 | 7,125 | 0.00 | 168 | 0 | 216 | 6,620 |
+| Fast | extra_safe | 8 | open | 53,429 | 53,429 | 11,770 | 0.08 | 160 | 0 | 208 | 6,612 |
+| Fast | extra_safe | 8 | work | 51,678 | 51,678 | 7,489 | 0.13 | 168 | 8 | 224 | 6,628 |
+| Fast | extra_safe | 8 | private | 50,200 | 50,200 | 7,365 | 0.14 | 168 | 0 | 216 | 6,620 |
+| Fast | extra_safe | 64 | open | 63,526 | 63,526 | 20,442 | 0.39 | 160 | 0 | 208 | 6,612 |
+| Fast | extra_safe | 64 | work | 57,498 | 57,498 | 11,944 | 0.67 | 168 | 64 | 280 | 6,684 |
+| Fast | extra_safe | 64 | private | 55,840 | 55,840 | 11,741 | 0.68 | 168 | 0 | 216 | 6,620 |
+| Fast | extra_safe | 1,024 | open | 195,796 | 195,796 | 152,712 | 0.84 | 160 | 0 | 208 | 6,612 |
+| Fast | extra_safe | 1,024 | work | 125,268 | 125,268 | 79,714 | 1.61 | 168 | 1,024 | 1,240 | 7,644 |
+| Fast | extra_safe | 1,024 | private | 122,169 | 122,169 | 78,071 | 1.64 | 168 | 0 | 216 | 6,620 |
+<!-- END RP2040 V040 -->
+
+</details>
 
 ### Physical Pico measurements · v0.3.0
 
@@ -492,38 +602,40 @@ permutation object alone.
 
 | Target | Make | CMake options | Bytes |
 |---|---|---|---:|
-| Cortex-M0 Compact | `make m0` | `-DPLAQUE256_CORTEX_M0=ON` | 316 |
-| Cortex-M0 Fast | `make m0-fast` | `-DPLAQUE256_CORTEX_M0=ON -DPLAQUE256_M0_FAST=ON` | 2,524 |
-| Cortex-M4 | `make m4` | `-DPLAQUE256_CORTEX_M4=ON` | 4,252 |
-| RV32I | `make rv32 PLAQUE256_RV_ARCH=rv32i` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32i` | not measured |
-| RV32IM | `make rv32 PLAQUE256_RV_ARCH=rv32im` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32im` | not measured |
-| RV32IM + Zbb | `make rv32` | `-DPLAQUE256_RISCV32=ON` | not measured |
+| Cortex-M0 Compact | `make m0` | `-DPLAQUE256_CORTEX_M0=ON` | 396 |
+| Cortex-M0 Fast | `make m0-fast` | `-DPLAQUE256_CORTEX_M0=ON -DPLAQUE256_M0_FAST=ON` | 2,544 |
+| Cortex-M4 | `make m4` | `-DPLAQUE256_CORTEX_M4=ON` | 5,412 |
+| RV32I | `make rv32 PLAQUE256_RV_ARCH=rv32i` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32i` | 10,588 |
+| RV32IM | `make rv32 PLAQUE256_RV_ARCH=rv32im` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32im` | 3,288 |
+| RV32IM + Zbb | `make rv32` | `-DPLAQUE256_RISCV32=ON` | 2,072 |
 
-The Cortex-M sizes are from the v0.3.0 Make builds with Arm GCC 13.2.1.
-The v0.3.0 RV32 back end has not been built or tested locally (no RISC-V
-toolchain); its v0.2.0 sizes were 6,812, 1,944 and 1,560 bytes. The
-Cortex-M4 build unrolls all twelve rounds; `map119` takes 719 instructions
-at R = 8 and 1,096 at R = 12 under Unicorn (847 and 1,263 before
-unrolling).
+The Cortex-M sizes are from the v0.4.0 Make builds with Arm GCC 13.2.1, the
+RV32 sizes from `riscv64-unknown-elf-gcc` (`make check-rv32`). In v0.3.0
+the Cortex-M objects were 316, 2,524 and 4,252 bytes. Under Unicorn,
+`map119` takes 1,280 / 1,912 instructions at R = 8 / 12 in Compact,
+1,138 / 1,731 in Fast and 980 / 1,485 on Cortex-M4 (v0.3.0: 1,015, 805
+and 719 / 1,096 at R = 8 and 12). The Cortex-M4 build unrolls all twelve
+rounds. RV32 cycles were not measured.
 
 [PlatformIO](library.json) selects portable C99. Use
 `-DPLAQUE256_PORTABLE=ON` in CMake for explicit little-endian conversion.
 
 ## SUPERCOP / eBAEAD interface
 
-Wrappers for both v0.3.0 profiles live under
-[supercop/](supercop/crypto_aead): `crypto_aead/plaque256v30normal/ref`
-(8-round normal profile, domain `PLQ3-n08`) and
-`crypto_aead/plaque256v30extrasafe/ref` (12-round extra_safe profile,
-domain `PLQ3-x12`). Both use `CRYPTO_ABYTES 32` for the 32-byte tag.
+Wrappers for both v0.4.0 profiles live under
+[supercop/](supercop/crypto_aead): `crypto_aead/plaque256v40normal/ref`
+(8-round normal profile, domain `PLQ4-n08`) and
+`crypto_aead/plaque256v40extrasafe/ref` (12-round extra_safe profile,
+domain `PLQ4-x12`). Both use `CRYPTO_ABYTES 32` for the 32-byte tag.
 Each directory is self-contained (`api.h`, `encrypt.c` and pinned copies of
-the v0.3.0 C99 sources `src/plaque256.c`, `src/plaque256_perm.c` and
+the v0.4.0 C99 sources `src/plaque256.c`, `src/plaque256_perm.c` and
 `include/plaque256.h`) and compiles directly with
 `gcc -O3 -march=native *.c` under a standard SUPERCOP/eBAEAD driver.
 `make supercop` cross-checks both wrappers against the official
-`vectors/LWC_AEAD_KAT_256_96_v030_*.txt` files (1,089 vectors per profile)
-with ASan/UBSan, including tamper rejection. The v0.2.0 wrappers
-(`plaque256v20*`) are preserved at git tag `v0.2.0`.
+`vectors/LWC_AEAD_KAT_256_96_v040_*.txt` files (1,089 vectors per profile)
+with ASan/UBSan, including tamper rejection. The v0.3.0 and v0.2.0 wrappers
+(`plaque256v30*`, `plaque256v20*`) are preserved at the git tags of the
+same name.
 
 ## Buffer validation update
 
@@ -566,15 +678,19 @@ RP2040 timings for experiment 159 are pending.
 
 ## Release verification
 
-For v0.3.0 the host suite (`make normal`, `make portable`, `make sanitize`)
+For v0.4.0 the host suite (`make normal`, `make portable`, `make sanitize`)
 passes with native and portable C99, ASan and UBSan, including the
 20 JSON cases and a forgery sweep that rejects 72,897 modified packets per
 corpus. The Cortex-M0 Compact and Fast builds (`make m0`, `make m0-fast`)
 pass 2,178/2,178 vectors, ABI, rejection and stack checks, 1,024 random
-permutation states per profile against the Python model and identical PC
-and memory address traces for 16 inputs. `make check-m4` passes 2,178/2,178
-vectors. `make check-pico` passes for all four firmware images. The RV32
-back end was not run locally. [CRYPTANALYSIS.md](CRYPTANALYSIS.md#8-v030-routing-final-and-initialization-experiments)
+permutation states per profile against the Python model, identical PC
+and memory address traces for 16 inputs, and a check that every assembly
+return leaves `r1`–`r3` and `ip` zero (`lr` too after `pop {pc}`; leaf
+functions that return with `bx lr` keep the return address in `lr`).
+`make check-m4` passes the same permutation, trace, register and
+2,178-vector checks. `make check-rv32` passes 2,178/2,178 vectors under
+`qemu-riscv32` for rv32i, rv32im and rv32im_zbb. `make supercop` and
+`make check-pico` pass for all four firmware images. [CRYPTANALYSIS.md](CRYPTANALYSIS.md#8-v030-routing-final-and-initialization-experiments)
 summarizes the v0.3.0 experiments; they are not a security proof.
 Independent review remains open.
 

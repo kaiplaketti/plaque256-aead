@@ -1,0 +1,39 @@
+dl3 V04_Y2 R=5 seed=0x20261224 N=2^23 diffs=514 masks=17 tests=8738 zthr=4.865 threads=10
+output positions (row j: a', b', c' -> word):  r0: w10 w7 w1  r1: w6 w11 w13  r2: w2 w15 w9  r3: w14 w3 w5
+exceed |z|>4.865: 0 of 8738; |corr| = 1 exactly: 0
+per mask: strongest difference
+  T0   z=    +3.180 corr=+1.097918e-03 diff=w10.b27
+  T1   z=    +3.781 corr=+1.305342e-03 diff=w12.b17
+  T2   z=    -3.027 corr=-1.045227e-03 diff=w6.b16
+  T3   z=    -3.294 corr=-1.137257e-03 diff=w5.b29
+  CA0  z=    -3.866 corr=-1.334667e-03 diff=w3.b27
+  CA1  z=    +2.979 corr=+1.028538e-03 diff=w0.b20
+  CA2  z=    +3.625 corr=+1.251459e-03 diff=w6.b28
+  CA3  z=    +4.001 corr=+1.381397e-03 diff=w12.b1
+  CB0  z=    +3.225 corr=+1.113415e-03 diff=w15.b15
+  CB1  z=    +2.850 corr=+9.839535e-04 diff=w14.b9
+  CB2  z=    +2.861 corr=+9.877682e-04 diff=w8.b28
+  CB3  z=    +3.304 corr=+1.140833e-03 diff=w13.b6
+  BA0  z=    -2.574 corr=-8.885860e-04 diff=w3.b6
+  BA1  z=    -3.443 corr=-1.188755e-03 diff=w3.b15
+  BA2  z=    -3.010 corr=-1.039267e-03 diff=w12.b19
+  BA3  z=    -3.294 corr=-1.137257e-03 diff=w15.b20
+  ALL  z=    -3.324 corr=-1.147509e-03 diff=w11.b23
+top 10:
+   1 CA3  w12.b1   z=    +4.001 corr=+1.381397e-03
+   2 CA0  w3.b27   z=    -3.866 corr=-1.334667e-03
+   3 T1   w12.b17  z=    +3.781 corr=+1.305342e-03
+   4 CA2  w6.b28   z=    +3.625 corr=+1.251459e-03
+   5 CA3  w12.b15  z=    -3.449 corr=-1.190901e-03
+   6 BA1  w3.b15   z=    -3.443 corr=-1.188755e-03
+   7 BA1  w12.b11  z=    -3.430 corr=-1.184225e-03
+   8 ALL  w11.b23  z=    -3.324 corr=-1.147509e-03
+   9 CB3  w13.b6   z=    +3.304 corr=+1.140833e-03
+  10 T3   w5.b29   z=    -3.294 corr=-1.137257e-03
+confirm top 5 on fresh stream, N=2^26, zconf=3.090 (same sign)
+  1 CA3  w12.b1   scan z=  +4.001  fresh z=  -1.689 corr=-2.061427e-04  not confirmed
+  2 CA0  w3.b27   scan z=  -3.866  fresh z=  +0.321 corr=+3.913045e-05  not confirmed
+  3 T1   w12.b17  scan z=  +3.781  fresh z=  -0.827 corr=-1.009703e-04  not confirmed
+  4 CA2  w6.b28   scan z=  +3.625  fresh z=  -0.175 corr=-2.133846e-05  not confirmed
+  5 CA3  w12.b15  scan z=  -3.449  fresh z=  -0.495 corr=-6.037951e-05  not confirmed
+confirmed: 0 / 5

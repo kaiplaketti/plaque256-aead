@@ -1,0 +1,22 @@
+# chain R=6 N=2^23 (tested)  zero-word flag >= 2, bit flag |z| > 5.031
+diff r0  zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 3.259 (w0 b2)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r1  zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 2.568 (w6 b2)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r2  zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 3.217 (w15 b23)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r3  zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 2.674 (w15 b27)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r01 zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 3.371 (w14 b25)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r02 zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 3.480 (w11 b31)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r03 zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 2.987 (w8 b12)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r12 zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 3.194 (w7 b28)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r13 zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 3.830 (w2 b30)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+diff r23 zero_words_total 0 words_flagged 0  bits_over 0  bits_prob1 0  max|z| 2.998 (w2 b1)
+  zero words: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+# R=6 flagged cells 0 (8.9 s)

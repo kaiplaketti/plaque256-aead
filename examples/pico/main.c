@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "pico/stdlib.h"
+#include "pico/bootrom.h"
 #include "hardware/clocks.h"
 #include "hardware/structs/systick.h"
 #include "hardware/xip_cache.h"
@@ -237,12 +238,124 @@ static void report(void) {
         }
     }
 }
+#ifdef RIVALS
+/* Experiment 168 comparison kernels, byte-identical, XIP only, 16-byte tag.
+ * Same fixtures, timer, series() and probe() as the PLAQUE rows. Init is
+ * separate only for AES; Ascon and ChaCha process the key in the call. */
+typedef struct {
+    const char *name;
+    unsigned code_bytes, set;
+    action init, seal, open_msg;
+} rival;
+static const rival rivals[] = {RIVAL_TABLE};
+extern const uint8_t rival_known[];
+static uint8_t ALIGNED rival_ctx[496];
+/* Experiment 168 nonce: 16 bytes (29 i + 3); Ascon uses all 16, ChaCha and
+ * AES the first 12. The PLAQUE fixture copies only 12 bytes into iv[]. */
+static uint8_t ALIGNED rival_iv[16];
+typedef struct {
+    result seal, open_msg;
+} rival_result;
+static rival_result rival_times[COUNT(rivals)][COUNT(rival_lengths)];
+static unsigned rival_offset(unsigned j) {
+    unsigned o = 0;
+    for (unsigned k = 0; k < j; k++)
+        o += rival_lengths[k] + 16;
+    return o;
+}
+static const uint8_t *rival_expected(const rival *a, unsigned j) {
+    return rival_known + RIVAL_STRIDE * a->set + rival_offset(j);
+}
+static packet rival_request(unsigned n, int decrypt) {
+    return (packet){rival_ctx, key, rival_iv, aad, decrypt ? cipher : plain, decrypt ? out : cipher,
+                    mac, 16, n, NULL, 0};
+}
+static int rival_key(const rival *a, packet *p) {
+    return !a->init || a->init(p) == 0;
+}
+static int rival_cipher(const uint8_t *v, unsigned n) {
+    return !memcmp(cipher, v, n) && !memcmp(mac, v + n, 16);
+}
+static int rival_verify(const rival *a, unsigned i) {
+    for (unsigned j = 0; j < COUNT(rival_lengths); j++) {
+        unsigned n = rival_lengths[j];
+        const uint8_t *v = rival_expected(a, j);
+        packet enc = rival_request(n, 0), dec = rival_request(n, 1);
+        memset(cipher, 0xa5, n);
+        memset(mac, 0xa5, 16);
+        if (!rival_key(a, &enc) || a->seal(&enc) || !rival_cipher(v, n))
+            return 0;
+        memset(out, 0xa5, n);
+        if (!rival_key(a, &dec) || a->open_msg(&dec) || memcmp(out, plain, n))
+            return 0;
+        mac[7] ^= 1;
+        if (!rival_key(a, &dec) || a->open_msg(&dec) == 0)
+            return 0;
+        mac[7] ^= 1;
+        if (!rival_key(a, &enc) || !stack_probe(a->seal, &enc, &rival_times[i][j].seal) ||
+            !rival_cipher(v, n))
+            return 0;
+        if (!rival_key(a, &dec) || !stack_probe(a->open_msg, &dec, &rival_times[i][j].open_msg) ||
+            memcmp(out, plain, n))
+            return 0;
+    }
+    return 1;
+}
+static int rival_timed(action f, packet *p, result *r) {
+    return series(f, p, 1, &r->cold) && series(f, p, 0, &r->warm);
+}
+static int rival_bench(const rival *a, unsigned i) {
+    for (unsigned j = 0; j < COUNT(rival_lengths); j++) {
+        unsigned n = rival_lengths[j];
+        packet enc = rival_request(n, 0), dec = rival_request(n, 1);
+        if (!rival_key(a, &enc) || !rival_timed(a->seal, &enc, &rival_times[i][j].seal) ||
+            !rival_cipher(rival_expected(a, j), n))
+            return 0;
+        memset(out, 0xa5, n);
+        if (!rival_key(a, &dec) || !rival_timed(a->open_msg, &dec, &rival_times[i][j].open_msg) ||
+            memcmp(out, plain, n))
+            return 0;
+    }
+    return 1;
+}
+static void rival_show(const rival *a, const char *op, unsigned n, const result *r) {
+    char id[24];
+    snprintf(id, sizeof id, "%s-%s", a->name, op);
+    unsigned t = r->warm.min, mb = ((uint64_t)n * hz + 5000ull * t) / (10000ull * t);
+    printf("%-15s %4u | %7u %7u | %7u %7u | %4u %5u %5u | %u.%02u\r\n", id, n,
+           (unsigned)r->cold.min, (unsigned)r->cold.avg, t, (unsigned)r->warm.avg, r->touched,
+           0u, r->touched, mb / 100, mb % 100);
+}
+static int rivals_run(void) {
+    for (unsigned i = 0; i < sizeof rival_iv; i++)
+        rival_iv[i] = (uint8_t)(29 * i + 3);
+    for (unsigned i = 0; i < COUNT(rivals); i++) {
+        int ok = rival_verify(&rivals[i], i);
+        printf("RIVAL %-10s %s, code=%u B, tag=16 B, XIP\r\n", rivals[i].name, ok ? "ok" : "FAIL",
+               rivals[i].code_bytes);
+        if (!ok)
+            return 0;
+    }
+    fflush(stdout);
+    for (unsigned i = 0; i < COUNT(rivals); i++)
+        if (!rival_bench(&rivals[i], i)) {
+            printf("Failed %s\r\n", rivals[i].name);
+            return 0;
+        }
+    for (unsigned i = 0; i < COUNT(rivals); i++)
+        for (unsigned j = 0; j < COUNT(rival_lengths); j++) {
+            rival_show(&rivals[i], "seal", rival_lengths[j], &rival_times[i][j].seal);
+            rival_show(&rivals[i], "open", rival_lengths[j], &rival_times[i][j].open_msg);
+        }
+    return 1;
+}
+#endif
 static int run(void) {
     overhead = calibrate();
     printf(
         "\r\n=== 160 | RP2040 %u Hz | software AEAD open | AAD=16 tag=32 | N=%u SysTick=%u ===\r\n",
         hz, REPS, overhead);
-    printf("PLAQUE-256 v0.3.0 " BOARD_VARIANT " | open/work/private | public fixtures only\r\n");
+    printf("PLAQUE-256 v" BOARD_VERSION " " BOARD_VARIANT " | open/work/private | public fixtures only\r\n");
     for (unsigned i = 0; i < COUNT(algs); i++) {
         int ok = verify_one(&algs[i], i);
         printf("VERIFY %-11s %s | code=%u B context=%u B\r\n", algs[i].name, ok ? "PASS" : "FAIL",
@@ -263,6 +376,10 @@ static int run(void) {
         for (unsigned j = 0; j < COUNT(lengths); ++j)
             if (times[i][j].touched > peak) peak = times[i][j].touched;
     int ok = peak <= 168 && IMAGE_SIZE <= IMAGE_LIMIT;
+#ifdef RIVALS
+    if (!rivals_run())
+        return 0;
+#endif
     printf("Peak stack=%u B | kernel=%u B | limit=%u B | goals %s\r\n",
            peak, IMAGE_SIZE, IMAGE_LIMIT, ok ? "PASS" : "FAIL");
     return ok;
@@ -282,6 +399,9 @@ int main(void) {
         int ok = run();
         printf("160 RESULT -> %s\r\n", ok ? "PASS" : "FAIL");
         fflush(stdout);
-        sleep_ms(3000);
+        /* Between runs only: 'B' from the host reboots into BOOTSEL for the
+         * next image. Same 3 s pause as before when nothing arrives. */
+        if (getchar_timeout_us(3000000) == 'B')
+            reset_usb_boot(0, 0);
     }
 }

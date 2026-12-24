@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * Wycheproof-style AEAD vectors (vectors/wycheproof_plaque256_v030.json).
+ * Wycheproof-style AEAD vectors (vectors/wycheproof_plaque256_v040.json).
  * Minimal line parser for the canonical layout written by vectors/check.py. */
 #include "plaque256.h"
 #include <stdio.h>

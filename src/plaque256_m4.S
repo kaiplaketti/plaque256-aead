@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: MIT
+ * PLAQUE-256 v0.4 Cortex-M4 map119 (v0.4 row, see SPEC.md section 2).
+ * r1..r3, ip and lr are zero on return.
  * ARMv7E-M, integer registers only. Physical words 0,4,8,12 stay
  * in r4-r7. Each routed row has exactly one such word. The other
  * three are read/written in the caller's state, never on the stack.
@@ -48,15 +50,23 @@
 .endm
 .macro update a,b,c,d
     round_key
-    eor r12,r\a,r\d
-    eor r\a,r12,#(65+4*rnd+jrow)
+    add r1,r\d,r\c          /* r1 (round count) is free after the dispatch */
+    add r12,r1,#(65+4*rnd+jrow)
+    mul r12,r12,r3
+    add r1,r1,r2
+    lsr r12,r12,#27
+    ror r1,r1,r12           /* F = ROR(k + d + c, (d + c + q) * PHI >> 27) */
+    add r\a,r\a,r1
+    eor r12,r\a,#(65+4*rnd+jrow)
     mul r12,r12,r3
     add lr,r2,r\a
     lsr r12,r12,#27
     add r8,lr,r\d
     ror r8,r8,r12
     add r\b,r\b,r8
-    eor r\c,r\c,r\b
+    rev r8,r\b
+    add r\c,r\c,r8
+    add r\c,r\c,r\a          /* c' = c + rev32(b') + a' */
     eor r12,r\c,#(65+4*rnd+jrow)
     mul r12,r12,r3
     add r8,lr,r\c
@@ -143,6 +153,11 @@ map119:
     .irp n,4,5,6,7
         str r\n,[r0,#(16*(\n-4))]
     .endr
+    movs r1,#0
+    movs r2,#0
+    movs r3,#0
+    mov ip,r1
+    mov lr,r1
     pop {r4-r11,pc}
 .Lreturn:
     bx lr

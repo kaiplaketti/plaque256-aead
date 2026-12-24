@@ -1,0 +1,7 @@
+rank4 variant=V04_Y2 R=4 seed=0x20261224 npts=640 nconf=4096 threads=6
+cat     n_diff  n_def>0  max_def  sum_def   n_conf>0
+bit1       512        0        0        0          0
+bit2    130816        0        0        0          0
+msb      65535        0        0        0          0
+lsb      65535        0        0        0          0
+total D with def>0: 0

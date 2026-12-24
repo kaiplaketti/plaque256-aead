@@ -1,12 +1,20 @@
 /* SPDX-License-Identifier: MIT
- * V2 Fast, v0.3 routing ORDER = (7,2,8,13,11,14,4,1,15,10,0,5,3,6,12,9).
- * Every round processes rows 0..3 in ascending order. With this routing the
- * next round's row j reads b = C[-j mod 4], so all four C words cross each
- * round boundary in high registers and every b input is a single ADD:
- *   r11 = C0 (row 0), r10 = C2 (row 2), and r8/ip alternate between C1 and
- *   C3 with the round parity (C1 feeds row 3, C3 feeds row 1).
- * Row 0 also takes a = D1 from lr and d = B3 in place in r6, left there by
- * row 3. Every other word stays in its physical state slot. r9 is untouched.
+ * PLAQUE-256 v0.4 Fast Cortex-M0 map119 (v0.4 row, see SPEC.md section 2).
+ *
+ * Same routing and register plan as src/arch/cortex_m0/plaque256_fast.inc:
+ * r0 state, r1 rc, r2 k, r3 PHI, r4..r7 work. Inside a quartet the four C
+ * words cross rounds in r11, r10, r8 and ip, D1 in lr, and B3 in r6.
+ * Differences from the v0.3.0 Fast core:
+ *   - Two quartet bodies instead of three: A (flip 0) runs rounds 11..8
+ *     (R = 12 only, followed by the half swap) and 7..4; B (flip 8) runs
+ *     3..0. Each quartet starts and ends in memory. rc steps by -7 between
+ *     rounds and k[r,0] comes from a 12-entry key table (one PC-relative
+ *     copy ahead of every two rounds).
+ *     The branches depend only on the public round count.
+ *   - Y row: rows 0 and 1 keep c + a' in lr (free there). Rows 2 and 3
+ *     reload c and form c' = c + rev32(b') + (k + a') - k. Row 3 of an
+ *     out round keeps b' in r6 and parks rev32(b') + a' in its c' register.
+ *   - r1..r3, ip and lr are zero on return.
  */
 .syntax unified
 .cpu cortex-m0
@@ -25,12 +33,14 @@ map119:
     push {r4-r6}
     ldr r3,=PHI
     cmp r1,#12
-    beq .Lprefix
-    b .Leight
+    beq .Ltwelve
+    movs r1,#(65+4*8+3)
+    b .LA
+.Ltwelve:
+    movs r1,#(65+4*12+3)
+    b .LA
+.ltorg
 
-/* Slot numbers are ORDER^i offsets. Source/target m = state slot,
- * n = keep in the working register, k = input already in rd, otherwise
- * the named register. rd holds d and d', rb holds b'. */
 .macro getw reg,src,slot
     .ifc \src,m
         ldr \reg,[r0,#(4*(\slot))]
@@ -48,21 +58,35 @@ map119:
     .endif
 .endm
 .macro vrow j,a,b,c,d,sa,sb,sc,sd,oa,ob,oc,od,rd=r5,rb=r6
+    .ifnc \sc,m
+        .error "c is always read from memory"
+    .endif
     .if \j
         adds r1,#1
         adds r2,r2,r3
     .endif
-    getw r4,\sa,\a
     .ifnc \sd,k
         getw \rd,\sd,\d
     .endif
-    eors r4,\rd
-    movs r7,r4              /* a XOR d = a' XOR rc */
-    eors r4,r1
+    ldr \rb,[r0,#(4*(\c))]
+    adds r7,\rd,\rb         /* s = d + c */
+    adds r4,r7,r1
+    muls r4,r3
+    lsrs r4,r4,#27          /* (s + q) * PHI >> 27 */
+    adds r7,r7,r2
+    rors r7,r4              /* F = ROR(k + d + c, ...) */
+    getw r4,\sa,\a
+    adds r4,r4,r7           /* a' = a + F */
     putw r4,\oa,\a
-    adds r4,r4,r2           /* common k + a' */
+    .if \j < 2
+        adds \rb,\rb,r4
+        mov lr,\rb          /* c + a' */
+    .endif
+    movs r7,r4
+    eors r7,r1
     muls r7,r3
     lsrs r7,r7,#27
+    adds r4,r4,r2           /* common k + a' */
     adds \rb,r4,\rd
     rors \rb,r7
     .ifc \sb,m
@@ -72,9 +96,24 @@ map119:
         add \rb,\sb
     .endif
     putw \rb,\ob,\b
-    getw r7,\sc,\c
-    eors r7,\rb
-    putw r7,\oc,\c
+    rev r7,\rb
+    .if \j < 2
+        add r7,lr
+    .else
+        .ifc \ob,n
+            adds r7,r7,r4
+            subs r7,r7,r2
+            mov \oc,r7
+            ldr r7,[r0,#(4*(\c))]
+            add r7,\oc
+        .else
+            ldr \rb,[r0,#(4*(\c))]
+            adds r7,r7,\rb
+            adds r7,r7,r4
+            subs r7,r7,r2
+        .endif
+    .endif
+    putw r7,\oc,\c          /* c' = c + rev32(b') + a' */
     adds r4,r4,r7
     eors r7,r1
     muls r7,r3
@@ -84,15 +123,15 @@ map119:
     putw \rd,\od,\d
 .endm
 
-.macro round_key r,j,t
-    .set rc,65+4*\r+\j
-    movs r1,#rc
-    ldr r2,=((\t + rc*PHI) & 0xffffffff)
+/* Before the step, r1 = 65 + 4(r+1) + 3 = 72 + 4r, so k[r,0] is at byte
+ * 4r of a key table T: base T - 72 is word aligned. adr is PC-relative and
+ * forward only, so every quartet half has its own table copy ahead of it
+ * (no absolute relocation in the image). */
+.macro round_key tbl
+    adr r4,(\tbl-72)
+    ldr r2,[r4,r1]
+    subs r1,#7
 .endm
-/* One round. in = 1 takes the carried words, out = 1 leaves them.
- * Parity p: C1 goes to r8 when p = 0 and to ip when p = 1, C3 to the other.
- * Row 1 reads the previous C3 and row 3 the previous C1, each from the
- * register that the same row then overwrites with its own c'. */
 .macro vrows in,out,f,r1c,r3c,a0,b0,c0,d0,a1,b1,c1,d1,a2,b2,c2,d2,a3,b3,c3,d3
     .if \in
         .if \out
@@ -113,9 +152,6 @@ map119:
         vrow 3,(\a3^\f),(\b3^\f),(\c3^\f),(\d3^\f),m,m,m,m,m,n,\r3c,m
     .endif
 .endm
-/* Even rounds write C1 to r8 and C3 to ip; odd rounds the reverse. Row 1 of
- * an even round reads C3 of the odd round before it from r8, row 3 reads C1
- * from ip, so r1c/r3c name both the source and the target register. */
 .macro vround in,out,p,f,rows:vararg
     .if \p
         vrows \in,\out,\f,ip,r8,\rows
@@ -123,38 +159,50 @@ map119:
         vrows \in,\out,\f,r8,ip,\rows
     .endif
 .endm
-/* Four rounds r = first .. first-3 with the four_rounds slot lists. */
-.macro quartet first,flip,firstblock,lastblock,t0,t1,t2,t3
-    round_key \first,0,\t0
-    vround (1-\firstblock),1,0,\flip, 0,1,2,3, 4,5,6,7, 8,9,10,11, 12,13,14,15
-    round_key (\first-1),0,\t1
+/* Four rounds from memory to memory with slot flip f. t1 and t2 name the
+ * key table copies after the second and the fourth round. */
+.macro quartet flip,t1,t2
+    round_key \t1
+    vround 0,1,0,\flip, 0,1,2,3, 4,5,6,7, 8,9,10,11, 12,13,14,15
+    round_key \t1
     vround 1,1,1,\flip, 7,2,8,13, 11,14,4,1, 15,10,0,5, 3,6,12,9
-    round_key (\first-2),0,\t2
+    b 1f
+.balign 4
+\t1: first_keys
+1:
+    round_key \t2
     vround 1,1,0,\flip, 1,8,15,6, 5,12,11,2, 9,0,7,14, 13,4,3,10
-    round_key (\first-3),0,\t3
-    vround 1,(1-\lastblock),1,\flip, 2,15,9,4, 14,3,5,8, 10,7,1,12, 6,11,13,0
+    round_key \t2
+    vround 1,0,1,\flip, 2,15,9,4, 14,3,5,8, 10,7,1,12, 6,11,13,0
 .endm
-.Lprefix:
-    quartet 11,0,1,1,0x65a9f710,0xa360ae4f,0xfb98b520,0x077cb531
+
+.LA:
+    quartet 0,.Lka1,.Lka2
+    cmp r1,#(65+4*4+3)
+    beq .LB
+    /* R = 12 after rounds 11..8: half swap, then rounds 7..4 in A. */
     .irp off,0,4,8,12,16,20,24,28
         ldr r4,[r0,#\off]
         ldr r5,[r0,#(32+\off)]
         str r5,[r0,#\off]
         str r4,[r0,#(32+\off)]
     .endr
-    b .Leight
-.ltorg
-.Leight:
-    quartet 7,0,1,0,0x05193adf,0xef89aca0,0x72df5310,0x98f95da0
-    b .Llast
-.ltorg
-.Llast:
-    quartet 3,8,0,1,0x65a9f710,0xa360ae4f,0xfb98b520,0x077cb531
+    b .LA
+.balign 4
+.Lka2: first_keys
+.LB:
+    quartet 8,.Lkb1,.Lkb2
     pop {r4-r6}
     mov r8,r4
     mov r10,r5
     mov r11,r6
+    movs r1,#0
+    movs r2,#0
+    movs r3,#0
+    mov ip,r1
+    mov lr,r1
     pop {r4-r7,pc}
+.balign 4
+.Lkb2: first_keys
 .size map119,.-map119
-.ltorg
 .section .note.GNU-stack,"",%progbits
