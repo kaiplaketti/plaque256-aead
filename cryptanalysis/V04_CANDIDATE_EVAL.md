@@ -124,3 +124,58 @@ Changing criteria is not proposed. New candidates would need to address the foll
 
 - **Attack 1.** Every a-update of the form `G(a0 ⊞ h(d0))` with linear G and h leaks the carry-free low bits. A bijective fix needs a nonlinear function of `d0` inside the a-update, for example a data-dependent rotation as in the b-update. This is untested.
 - **Attack 3.** The 6R contradictions survive the row change in A and C. They point to routing or row-order diffusion rather than the XOR equations. This is untested.
+
+## 7. Second round: V04_Y1 and V04_Y2 (2026-12-24)
+
+### 7.1 Candidates and set-up
+
+Added at the user's request with the **same locked criteria, thresholds and seed `0x20261224`**. The harness change is commit `6eaf65e` (sha256 `760b7654…0466714064`). The Y-specific definitions were fixed in its header before any Y run. For the five earlier variants, the output of peel, zerosum, cube20 and bij was compared and is unchanged.
+
+- **V04_Y1:** `u = rev32(d0) + c0 + q`; `a1 = a0 + rev32(u * PHI)`.
+- **V04_Y2:** `u = d0 + c0 + q`; `a1 = a0 + ROR32(k + d0 + c0, (u * PHI) >> 27)`.
+- **Both:** b and d updates are unchanged; `c1 = c0 + rev32(b1) + a1`.
+- **Inverse:** `d0` comes from `(a1, c1, d1)`, then `c0 = c1 - rev32(b1) - a1`, then `b0`, then `a0 = a1 - F(c0, d0)`. The row is triangular.
+
+The logs are `cryptanalysis/v04_logs/y_<test>_<variant>.txt` and `practrand_V04_Y{1,2}_r4.txt`.
+
+### 7.2 Results (all AJETTU)
+
+| Test | Criterion | V04_Y1 | V04_Y2 |
+|---|---|---|---|
+| Bijectivity: 10^5 rows both ways, 10^5 states, 1,000 + 1,000 targeted | 0 mismatches, 0 collisions | pass | pass |
+| 1 2R peel, tag and KS | any bit > 0.5225 | pass: 0 S_{R-1} words known, no relation | pass: same |
+| 2 4R init, 4,560 × 10^5 | Poisson vs 2^-20 | pass: 15 hits (null 12.74), (63, 95) 0 | pass: 9 hits, (63, 95) 0 |
+| 3 6R impdiff, 136 × 10^7, plus idcheck | contradiction or Pr=1 at t ≥ 3 | pass: 0 contradictions; Pr=1 items t = 1..6: 8186, 114, 0, 0, 0, 0 | pass: 0; 8238, 174, 0, 0, 0, 0 |
+| 4a 8R inside-out, 8 cubes × 2 bases | all-zero, or z ≥ 4.5 on both sides twice | pass, max \|z\| 3.18 | pass, 3.01 |
+| 4b PractRand R = 4, 4 GiB | FAIL by 4 GiB | pass (one "unusual" at 4 GiB: `[Low16/64]Gap-16:B`, p = 3.5e-4) | pass, no anomaly |
+| 4c DL MSB pair, R = 4 / 5 | > 5.0 sd at R = 5 | pass, 4.23 / 4.20 | pass, 4.37 / 3.99 |
+| 4d 20D top-bit cube R = 3..5 | ranking | R_noise 3 (R = 3 max \|z\| 1.41) | R_noise 3 (1.50) |
+
+**Criterion 1: both V04_Y1 and V04_Y2 pass completely.**
+
+### 7.3 Limitations of this round
+
+- **Peel passes structurally.** In the Y rows, `c0` needs `a1`, so nothing of S_{R-1} is known from the tag or the KS half alone. No S_{R-2} relation therefore arises, and the six linear read-outs are never used. The pass reflects the peel definition; it is not a measured margin. Exact relations at the S_{R-1} level exist by construction, for example `a1 = a0 + F(c0, d0)` for known `a1`, but the locked definition does not count them.
+- **Zero contradictions are not proof.** The word model is conservative. The Y2 rotation source and the multiply give "nonzero" or "any". The 0 contradictions show that this model finds no impossible differential; they do not show that none exists. The forward model check had 0 mismatches (Y1 1,480 classes, Y2 1,504).
+- **8R zero-sum still unchecked.** It remains unchecked against the original pair (section 1.1).
+- **Not run (EI AJETTU):** SAC, byte-dependency and random-DDT tests, as in round 1.
+
+### 7.4 Criteria 2 and 3
+
+- **Criterion 2 does not separate them.** Both have the lowest tested R_noise, 3, on the 20D cube. DL at R = 5 is in the noise for both: 4.20 vs 3.99 sd against a null median maximum of 4.39. PractRand passes for both; Y1 has one "unusual" result at 4 GiB, Y2 none. The random DDT was not run. Reading the PractRand anomaly or the DL difference as a margin would be an interpretation the locked criterion does not define, so it is not applied here.
+- **Criterion 3** needs measured ARMv6-M cycles, code size and register use. Not measured (EI AJETTU).
+  - Compiler probe (`cryptanalysis/v04_rowcost.c`, commit `6eaf65e`; arm-none-eabi-gcc 13.2.1 `-O2 -mcpu=cortex-m0plus`, PHI in a register), instructions per row including call overhead:
+
+    | V03 | V04_A | V04_Y1 | V04_Y2 |
+    |--:|--:|--:|--:|
+    | 34 | 50 | 46 | 46 |
+
+    All four use 0 stack spills. Y1 and Y2 use 3 MULS per row against 2 for V03. V04_A is inflated because GCC lowers `rev16` to masks.
+  - ISA estimate for hand-written Thumb-1 (not measured):
+
+    | | Extra instructions per row | Per R = 8 permutation | Of the 1,015-instruction Compact `map119` | Registers |
+    |---|--:|--:|--:|---|
+    | Y1 | +6 | +192 | about +19 % | one temporary |
+    | Y2 | +7 | +224 | about +22 % | two temporaries and `k` in a register |
+
+**Status:** two candidates pass criterion 1; the winner is open. Step 4 (assembly) was not started.
