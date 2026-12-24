@@ -427,3 +427,139 @@ Speed ratios: competitor cycles divided by V04_Y1 cycles, open at 0 B / 1,024 B.
 - **Against ChaCha and AES.** V04_Y1 is faster than ChaCha20-Poly1305 and AES-256-GCM in every row.
 - **Code size.** Y1 Compact is larger than Ascon and ChaCha, and smaller than AES-GCM.
 - **Stack.** Y1 uses less stack than all three competitors. The comparison excludes interrupt frames, as in the README.
+
+## 10. V04_Y2_XOR: criterion 1, 3R SAC, 4R DL and Pico (2026-12-24)
+
+**Candidate (user request).** V04_Y2 with the c-update `c1 = (c0 + rev32(b1)) ^ a1`. The inverse is `c0 = (c1 ^ a1) - rev32(b1)`; everything else is V04_Y2.
+
+### 10.1 Errors and limitations (reported first)
+
+- **"0 extra cycles" does not hold in these implementations.**
+  - Compact: the Y2 code adds `a'` into `c` early and parks `c + a'` in `r8`. With XOR, `c` and `a'` must be kept apart. The cheapest found form computes `a' = (k + a') - k` again: **+1 instruction per row**, +32 per R = 8 permutation.
+  - Fast: +1 in rows 0 and 1, +0 in rows 2 and 3 (row 3 of an out round uses the dead `r2`). That is **+16 per R = 8 permutation**.
+  - Measured on the Pico, Y2_XOR is slower than Y2 by exactly these amounts (10.5).
+- **One run before the commit.** The `bij` check of V04_Y2_XOR was run once before the harness commit `444f8e2`, as a sanity check with no log. All logged runs below come from the committed harness (sha256 `a3e6e7fd…34b85280`).
+- **The locked thresholds are not the exact Bonferroni values.** They are applied as given. The program also prints the exact 1 % two-sided Bonferroni z:
+  - sac3: locked |z| ≤ 5.6; exact value 5.50 for 262,144 cells.
+  - dl4: locked |z| ≤ 5.0; exact value 4.11 for 256 cells. V04_Y2 (4.17) exceeds the exact value but stays under the locked limit.
+- **sac3 and dl4 are new tests.** They were added with their definitions committed before any run, at the user's request on 2026-12-24. They are not part of criteria 1–3. How they enter the selection is not defined (decision for the user).
+- **PractRand.** One "mildly suspicious" result at 4 GiB: `[Low16/64]DC6-9x1Bytes-1`, p = 1 − 2.2e-4. This is not a FAIL.
+- **Not run (EI AJETTU):**
+  - V04_Y2_XOR Cortex-M4: no core. `src/v04/plaque256_m4_v04.S` accepts 1 and 2 only.
+  - The SAC and byte-dependency tests of section 1.1, and the random DDT.
+- **Build timing.** The Pico images were built from the working tree just before the implementation commit `90f37ef`. The tracked files were identical, and `git status` showed no tracked change after the commit.
+- **No security claim.**
+
+### 10.2 Commands, code and logs
+
+- **Harness** (`444f8e2`): `cryptanalysis/v04_redteam.c`, with V04_Y2_XOR, `sac3` and `dl4`.
+  - Before any logged run, V03, V04_A, V04_ADCS, V04_Y1 and V04_Y2 were checked against the previous version (HEAD~). They give byte-identical 1 MiB `stream` output, and identical `bij`, `peel`, `zerosum` and `cube20` output.
+- **Series.** For V04_Y2_XOR:
+
+  ```
+  v04_redteam {bij,peel,init,impdiff,idcheck,zerosum,cube20,dl,sac3,dl4} V04_Y2_XOR
+  ```
+
+  For V03, V04_Y1 and V04_Y2:
+
+  ```
+  v04_redteam {sac3,dl4} {V03,V04_Y1,V04_Y2}
+  ```
+
+  PractRand:
+
+  ```
+  v04_redteam stream V04_Y2_XOR 4 5368709120 | RNG_test stdin64 -tlmin 256MB -tlmax 4GB
+  ```
+
+  Logs: `y2x_<test>_<variant>.txt`, `practrand_V04_Y2_XOR_r4.txt`, `y2x_series.txt` (all rc 0). Seed `0x20261224`.
+- **Implementation** (`90f37ef`), selected with `PLAQUE256_V04=3`:
+  - `gen_compact.py V04_Y2_XOR` → `src/v04/plaque256_compact_y3.inc`;
+  - `src/v04/plaque256_fast_v04.inc`;
+  - `ref_v04.py`, `measure.py`, `check_v04.py`, `build_image.py`, `CMakeLists.txt`, `Makefile`.
+- **Unicorn checks.** `make -B m0 | m0-fast PLAQUE256_V04=3`, logs `check_m0_y2x.txt`, `check_m0fast_y2x.txt`.
+- **Regression.** `PLAQUE256_V04=2` and V03 give the same images as before. Y2: Compact `1ae9b40d…`, Fast `0f32e2c9…`. V03: Compact `3ffe327c…`, Fast `26d926a9…`. Logs `regress2_*.txt`.
+- **Pico build** (`pico_y2x_build.txt`):
+
+  ```
+  make pico PLAQUE256_V04={,3} PLAQUE256_M0_FAST={OFF,ON} PICO_PROFILE={normal,extra_safe}
+  ```
+
+- **Pico run:**
+
+  ```
+  cryptanalysis/v04_m0/pico_measure.sh cryptanalysis/v04_logs/pico_y2x <8 images>
+  ```
+
+  Logs `pico_y2x_run.txt`, `pico_y2x/`. Table: `pico_table.py` → `pico_y2x_table.txt`.
+
+### 10.3 Criterion 1 and the new tests (all AJETTU)
+
+| Test | Criterion | V04_Y2_XOR |
+|---|---|---|
+| Bijectivity: 10^5 rows both ways, 10^5 states, 1,000 + 1,000 targeted | 0 | pass, 0 / 0 / 0, targeted 0 / 0 |
+| 1 2R peel, tag and KS | > 0.5225 | pass: 0 S_{R-1} words, no relation (structural, as in 7.3) |
+| 2 4R init, 4,560 × 10^5 | Poisson vs 2^-20 | pass: 14 hits (null 12.74), (63, 95) 0 |
+| 3 6R impdiff + idcheck | contradiction / Pr=1 at t ≥ 3 | pass: 0 contradictions; Pr=1 t = 1..6: 8238, 174, 0, 0, 0, 0 (as Y2); model check 1,504 classes, 0 mismatches |
+| 4a 8R inside-out | see header | pass, max \|z\| 2.21 |
+| 4b PractRand R = 4, 4 GiB | FAIL by 4 GiB | pass (one "mildly suspicious" at 4 GiB) |
+| 4c DL MSB pair R = 4 / 5 | > 5.0 sd at R = 5 | pass, 4.50 / 4.49 (null median max 4.39) |
+| 4d 20D cube | ranking | R_noise 3 (R = 3 max \|z\| 1.06) |
+
+**Criterion 1: V04_Y2_XOR passes.**
+
+3R SAC and 4R DL, run on all four variants for comparison:
+
+| Variant | sac3 max \|z\| | sac3 cells > 5.6 | sac3 cells p ∈ {0, 1} | sac3 | dl4 max \|z\| | dl4 |
+|---|--:|--:|--:|---|--:|---|
+| V03 | 256.00 | 8,237 | 4,948 | **FAIL** | 3.74 | PASS |
+| V04_Y1 | 237.01 | 3,630 | 0 | **FAIL** | 2.89 | PASS |
+| V04_Y2 | 4.66 | 0 | 0 | PASS | 4.17 | PASS |
+| **V04_Y2_XOR** | 5.05 | 0 | 0 | **PASS** | 2.89 | **PASS** |
+
+- **sac3 location.** The largest V04_Y1 cell is input w13 bit 3 → output w2 bit 28.
+- **Y1 now fails a test.** V04_Y1 is the criterion-3 winner of 9.5, and it fails the new 3R SAC. Under the locked criteria 1–3 the selection of 9.5 is unchanged. Whether sac3 should become a criterion is the user's decision (not done here).
+
+### 10.4 Implementation checks (AJETTU, ALL PASS)
+
+All of these passed for both Compact and Fast:
+
+- `ref_v04` equals `v04_redteam stream` at R = 8 and 12.
+- The Compact `.inc` equals the generator output.
+- 1,024 states at R = 8 and 12 are bit-exact against the reference.
+- PC and memory-address traces are identical over 16 inputs at R = 8 and 12.
+- `r1..r3, ip, lr` are 0 at return.
+- The packet, empty-packet, boundary and stack tests pass, with stack [160, 168, 168] B.
+
+| Build | R = 8 instructions | R = 8 cycle model | R = 12 instructions | R = 12 cycle model | Image |
+|---|--:|--:|--:|--:|--:|
+| Y2 Compact | 1,280 | 1,606 | 1,912 | 2,394 | 3,884 B |
+| **Y2_XOR Compact** | 1,312 | 1,638 | 1,960 | 2,442 | 3,892 B |
+| Y2 Fast | 1,138 | 1,368 | 1,731 | 2,100 | 6,360 B |
+| **Y2_XOR Fast** | 1,154 | 1,384 | 1,755 | 2,124 | 6,392 B |
+
+### 10.5 Pico RP2040 (AJETTU, 8 images, 17–19 complete PASS runs each, warm min = max, RAM = XIP)
+
+Warm minimum in cycles, with the change against V03 of the same layout and profile.
+
+| Build | open 0 B | work 0 B | private 0 B | open 1,024 B | work 1,024 B | private 1,024 B |
+|---|--:|--:|--:|--:|--:|--:|
+| V03 Compact normal | 5,093 | 5,125 | 5,149 | 102,156 | 57,500 | 52,498 |
+| **Y2_XOR Compact normal** | 5,942 (+16.7 %) | 5,974 (+16.6 %) | 5,998 (+16.5 %) | 121,683 (+19.1 %) | 67,405 (+17.2 %) | 62,403 (+18.9 %) |
+| V03 Compact extra_safe | 7,085 | 7,117 | 7,141 | 147,972 | 80,740 | 75,738 |
+| **Y2_XOR Compact extra_safe** | 8,342 (+17.7 %) | 8,374 (+17.7 %) | 8,398 (+17.6 %) | 176,883 (+19.5 %) | 95,405 (+18.2 %) | 90,403 (+19.4 %) |
+| V03 Fast normal | 3,750 | 3,784 | 3,829 | 77,012 | 41,242 | 39,607 |
+| **Y2_XOR Fast normal** | 4,887 (+30.3 %) | 4,921 (+30.0 %) | 4,966 (+29.7 %) | 103,163 (+34.0 %) | 54,507 (+32.2 %) | 52,872 (+33.5 %) |
+| V03 Fast extra_safe | 5,426 | 5,460 | 5,505 | 115,581 | 60,806 | 59,171 |
+| **Y2_XOR Fast extra_safe** | 7,106 (+31.0 %) | 7,140 (+30.8 %) | 7,185 (+30.5 %) | 154,221 (+33.4 %) | 80,406 (+32.2 %) | 78,771 (+33.1 %) |
+
+**Cross-checks.**
+
+- **Against the Unicorn model.** Normal profile, 0 B private, 3 permutations: the Pico difference equals 3 × the Unicorn cycle-model difference. Compact +849 = 3 × (1,638 − 1,355); Fast +1,137 = 3 × (1,384 − 1,005).
+- **Against Y2 (9.4).** Normal profile, 0 B private:
+  - Compact: 5,902 → 5,998 = +96 = 3 × 32;
+  - Fast: 4,918 → 4,966 = +48 = 3 × 16;
+  - at 1,024 B private, Compact is +1.8 % and Fast +1.1 % against Y2.
+- **Against Y1 (9.4).** Normal profile, private: Y2_XOR is 3.3 % (Compact) and 3.0 % (Fast) slower at 0 B, and 3.7 % and 3.3 % slower at 1,024 B.
+- **Images.** Y2_XOR images are 3,892 B (Compact) and 6,392 B (Fast), under the 4,150 / 6,700 B limits. Peak stack is 168 B, at the limit.
+- **UF2 sha256.** In `pico_y2x/*.uf2.sha256`. V03 normal is unchanged: `d1a81b93…`, `49969d0d…`.
