@@ -1,0 +1,33 @@
+dl3 V04_Y2 R=3 seed=0x20261224 N=2^20 diffs=514 masks=17 tests=8738 zthr=4.865 threads=10
+output positions (row j: a', b', c' -> word):  r0: w10 w7 w1  r1: w6 w11 w13  r2: w2 w15 w9  r3: w14 w3 w5
+exceed |z|>4.865: 654 of 8738; |corr| = 1 exactly: 640
+per mask: strongest difference
+  T0   z= +1024.000 corr=+1.000000e+00 diff=w1.b0
+  T1   z= +1024.000 corr=+1.000000e+00 diff=w5.b0
+  T2   z= +1024.000 corr=+1.000000e+00 diff=w0.b0
+  T3   z= +1024.000 corr=+1.000000e+00 diff=w4.b0
+  CA0  z=    -2.953 corr=-2.883911e-03 diff=w6.b15
+  CA1  z=    +3.250 corr=+3.173828e-03 diff=w10.b30
+  CA2  z=    -3.014 corr=-2.943039e-03 diff=w12.b8
+  CA3  z=    +3.711 corr=+3.623962e-03 diff=w9.b2
+  CB0  z=    +3.502 corr=+3.419876e-03 diff=w5.b28
+  CB1  z=    +3.963 corr=+3.870010e-03 diff=w1.b12
+  CB2  z=    +3.273 corr=+3.196716e-03 diff=w4.b23
+  CB3  z=    +3.250 corr=+3.173828e-03 diff=w15.b22
+  BA0  z=    +3.293 corr=+3.215790e-03 diff=w7.b18
+  BA1  z=    -4.047 corr=-3.952026e-03 diff=w7.b25
+  BA2  z=    -2.973 corr=-2.902985e-03 diff=w0.b16
+  BA3  z=    +3.102 corr=+3.028870e-03 diff=w9.b5
+  ALL  z=    -3.344 corr=-3.265381e-03 diff=w7.b22
+top 10:
+   1 T2   w0.b0    z= +1024.000 corr=+1.000000e+00
+   2 T2   w0.b1    z= +1024.000 corr=+1.000000e+00
+   3 T2   w0.b2    z= +1024.000 corr=+1.000000e+00
+   4 T2   w0.b3    z= +1024.000 corr=+1.000000e+00
+   5 T2   w0.b4    z= +1024.000 corr=+1.000000e+00
+   6 T2   w0.b5    z= +1024.000 corr=+1.000000e+00
+   7 T2   w0.b6    z= +1024.000 corr=+1.000000e+00
+   8 T2   w0.b7    z= +1024.000 corr=+1.000000e+00
+   9 T2   w0.b8    z= +1024.000 corr=+1.000000e+00
+  10 T2   w0.b9    z= +1024.000 corr=+1.000000e+00
+|corr| = 1 count per mask: T0:160 T1:160 T2:160 T3:160 CA0:0 CA1:0 CA2:0 CA3:0 CB0:0 CB1:0 CB2:0 CB3:0 BA0:0 BA1:0 BA2:0 BA3:0 ALL:0

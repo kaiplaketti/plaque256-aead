@@ -1,0 +1,442 @@
+ddt V04_Y2 row seed=0x20261224 N=2^26 per class, (r, j) uniform over r = 0..7, j = 0..3, threads=10
+99% upper bound for a zero count: 6.862e-08 (2^-23.80)
+
+class a:M      D = 80000000 00000000 00000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 1.000000e+00 (  67108864)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 1.028180e-06 (        69)
+  out c': P(0) = 4.619360e-07 (        31)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 5.960464e-08 (         4)
+  top output class patterns:  MGGG 1.0000e+00  MMGG 1.0282e-06  MG.G 4.0233e-07
+  max P(128-bit out diff) = 5.960464e-08 = 2^-24.000  (4)  value 80000000 00000080 00000000 80000000
+  marginal a': max P = 1.000000e+00 = 2^0.000  value 80000000
+  marginal b': max P = 1.028180e-06 = 2^-19.891  value 80000000
+  marginal c': max P = 7.152557e-07 = 2^-20.415  value 80000200
+  marginal d': max P = 7.450581e-08 = 2^-23.678  value 0016000e
+
+class a:L      D = 00000001 00000000 00000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 2.267957e-05 (      1522)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 9.9998e-01  GMGG 2.2680e-05
+  max P(128-bit out diff) = 5.960464e-08 = 2^-24.000  (4)  value 0000003f 00001000 00100003 00018004
+  marginal a': max P = 4.999931e-01 = 2^-1.000  value 00000001
+  marginal b': max P = 2.452731e-05 = 2^-15.315  value 00080000
+  marginal c': max P = 2.454221e-05 = 2^-15.314  value 00000002
+  marginal d': max P = 1.788139e-07 = 2^-22.415  value 00200100
+
+class a:Gf     D = 5cba7740 00000000 00000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 33bab1c0 f8476bb3 65b67198 01f3c71b
+  marginal a': max P = 1.676381e-05 = 2^-15.864  value 44ba1340
+  marginal b': max P = 1.043081e-07 = 2^-23.193  value 68189742
+  marginal c': max P = 7.450581e-08 = 2^-23.678  value 00d40180
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 0142b400
+
+class a:Gr     D = ec237aea 00000000 00000000 00000000 (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 1.490116e-08 (         1)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  GG.G 1.4901e-08
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class b:M      D = 00000000 80000000 00000000 00000000
+  out a': P(0) = 1.000000e+00 (  67108864)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 1.000000e+00 (  67108864)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  .MGG 1.0000e+00
+  max P(128-bit out diff) = 5.960464e-08 = 2^-24.000  (4)  value 00000000 80000000 00000080 35fe3d1b
+  marginal a': max P = 1.000000e+00 = 2^0.000  value 00000000
+  marginal b': max P = 1.000000e+00 = 2^0.000  value 80000000
+  marginal c': max P = 5.000298e-01 = 2^-1.000  value 00000080
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 172d5dcf
+
+class b:L      D = 00000000 00000001 00000000 00000000
+  out a': P(0) = 1.000000e+00 (  67108864)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  .GGG 1.0000e+00
+  max P(128-bit out diff) = 4.470348e-08 = 2^-24.415  (3)  value 00000000 00000001 01000000 c3dbc7fc
+  marginal a': max P = 1.000000e+00 = 2^0.000  value 00000000
+  marginal b': max P = 5.000378e-01 = 2^-1.000  value 00000001
+  marginal c': max P = 4.980017e-01 = 2^-1.006  value 01000000
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 0bd04894
+
+class b:Gf     D = 00000000 8532dae3 00000000 00000000
+  out a': P(0) = 1.000000e+00 (  67108864)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  .GGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 00000000 84d2da21 61ead284 e6e5bfea
+  marginal a': max P = 1.000000e+00 = 2^0.000  value 00000000
+  marginal b': max P = 3.254414e-05 = 2^-14.907  value 85124aa1
+  marginal c': max P = 1.774728e-05 = 2^-15.782  value 635a1285
+  marginal d': max P = 7.450581e-08 = 2^-23.678  value 148d28ce
+
+class b:Gr     D = 00000000 deeec718 00000000 00000000 (Gr: fresh per sample)
+  out a': P(0) = 1.000000e+00 (  67108864)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  .GGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class c:M      D = 00000000 00000000 80000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 1.132488e-06 (        76)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 1.043081e-07 (         7)   P(M) = 1.043081e-07 (         7)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  MGGG 1.1325e-06  GGMG 1.0431e-07
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 7d516ed3 e88f32e9 9ce03ee9 7864559b
+  marginal a': max P = 1.132488e-06 = 2^-19.752  value 80000000
+  marginal b': max P = 8.940697e-08 = 2^-23.415  value 00070001
+  marginal c': max P = 1.937151e-07 = 2^-22.300  value 84000400
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 06efa680
+
+class c:L      D = 00000000 00000000 00000001 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 25aeac1e 9c23bfed f2a7c881 a13dc437
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 06c410d5
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 00230cf6
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 08e347b2
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 0fc609f3
+
+class c:Gf     D = 00000000 00000000 aa744894 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value b2945273 a7d9ebff 6dbe20dc f9d06236
+  marginal a': max P = 3.725290e-07 = 2^-21.356  value aa344894
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 09fec432
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 0ee97464
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 006e6f3a
+
+class c:Gr     D = 00000000 00000000 944733b1 00000000 (Gr: fresh per sample)
+  out a': P(0) = 1.490116e-08 (         1)   P(M) = 1.490116e-08 (         1)
+  out b': P(0) = 1.490116e-08 (         1)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  MGGG 1.4901e-08  ..GG 1.4901e-08
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class d:M      D = 00000000 00000000 00000000 80000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 1.072884e-06 (        72)
+  out b': P(0) = 8.940697e-08 (         6)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 2.980232e-08 (         2)   P(M) = 5.662441e-07 (        38)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 1.043081e-07 (         7)
+  top output class patterns:  GGGG 1.0000e+00  MGGG 1.0729e-06  GGMG 5.6624e-07
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 5059c8da deba77dd 6763bf0c 1abe3c3b
+  marginal a': max P = 1.072884e-06 = 2^-19.830  value 80000000
+  marginal b': max P = 8.940697e-08 = 2^-23.415  value 00000000
+  marginal c': max P = 5.662441e-07 = 2^-20.752  value 80000000
+  marginal d': max P = 1.043081e-07 = 2^-23.193  value 80000000
+
+class d:L      D = 00000000 00000000 00000000 00000001
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 9c65c973 7394e68b 3dc15a62 fe596e7e
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 01c51da2
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 1097be9e
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 2ce7cb2c
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 0bd5fa12
+
+class d:Gf     D = 00000000 00000000 00000000 d5021621
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 7d5952e3 4944e577 eda61d3a d38dc49d
+  marginal a': max P = 1.117587e-06 = 2^-19.771  value 55021221
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 104efda9
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 0afc5de4
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 08df0135
+
+class d:Gr     D = 00000000 00000000 00000000 dd12c23e (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class ab:MM    D = 80000000 80000000 00000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 1.000000e+00 (  67108864)
+  out b': P(0) = 8.940697e-07 (        60)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 8.940697e-07 (        60)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  MGGG 1.0000e+00  M.MG 8.9407e-07
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 80000000 35609520 e173e033 c3d5d8a6
+  marginal a': max P = 1.000000e+00 = 2^0.000  value 80000000
+  marginal b': max P = 8.940697e-07 = 2^-20.093  value 00000000
+  marginal c': max P = 8.940697e-07 = 2^-20.093  value 80000000
+  marginal d': max P = 1.043081e-07 = 2^-23.193  value 00080008
+
+class ab:LL    D = 00000001 00000001 00000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 2.385676e-05 (      1601)   P(M) = 1.190603e-05 (       799)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 9.9996e-01  G.GG 2.3857e-05  GMGG 1.1906e-05
+  max P(128-bit out diff) = 2.980232e-08 = 2^-25.000  (2)  value 0000001f 01000001 01000006 80000380
+  marginal a': max P = 4.998941e-01 = 2^-1.000  value 00000001
+  marginal b': max P = 2.385676e-05 = 2^-15.355  value 00000000
+  marginal c': max P = 1.214445e-05 = 2^-16.329  value 00000001
+  marginal d': max P = 7.450581e-08 = 2^-23.678  value 28000010
+
+class ab:GfGf  D = 7ba7df68 7ba7df68 00000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value a96153a8 9532df11 988fc6ef 0de07002
+  marginal a': max P = 9.089708e-07 = 2^-20.069  value dba34d28
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 10724a87
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 0b1ae596
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 00e892bf
+
+class ab:GrGr  D = 11d3eed4 845cf02a 00000000 00000000 (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class ac:MM    D = 80000000 00000000 80000000 00000000
+  out a': P(0) = 8.344650e-07 (        56)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 8.940697e-07 (        60)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 1.192093e-07 (         8)   P(M) = 1.192093e-06 (        80)
+  out d': P(0) = 1.490116e-08 (         1)   P(M) = 1.490116e-08 (         1)
+  top output class patterns:  GGGG 1.0000e+00  ..MG 8.3447e-07  GGMG 3.5763e-07
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 6af47a34 b380b566 c9639f79 1b26bf66
+  marginal a': max P = 8.344650e-07 = 2^-20.193  value 00000000
+  marginal b': max P = 8.940697e-07 = 2^-20.093  value 00000000
+  marginal c': max P = 1.192093e-06 = 2^-19.678  value 80000000
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 108bb856
+
+class ac:LL    D = 00000001 00000000 00000001 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value afe740de 8a7e1497 7c8e9cb7 40396d5d
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 1ed8f161
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 2adfd57f
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 00c6f83e
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 626b62e4
+
+class ac:GfGf  D = 79d83fdf 00000000 79d83fdf 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 295d444e 52c8334c 7d7c14d1 a1214cc8
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 42e92dec
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 11d14567
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 4a140466
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 16fd4ad7
+
+class ac:GrGr  D = 983d8212 00000000 af33468c 00000000 (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class ad:MM    D = 80000000 00000000 00000000 80000000
+  out a': P(0) = 8.791685e-07 (        59)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 1.490116e-08 (         1)   P(M) = 1.490116e-08 (         1)
+  out c': P(0) = 5.960464e-08 (         4)   P(M) = 2.682209e-07 (        18)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 2.980232e-08 (         2)
+  top output class patterns:  GGGG 1.0000e+00  .GGG 8.6427e-07  GGMG 2.6822e-07
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 959eecb3 f3a50e0a 9fe1b666 9a071c72
+  marginal a': max P = 8.791685e-07 = 2^-20.117  value 00000000
+  marginal b': max P = 8.940697e-08 = 2^-23.415  value 13003300
+  marginal c': max P = 2.682209e-07 = 2^-21.830  value 80000000
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 08084625
+
+class ad:LL    D = 00000001 00000000 00000000 00000001
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 1.490116e-08 (         1)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  GG.G 1.4901e-08
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value e34c5bb6 34bf0f26 83c9f59a 93e10a0c
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 087d7152
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 0e26296a
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 209eb873
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 2b8ee637
+
+class ad:GfGf  D = 706d645a 00000000 00000000 706d645a
+  out a': P(0) = 2.980232e-08 (         2)   P(M) = 2.980232e-08 (         2)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  MGGG 2.9802e-08  .GGG 2.9802e-08
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value aa7e4e2e 6c3d0a03 ff743d5a aef4ab35
+  marginal a': max P = 7.450581e-08 = 2^-23.678  value 60400010
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 0ecba0db
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 07f2d3f0
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 0026aba8
+
+class ad:GrGr  D = fc9a7ea9 00000000 00000000 06df22c4 (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class bc:MM    D = 00000000 80000000 80000000 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 9.834766e-07 (        66)
+  out b': P(0) = 2.980232e-08 (         2)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 1.490116e-07 (        10)   P(M) = 1.192093e-07 (         8)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  MGGG 9.8348e-07  GG.G 1.4901e-07
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 142a1421 8cdb4dc3 cca3dea7 df5760d2
+  marginal a': max P = 9.834766e-07 = 2^-19.956  value 80000000
+  marginal b': max P = 7.450581e-08 = 2^-23.678  value 50007000
+  marginal c': max P = 1.788139e-07 = 2^-22.415  value 80000080
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 218d212d
+
+class bc:LL    D = 00000000 00000001 00000001 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 1.490116e-08 (         1)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  GGMG 1.4901e-08
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value fc38e04a 7ba678d0 bbd04ede e0a67593
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 099a8590
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 078a3941
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 0c17561b
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 3f42722e
+
+class bc:GfGf  D = 00000000 9d6803b2 9d6803b2 00000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value d02abe9e 790d9aec 197c9411 200eb55b
+  marginal a': max P = 1.937151e-07 = 2^-22.300  value 85680292
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 0672b63b
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 0e9158b3
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 143100bc
+
+class bc:GrGr  D = 00000000 ec15d6ea 8b8f905f 00000000 (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class bd:MM    D = 00000000 80000000 00000000 80000000
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 1.177192e-06 (        79)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 4.470348e-08 (         3)
+  out c': P(0) = 2.980232e-08 (         2)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 1.490116e-08 (         1)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00  MGGG 1.1772e-06  GMGG 4.4703e-08
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value a031a058 164aace6 cbb5ba5a 6811fbe3
+  marginal a': max P = 1.177192e-06 = 2^-19.696  value 80000000
+  marginal b': max P = 8.940697e-08 = 2^-23.415  value 80080008
+  marginal c': max P = 3.129244e-07 = 2^-21.608  value 80000080
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 23efd2fd
+
+class bd:LL    D = 00000000 00000001 00000000 00000001
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 069c8349 05d6f305 1f4851c6 49c3fa06
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 0afb0b73
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 15ff00ad
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 3083b126
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 04e64d06
+
+class bd:GfGf  D = 00000000 bb6fe99f 00000000 bb6fe99f
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 76813559 babaf0b0 849e8533 db0bac45
+  marginal a': max P = 5.960464e-08 = 2^-24.000  value 057365fc
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 01479ffb
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 39673350
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 23eed407
+
+class bd:GrGr  D = 00000000 67a356a9 00000000 e8bc9e73 (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
+
+class cd:MM    D = 00000000 00000000 80000000 80000000
+  out a': P(0) = 1.000000e+00 (  67108864)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 3.123598e-02 (   2096211)
+  out c': P(0) = 1.559670e-02 (   1046677)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 1.490116e-08 (         1)   P(M) = 1.559670e-02 (   1046677)
+  top output class patterns:  .GGG 9.5317e-01  .MGG 3.1236e-02  .G.M 1.5597e-02
+  max P(128-bit out diff) = 1.559670e-02 = 2^-6.003  (1046677)  value 00000000 00000080 00000000 80000000
+  marginal a': max P = 1.000000e+00 = 2^0.000  value 00000000
+  marginal b': max P = 3.123598e-02 = 2^-5.001  value 80000000
+  marginal c': max P = 1.561064e-02 = 2^-6.001  value 80000080
+  marginal d': max P = 1.559670e-02 = 2^-6.003  value 80000000
+
+class cd:LL    D = 00000000 00000000 00000001 00000001
+  out a': P(0) = 4.999962e-01 (  33554175)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 7.799864e-03 (    523440)
+  out c': P(0) = 1.552302e-02 (   1041732)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 3.874302e-07 (        26)   P(M) = 1.057982e-06 (        71)
+  top output class patterns:  GGGG 5.0000e-01  .GGG 4.7667e-01  .G.G 1.5523e-02
+  max P(128-bit out diff) = 7.782191e-03 = 2^-7.006  (522254)  value 00000000 01000000 00000000 00000001
+  marginal a': max P = 4.999962e-01 = 2^-1.000  value 00000000
+  marginal b': max P = 7.836819e-03 = 2^-6.996  value 00000100
+  marginal c': max P = 1.552302e-02 = 2^-6.009  value 00000000
+  marginal d': max P = 1.552302e-02 = 2^-6.009  value 00000001
+
+class cd:GfGf  D = 00000000 00000000 d7985aa9 d7985aa9
+  out a': P(0) = 1.525879e-05 (      1024)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 9.9998e-01  .GGG 1.5259e-05
+  max P(128-bit out diff) = 1.490116e-08 = 2^-26.000  (1)  value 8a38b20f e7364f30 d754e1c7 e0441838
+  marginal a': max P = 1.525879e-05 = 2^-16.000  value 00000000
+  marginal b': max P = 5.960464e-08 = 2^-24.000  value 0d76db6d
+  marginal c': max P = 5.960464e-08 = 2^-24.000  value 08d4a6f2
+  marginal d': max P = 5.960464e-08 = 2^-24.000  value 25515a5e
+
+class cd:GrGr  D = 00000000 00000000 5a60dfe2 55f1bc7d (Gr: fresh per sample)
+  out a': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out b': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out c': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  out d': P(0) = 0.000000e+00 (         0)   P(M) = 0.000000e+00 (         0)
+  top output class patterns:  GGGG 1.0000e+00
+  (no DDT maximum for Gr: the input difference is not fixed)
