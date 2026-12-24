@@ -95,6 +95,16 @@
  *          outputs; z = (#zero - N/2) / (sqrt(N)/2), 2 x 128 = 256 cells.
  *          FAIL if any |z| > 5.0 (the user's stated limit; the exact 1 %
  *          Bonferroni value for 256 cells is printed too).
+ *  dl4r    (added 2026-12-24 at the user's request, before any run.) dl4 with
+ *          the row outputs followed through the final routing: row j's
+ *          (a, b, c) of round 0 are output words (w INV[4j], w INV[4j+1],
+ *          w INV[4j+2]) with new[i] = old[ORDER[i]], i.e. (w10, w7, w1),
+ *          (w6, w11, w13), (w2, w15, w9), (w14, w3, w5). Input difference
+ *          dw1 = 0x00000001 only, N = 2^22 random states (skey(9, 0)),
+ *          R = 4. Two masks per row and bit t = 0..31:
+ *          M1 c[t] ^ b[(t+24)&31] ^ a[t] (dl4 shape), M2 c[t] ^ b[t] ^ a[t];
+ *          z as in dl4, 2 x 128 = 256 cells. Reported with the dl4 limit
+ *          |z| <= 5.0 (and the exact 1 % Bonferroni value); not a criterion.
  *  stream  Attack 4d. PractRand stream, mode "perm" of
  *          cryptanalysis/v03_routing/src/practrand_stream.c with the variant.
  *          Run: v04_redteam stream V 4 5368709120 |
@@ -104,7 +114,7 @@
  * Build: gcc -O3 -march=native -fopenmp cryptanalysis/v04_redteam.c -lm \
  *            -o cryptanalysis/v04_redteam
  * Usage: v04_redteam TEST VARIANT   (TEST in selftest bij peel init impdiff
- *                                    zerosum cube20 dl idcheck sac3 dl4;
+ *                                    zerosum cube20 dl idcheck sac3 dl4 dl4r;
  *                                    VARIANT in V03 V04_A V04_B V04_C
  *                                    V04_ADCS V04_Y1 V04_Y2 V04_Y2_XOR all)
  *        v04_redteam stream VARIANT ROUNDS BYTES
@@ -1155,6 +1165,48 @@ static int run_dl4(int v) {
     return over != 0;
 }
 
+static int run_dl4r(int v) {
+    const U64 N = 1ULL << 22;
+    const double sd = sqrt((double)N) / 2.0, lim = 5.0;
+    int pos[4][3];
+    for (int j = 0; j < 4; j++) for (int r = 0; r < 3; r++) pos[j][r] = INV_ORDER[4 * j + r];
+    double t0 = omp_get_wtime(), zmax[2] = {0, 0}; int over[2] = {0, 0}, bj[2] = {0, 0}, bt[2] = {0, 0};
+    U64 sk = skey(9, 0);
+    U64 zero[256] = {0};
+    #pragma omp parallel
+    {
+        U64 lz[256] = {0};
+        #pragma omp for schedule(static)
+        for (U64 i = 0; i < N; i++) {
+            W a[16], b[16]; fill_state(a, sk, i);
+            memcpy(b, a, sizeof b); b[1] ^= 0x00000001u;
+            perm_fwd(v, a, 4); perm_fwd(v, b, 4);
+            for (int j = 0; j < 4; j++) {
+                W da = a[pos[j][0]] ^ b[pos[j][0]], db = a[pos[j][1]] ^ b[pos[j][1]], dc = a[pos[j][2]] ^ b[pos[j][2]];
+                W m1 = dc ^ ror32(db, 24) ^ da, m2 = dc ^ db ^ da;
+                for (int t = 0; t < 32; t++) { lz[32*j+t] += !((m1 >> t) & 1u); lz[128+32*j+t] += !((m2 >> t) & 1u); }
+            }
+        }
+        #pragma omp critical
+        for (int k = 0; k < 256; k++) zero[k] += lz[k];
+    }
+    for (int k = 0; k < 256; k++) {
+        int m = k / 128;
+        double z = fabs((double)zero[k] - (double)N / 2) / sd;
+        if (z > lim) over[m]++;
+        if (z > zmax[m]) { zmax[m] = z; bj[m] = (k % 128) / 32; bt[m] = k % 32; }
+    }
+    printf("  %-5s 4R DL routed, dw1 = 0x00000001 x %llu states, rows (a,b,c) = (w%d,w%d,w%d) (w%d,w%d,w%d) (w%d,w%d,w%d) (w%d,w%d,w%d)\n",
+           VNAME[v], (unsigned long long)N, pos[0][0], pos[0][1], pos[0][2], pos[1][0], pos[1][1], pos[1][2],
+           pos[2][0], pos[2][1], pos[2][2], pos[3][0], pos[3][1], pos[3][2]);
+    for (int m = 0; m < 2; m++)
+        printf("        M%d %s: max |z| %.2f (row %d bit %d), cells |z| > %.1f: %d / 128\n", m + 1,
+               m ? "c[t]^b[t]^a[t]        " : "c[t]^b[(t+24)&31]^a[t]", zmax[m], bj[m], bt[m], lim, over[m]);
+    printf("        exact 1%% Bonferroni z for 256 cells %.2f (%.1f s)\n", bonf_z(256.0), omp_get_wtime() - t0);
+    printf("        -> %s\n", over[0] + over[1] ? "FAIL" : "PASS");
+    return over[0] + over[1] != 0;
+}
+
 /* ---- PractRand stream -------------------------------------------------- */
 static int run_stream(int v, int R, U64 total) {
     setvbuf(stdout, 0, _IOFBF, 1 << 20);
@@ -1205,6 +1257,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[1], "idcheck")) f = run_idcheck(v);
         else if (!strcmp(argv[1], "sac3")) f = run_sac3(v);
         else if (!strcmp(argv[1], "dl4")) f = run_dl4(v);
+        else if (!strcmp(argv[1], "dl4r")) f = run_dl4r(v);
         else { fprintf(stderr, "bad test\n"); return 2; }
         rc |= f;
         fflush(stdout);
