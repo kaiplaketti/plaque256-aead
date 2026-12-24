@@ -563,3 +563,84 @@ Warm minimum in cycles, with the change against V03 of the same layout and profi
 - **Against Y1 (9.4).** Normal profile, private: Y2_XOR is 3.3 % (Compact) and 3.0 % (Fast) slower at 0 B, and 3.7 % and 3.3 % slower at 1,024 B.
 - **Images.** Y2_XOR images are 3,892 B (Compact) and 6,392 B (Fast), under the 4,150 / 6,700 B limits. Peak stack is 168 B, at the limit.
 - **UF2 sha256.** In `pico_y2x/*.uf2.sha256`. V03 normal is unchanged: `d1a81b93…`, `49969d0d…`.
+
+### 10.6 dl4 through the final routing: dl4r (AJETTU, 2026-12-24)
+
+**Why the first dl4 missed the second round's result.** `dl4` (10.3) took the output triples (w4j, w4j+1, w4j+2). After the final routing `new[i] = old[ORDER[i]]`, those words come from different rows. Row j's (a, b, c) of the last round are output words (w INV[4j], w INV[4j+1], w INV[4j+2]):
+
+| Row | (a, b, c) |
+|--:|---|
+| 0 | (w10, w7, w1) |
+| 1 | (w6, w11, w13) |
+| 2 | (w2, w15, w9) |
+| 3 | (w14, w3, w5) |
+
+The user's mapping is confirmed against `ORDER` in the harness.
+
+**Method.**
+
+- **Test.** `dl4r` was added in commit `7ef655b` (sha256 `b613e89f…9e4a9`), with its definition committed before the first run. It uses dw1 = 0x00000001, N = 2^22 and R = 4, with two masks per row:
+  - M1, the dl4 shape: `c[t] ^ b[(t+24)&31] ^ a[t]`;
+  - M2: `c[t] ^ b[t] ^ a[t]`.
+
+  The wording "w13 ^ w11 ^ w6" allowed both readings, so both were fixed before running.
+- **Limit.** The dl4 limit |z| ≤ 5.0 is reported; the exact 1 % Bonferroni value is 4.11. dl4r is not a criterion.
+- **Command:**
+
+  ```
+  v04_redteam dl4r {V03,V04_Y1,V04_Y2,V04_Y2_XOR}
+  ```
+
+  Logs `dl4r_<variant>.txt`, seed `0x20261224`.
+
+| Variant | M1 max \|z\| (row, bit) | M1 cells > 5.0 | M2 max \|z\| | M2 cells > 5.0 | dl4r |
+|---|--:|--:|--:|--:|---|
+| V03 | 2.81 (1, 26) | 0 / 128 | 2.86 | 0 / 128 | PASS |
+| V04_Y1 | **753.56** (1, 0) | **16 / 128** | 2.56 | 0 / 128 | **FAIL** |
+| V04_Y2 | 2.37 (2, 27) | 0 / 128 | 2.81 | 0 / 128 | PASS |
+| V04_Y2_XOR | 3.10 (2, 16) | 0 / 128 | 3.64 | 0 / 128 | PASS |
+
+**Agreement with the second red-team round.** V04_Y1 M1 row 1 bit 0 is the mask w13[0] ^ w11[24] ^ w6[0]. Its z = 753.56 at N = 2^22 is a correlation of 2 z / sqrt(N) = 0.368. The second red-team round reported |corr| 0.3673 (z 1,063.8 at N = 2^23 = 0.3673 × sqrt(2^23)), so the two agree. The difference from dl4 in 10.3 is only the word mapping: dl4's mask mixed words of different rows.
+
+## 11. Criterion change and winner (2026-12-24)
+
+### 11.1 Criterion change (dated record)
+
+- **Date:** 2026-12-24.
+- **Decided by:** the user.
+- **Change:** `sac3` (definition in the `v04_redteam.c` header, commit `444f8e2`: 512 × 512 cells, 2^16 states per bit, FAIL if any |z| > 5.6) becomes part of **criterion 1**.
+- **Reason:** V04_Y1 fails the 3R SAC. It has max |z| 237.01, and 3,630 / 262,144 cells are over the limit (10.3).
+- **Order of events:** the change was made after the results were seen. Criteria 2 and 3, their thresholds, the constants (rc base 65, T_TAB, PHI) and the seed are unchanged.
+- **Not changed:** `dl4` and `dl4r` stay reporting tests and are not criteria. V04_Y1 also fails dl4r; this does not change the outcome, because V04_Y1 already fails criterion 1 on sac3.
+- **Untested candidates:** V04_A, V04_B, V04_C and V04_ADCS failed criterion 1 earlier and were not run on sac3.
+- **Control:** V03 (v0.3.0) also fails sac3, with 8,237 cells over the limit and 4,948 cells with p in {0, 1}. V03 is the control and is not a candidate.
+
+### 11.2 Selection under the changed criteria
+
+- **Criterion 1** (bijectivity, attacks 1–4 and sac3) has two passes:
+  - V04_Y2 (7.2 and 10.3);
+  - V04_Y2_XOR (10.3).
+
+  V04_Y1 fails (sac3).
+- **Criterion 2** is a tie: both have the 20D cube R_noise 3 (7.2, 10.3).
+- **Criterion 3** (ARMv6-M cycles, code size, 0 spills, register clearing) goes to **V04_Y2**. Spills, register clearing, the constant-time trace and the limits are equal for both. V04_Y2 is faster and smaller in every measured quantity:
+
+  | Measure | V04_Y2 | V04_Y2_XOR | V04_Y2_XOR vs Y2 | Source |
+  |---|--:|--:|--:|---|
+  | Pico Compact normal, private 0 B | 5,902 | 5,998 | +1.6 % | 9.4, 10.5 |
+  | Pico Compact normal, private 1,024 B | 61,283 | 62,403 | +1.8 % | 9.4, 10.5 |
+  | Pico Fast normal, private 0 B | 4,918 | 4,966 | +1.0 % | 9.4, 10.5 |
+  | Pico Fast normal, private 1,024 B | 52,312 | 52,872 | +1.1 % | 9.4, 10.5 |
+  | Unicorn cycle model per R = 8 permutation, Compact | 1,606 | 1,638 | +32 | 10.4 |
+  | Unicorn cycle model per R = 8 permutation, Fast | 1,368 | 1,384 | +16 | 10.4 |
+  | Image, Compact | 3,884 B | 3,892 B | +8 B | 10.4 |
+  | Image, Fast | 6,360 B | 6,392 B | +32 B | 10.4 |
+
+  Pico cycles in the table are warm minima.
+
+**The winner under the locked criteria, as changed in 11.1, is V04_Y2.** This supersedes the V04_Y1 selection of 9.5.
+
+- **PractRand is not a criterion.** V04_Y2 shows no PractRand anomaly by 4 GiB, while V04_Y2_XOR shows one "mildly suspicious" result at 4 GiB. This is an observation only: as in 7.4, the locked criteria do not define reading a PractRand anomaly as a margin.
+- **No security claim.** This is a selection under the stated tests.
+
+**Status.** V04_Y2 has Compact and Fast M0 cores and an M4 core (`src/v04`, `PLAQUE256_V04=2`). All were checked in Unicorn, and the M0 cores were measured on the Pico (9.3–9.4). Integration into `src/` and `ref/` has not started.
