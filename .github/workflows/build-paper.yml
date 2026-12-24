@@ -3,8 +3,9 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'paper/plaque256_v0.2.0.tex'
+      - 'paper/plaque256_v0.4.0.tex'
       - 'paper/figures/**'
+      - '.github/workflows/build-paper.yml'
 permissions:
   contents: write
 jobs:
@@ -17,11 +18,12 @@ jobs:
           curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
           sudo mv tectonic /usr/local/bin/
       - name: Build PDF
-        run: tectonic paper/plaque256_v0.2.0.tex
+        run: tectonic paper/plaque256_v0.4.0.tex
       - name: Commit PDF
+        if: github.ref_type == 'branch'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add paper/plaque256_v0.2.0.pdf
-          git diff --cached --quiet || git commit -m "Rebuild v0.2.0 paper PDF"
-          git push
+          git add paper/plaque256_v0.4.0.pdf
+          git diff --cached --quiet || git commit -m "Rebuild v0.4.0 paper PDF"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
