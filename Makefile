@@ -109,8 +109,8 @@ clean:
 	$(RM) -r build
 
 SUPERCOP := supercop/crypto_aead
-build/sup_%: tests/test_supercop.c $(SUPERCOP)/plaque256v40%/ref/encrypt.c $(SUPERCOP)/plaque256v40%/ref/plaque256.c $(SUPERCOP)/plaque256v40%/ref/plaque256_perm.c $(SUPERCOP)/plaque256v40%/ref/plaque256.h $(SUPERCOP)/plaque256v40%/ref/api.h | build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(SAN) -I$(SUPERCOP)/plaque256v40$*/ref $< $(SUPERCOP)/plaque256v40$*/ref/encrypt.c $(SUPERCOP)/plaque256v40$*/ref/plaque256.c $(SUPERCOP)/plaque256v40$*/ref/plaque256_perm.c $(LDFLAGS) -o $@
+build/sup_%: tests/test_supercop.c $(SUPERCOP)/plaque256v40%/ref/encrypt.c $(SUPERCOP)/plaque256v40%/ref/plaque256.c $(SUPERCOP)/plaque256v40%/ref/plaque256_perm.c $(SUPERCOP)/plaque256v40%/ref/plaque256.h $(SUPERCOP)/plaque256v40%/ref/api.h tests/supercop_stub/crypto_aead.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(SAN) -Itests/supercop_stub -I$(SUPERCOP)/plaque256v40$*/ref $< $(SUPERCOP)/plaque256v40$*/ref/encrypt.c $(SUPERCOP)/plaque256v40$*/ref/plaque256.c $(SUPERCOP)/plaque256v40$*/ref/plaque256_perm.c $(LDFLAGS) -o $@
 .PHONY: supercop
 supercop: build/sup_normal build/sup_extrasafe
 	build/sup_normal $(LWC) 1089

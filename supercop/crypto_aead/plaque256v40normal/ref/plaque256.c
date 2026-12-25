@@ -2,6 +2,13 @@
  * PLAQUE-256 v0.4. V2 countdown profiles, single init and final calls, 32-byte tag.
  */
 #include "plaque256.h"
+#ifdef SUPERCOP
+#include "crypto_declassify.h"
+/* Authentication result is public output: tell TIMECOP so branching on it is fine. */
+#define PLAQUE256_DECLASSIFY(p) crypto_declassify((p), sizeof *(p))
+#else
+#define PLAQUE256_DECLASSIFY(p) ((void)0)
+#endif
 #include <stddef.h>
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -420,6 +427,7 @@ static INLINE int generic(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
     count_le(s + 40, n);
     transform(s, 0x76, rounds);
     int rc = plaque256_finish(s, k, tag, expected);
+    PLAQUE256_DECLASSIFY(&rc);
     if (verify_first) {
         B *rate = (B *)saved;
         if (!rc && n) {
@@ -464,6 +472,7 @@ static INLINE int generic(plaque256_ctx *ctx, const B *iv, const B *ad, W an, co
         count_le(s + 40, n);
         transform(s, 0x76, rounds);
         rc = plaque256_finish(s, k, tag, expected);
+        PLAQUE256_DECLASSIFY(&rc);
         if (!verify_first || rc || !n)
             break;
         replay = 1;

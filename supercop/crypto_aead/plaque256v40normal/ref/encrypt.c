@@ -2,6 +2,7 @@
  * (8-round countdown map119, g2_best routing, v0.4 row, domain PLQ4-n08, 32-byte tag).
  * Self-contained: compile every .c file in this directory, e.g.
  * gcc -O3 -march=native *.c with the SUPERCOP driver. */
+#include "crypto_aead.h"
 #include "api.h"
 #include "plaque256.h"
 
