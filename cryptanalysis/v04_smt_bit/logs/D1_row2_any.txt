@@ -1,0 +1,10 @@
+# D1 row r=0 j=2 mode=any: exact CNF 48341 clauses, CaDiCaL 1.9.5, per-query limit 120 s
+w<=1 [cadical195]: TIMEOUT (120.2 s)
+w<=40 [cadical195]: SAT (1.5 s)
+w<=20 [cadical195]: SAT (9.2 s)
+w<=9 [cadical195]: TIMEOUT (120.1 s)
+w<=13 [cadical195]: SAT (40.9 s)
+w<=11 [cadical195]: SAT (39.8 s)
+RESULT j=2 mode=any proven_lower=1 best_found=10 (in 5, out 5) D=00008000 20200000 40008000 00000000 Dout=c0000000 00800080 00000000 00100000 x=ce709fda b6fe0a10 bc0d00f8 7c01106c ref_verified=True indices_equal=False
+more D at weight 10: TIMEOUT
+# 451.7 s

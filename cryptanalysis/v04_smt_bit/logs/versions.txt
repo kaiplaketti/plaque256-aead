@@ -1,0 +1,5 @@
+python 3.14.10
+z3 5.5.0
+pysat 1.9.dev27
+bitwuzla 0.11.1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0

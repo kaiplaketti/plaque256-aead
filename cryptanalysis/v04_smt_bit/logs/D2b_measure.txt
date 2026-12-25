@@ -1,0 +1,8 @@
+# self-check: fixed-rotation variant with real indices == perm, and perm_idx == perm: 1000 / 1000
+D2_R2_fixed R=2 LM weight 7: real 0 / 2^24 (log2 -inf), fixed-rotation 525181 (log2 -5.00), all indices equal 0 (log2 -inf)
+D2_R2_free R=2 LM weight 0: real 0 / 2^24 (log2 -inf), fixed-rotation 16777216 (log2 0.00), all indices equal 0 (log2 -inf)
+D2_R3_fixed R=3 LM weight 22: real 0 / 2^24 (log2 -inf), fixed-rotation 0 (log2 -inf), all indices equal 0 (log2 -inf)
+D2_R3_free R=3 LM weight 0: real 0 / 2^24 (log2 -inf), fixed-rotation 16777216 (log2 0.00), all indices equal 0 (log2 -inf)
+D2_R4_fixed R=4 LM weight 52: real 0 / 2^24 (log2 -inf), fixed-rotation 0 (log2 -inf), all indices equal 0 (log2 -inf)
+D2_R4_free R=4 LM weight 0: real 0 / 2^24 (log2 -inf), fixed-rotation 16777216 (log2 0.00), all indices equal 0 (log2 -inf)
+# 6 trails, 4.9 s

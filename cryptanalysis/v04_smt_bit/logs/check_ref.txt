@@ -1,0 +1,1 @@
+build/v04smt_d2b: perm 48 + inverse 48 vectors (R = 1..12) vs ref, roundtrip mismatches 0: OK (0 bad)

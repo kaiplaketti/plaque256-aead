@@ -1,0 +1,10 @@
+# D1 row r=0 j=1 mode=fixed: exact CNF 48525 clauses, CaDiCaL 1.9.5, per-query limit 120 s
+w<=1 [cadical195]: TIMEOUT (120.2 s)
+w<=40 [cadical195]: SAT (47.0 s)
+w<=16 [cadical195]: SAT (43.4 s)
+w<=5 [cadical195]: TIMEOUT (120.1 s)
+w<=7 [cadical195]: SAT (11.9 s)
+w<=6 [cadical195]: TIMEOUT (119.7 s)
+RESULT j=1 mode=fixed proven_lower=1 best_found=7 (in 4, out 3) D=00000000 00000030 10000000 10000000 Dout=00000000 00000030 00000000 10000000 x=60ff8755 c966a5ce ecafaf12 3f0ee4be ref_verified=True indices_equal=True
+more D at weight 7: TIMEOUT
+# 581.8 s
