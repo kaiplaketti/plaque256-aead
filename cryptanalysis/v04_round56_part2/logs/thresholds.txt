@@ -1,0 +1,2 @@
+C2 bits: family 9216 (3 d x 3 tested splits x 2 sides x 512), flag: any bit with zero sum on all 32 constants (null 2^-32 per bit, expected 2.1e-06)
+C2 bit-0 parity: family 18 sides, flag: kernel dimension >= 1 of the 32 x 16 bit-0 sum matrix (null 1.53e-05 per side, family 0.000275)

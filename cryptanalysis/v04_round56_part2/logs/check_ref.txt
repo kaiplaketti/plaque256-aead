@@ -1,0 +1,3 @@
+build/v0456b_actmodel: perm 48 + inverse 48 vectors (R = 1..12) vs ref, roundtrip mismatches 0: OK (0 bad)
+build/v0456b_idverify2: perm 48 + inverse 48 vectors (R = 1..12) vs ref, roundtrip mismatches 0: OK (0 bad)
+build/v0456b_zerosum: perm 48 + inverse 48 vectors (R = 1..12) vs ref, roundtrip mismatches 0: OK (0 bad)
