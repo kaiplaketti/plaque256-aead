@@ -32,7 +32,9 @@ A)
     if [ "$M" -gt 0 ]; then
         for R in 4 5 6; do
             Z=$(awk '$1=="diff"{d=$2} $1=="zero"{for(i=3;i<=NF;i++){split($i,a,":"); sub("w","",a[1]); printf "%s:%s ", d, a[1]}}' "$L/A_scan_R$R.txt")
-            [ -n "$Z" ] && build/v0456_rotdiff confirmzw $R $M $Z > "$L/A_confirmzw_R$R.txt"
+            # post-run fix (REPORT.md 3): was `[ -n "$Z" ] && ...`, which ended the script under set -e
+            # when a round had no flagged cell (after R = 4; R = 5, 6 had none, so nothing was skipped)
+            if [ -n "$Z" ]; then build/v0456_rotdiff confirmzw $R $M $Z > "$L/A_confirmzw_R$R.txt"; fi
         done
     fi
     ;;

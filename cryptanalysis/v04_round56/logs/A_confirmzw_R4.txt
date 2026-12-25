@@ -1,0 +1,3 @@
+# confirmzw R=4 N=2^26 m=1: confirmed if count >= 2
+cell m:r1.ab-+.2 w10: 0 not confirmed
+# R=4 zero-word cells confirmed 0 / 1
