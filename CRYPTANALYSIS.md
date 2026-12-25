@@ -617,3 +617,117 @@ mode, is keyless, and is not observable through the AEAD interface in
 these models. The zero-sum test covers only row-0 cubes with d ≤ 24 at one
 pilot-selected placement per d. These results do not establish a security
 margin.
+
+### 9.6 Bit-level SAT/SMT differential analysis on v0.4.0
+
+One preregistered battery on the keyless V04_Y2 permutation with the
+`g2_best` routing. The report is in Finnish and states its rules in
+`PREREG.md`, which was committed together with the harnesses before the
+full runs.
+
+| Battery | Report | Commits | Seed |
+|---|---|---|---|
+| bit-level SAT/SMT | [`cryptanalysis/v04_smt_bit/REPORT.md`](cryptanalysis/v04_smt_bit/REPORT.md) | `efd68d5` (prereg + harnesses, runs), `5ba5f1b` (results) | `0x20261226` |
+
+Solvers: Z3 5.5.0, Bitwuzla 0.11.1, PySAT 1.9 with CaDiCaL 1.9.5 and
+Kissat 4.0.4. Every SAT query runs in a child process that is killed at
+the time limit. TIMEOUT is never counted as a proof. The logs are
+committed, with checksums in `cryptanalysis/v04_smt_bit/logs/SHA256SUMS`.
+
+Before the searches, all models were checked against `ref/plaque256_ref.py`
+(`logs/V_models.txt`, 0 mismatches):
+- the concrete trace, the exact Bitwuzla bit-vector model and the exact
+  bit-blasted CNF each match `ref.permute` on 100 random states for every
+  R = 1..4 (q1 ⊕ q2 = 0);
+- the Lipmaa–Moriai CNF matches the xdp+ formula on 3,000 triples, and the
+  formula matches brute-force xdp+ exhaustively at word size 5;
+- the difference CNFs accept 100 real pairs per R = 1..4.
+
+The V04_Y2 row has three data-dependent rotations, i1, i2 and i3. The
+rotation index sources are d + c + rc, a′ ⊕ rc and c′ ⊕ rc.
+
+**(a) Bit-level impossible differentials (D3, `relaxed` model).** This
+model is a sound relaxation: no real pair is excluded. Additions use the
+Lipmaa–Moriai conditions, with the round constant k treated as a word with
+difference 0. When an index source has difference 0, the rotation amount
+is free. When it has a nonzero difference, the rotated difference is
+unconstrained. A UNSAT result therefore holds for every constant and every
+rotation. Each query has a 60 s limit on CaDiCaL, and every target UNSAT
+was re-proved with Kissat. The targets are 1 M/L bit → 1 M/L bit, where
+M = 0x80000000 and L = 0x00000001, in one word each, and the word-level
+model of section 9.5 finds no contradiction for them.
+
+- **R = 4.** 10 of 16 targets are impossible: 10 / 10 UNSAT under Kissat,
+  6 SAT and 0 TIMEOUT. The 10 pairs are `L[w0]→M[w2]`, `L[w3]→M[w3]`,
+  `M[w2]→L[w3]`, `M[w7]→L[w13]`, `M[w4]→L[w13]`, `L[w8]→L[w13]`,
+  `L[w11]→M[w1]`, `M[w8]→L[w11]`, `L[w12]→M[w15]` and `M[w15]→L[w9]`.
+  - Controls: 4 / 4 word-level IDs (R = 3, 4, 5, 5) are UNSAT, and 2 / 2
+    real R = 3 pairs with their observed output differences are SAT.
+  - Post-hoc check: 23,000 real pairs with the target input differences
+    were all accepted by the relaxed CNF (0 rejections).
+  - This is a property of the keyless permutation over 4 of 8 rounds, not
+    an AEAD attack.
+- **R = 5.** No new bit-level impossible differential was found: 8 / 8
+  targets are SAT.
+- **R = 3.** There were no uncovered targets: the word-level model already
+  covers all 1,024 single-word M/L → M/L pairs.
+- **Exact model (D3, `exact`).** Bitwuzla on the exact V04_Y2, with two
+  copies and data-dependent rotations, timed out on 30 / 30 queries at
+  60 s, including the controls.
+
+**(b) Bit-level Lipmaa–Moriai ARX differential model (D2a / D2b,
+R = 1..5).** The model covers the full 512-bit state, with 10 modular
+additions per row and exact rev32 and XOR.
+
+- **Free rotations.** The model gives no non-trivial bound.
+  - Weight-0 trails exist for every R = 1..5 (exact minimum 0) with
+    differences only in the MSB of each word.
+  - On the actual V04_Y2 these trails give 0 / 2^24 hits (D2b), and in no
+    pair did all rotation indices stay equal.
+  - The reason is that PHI is odd, so (x ⊕ 0x80000000) · PHI =
+    x · PHI + 0x80000000 (mod 2^32). This flips the top bit of the rotation
+    index with probability 1 and breaks the zero-cost MSB trails.
+- **Fixed typical rotations (diagnostic only).** The rotation amounts are
+  the indices of one reference state.
+  - R = 2: exact minimum w = 7 (UNSAT at w ≤ 6, confirmed with Kissat). The
+    fixed-rotation control measures 2^-5.00 for this trail.
+  - Lower bounds proved within the solver time limits: R = 3 ≥ 12 (best
+    trail found 22), R = 4 ≥ 12 (best found 52) and R = 5 ≥ 22 (no trail
+    found).
+  - On the actual V04_Y2 every fixed-rotation trail gives 0 / 2^24 hits.
+
+**(c) Single-row exact constant-rotation search (D1).** The row is exact
+and bit-blasted to CNF (r = 0, j = 0..3). The search minimises
+HW(D) + HW(Δ output) under the condition that all three rotation indices
+are equal for x and x ⊕ D.
+
+- A weight-4 pair with all three row rotation indices equal was found and
+  verified with `ref.permute`: bit 16 in c and d gives Δb′ = 0x100 and
+  Δd′ = 0x10000.
+- The best weights found for rows 0–3 are 4, 7, 21 and 9. These are upper
+  bounds on the minimum.
+- The exact single-row UNSAT lower-bound proofs timed out at w ≤ 1 on every
+  row except row j = 2. There, w ≤ 1 was UNSAT (33 s), so the proved bound
+  is w ≥ 2.
+
+**Deviations from the preregistration.**
+- R = 3 had no D3 targets. This was found before the preregistration and is
+  recorded in `PREREG.md`.
+- D1 uses an in-house exact CNF (`BB`, checked against ref) with CaDiCaL
+  instead of Bitwuzla, which was too slow in the development run. This
+  change was made and recorded before the preregistration.
+- D1's control, min_any ≤ min_fixed, holds for the model, but the values
+  found do not satisfy it on rows 0–2 because the searches timed out.
+- The 23,000-pair soundness check for D3 was post-hoc and not
+  preregistered.
+
+**Reading / Limitations.** At R = 4, a sound bit-level relaxation
+(SMT/SAT; confirmed with a second solver) found 10 impossible single-bit
+M/L differentials that the word-level model does not. At R = 5 it found
+nothing beyond the word-level result. These are properties of the keyless
+permutation, not attacks on the AEAD. Fixed-rotation weight bounds do not
+apply to V04_Y2, whose data-dependent rotations the fixed-rotation model
+does not capture. Lower bounds for R >= 3 are valid but not tight; exact
+minima were not obtained. Within these models and samples, no
+distinguisher for 5 or more rounds was found. These results do not
+establish a security margin.
