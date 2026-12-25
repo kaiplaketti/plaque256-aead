@@ -19,7 +19,7 @@ API, ABI and the 48-byte context are unchanged from v0.3.0.
 > security level. The number 256 identifies the key length. Use a reviewed,
 > standardized AEAD for real secrets.
 
-[Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [License](LICENSE)
+[Specification](SPEC.md) · [C API](include/plaque256.h) · [Cryptanalysis](CRYPTANALYSIS.md) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [ESP32-C3 MQTT example](examples/esp32c3_mqtt/README.md) · [License](LICENSE)
 
 | Key | Nonce | Detached tag | State | Rate / capacity | Permutation |
 |---:|---:|---:|---:|---:|---|
@@ -587,6 +587,17 @@ seconds. This focused example builds just the PLAQUE variants. The historical
 comparisons with other libraries are in the CSV files. The check-pico target
 checks the UF2 payload and runs one reporting loop with simulated SDK I/O
 and timer values. It produces no hardware timing results.
+
+## ESP32-C3 + Raspberry Pi MQTT example
+
+For an end-to-end application-layer AEAD demonstration over an untrusted MQTT
+broker (ESP32-C3 SuperMini RISC-V battery node sealing 104-byte frames to a
+Raspberry Pi 4 `libplaque256.so` bridge with monotonic `(boot, seq)` replay
+protection and Home Assistant / Domoticz Discovery), see
+[examples/esp32c3_mqtt/](examples/esp32c3_mqtt/README.md) and the companion
+repository [kaiplaketti/boiler2mqtt](https://github.com/kaiplaketti/boiler2mqtt).
+
+![PLAQUE-256 v0.4.0 End-to-End Authenticated IoT Telemetry](examples/esp32c3_mqtt/plaque256_iot_example.svg)
 
 ## Other build systems
 
