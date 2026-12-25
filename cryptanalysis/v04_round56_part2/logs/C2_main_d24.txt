@@ -1,0 +1,6 @@
+# main d=24 placement 9 (ab-hi), T=32
+split 2+2 (R=4) [control]: balanced bits in 325 out 183 both 140; zero words in 9 out 5; bit-0 parity kernel in 12 out 6; mean zero bits per structure in 426.9 out 357.2 (null 256) (8.0 s)
+split 3+3 (R=6): balanced bits in 46 out 0 both 0; zero words in 1 out 0; bit-0 parity kernel in 3 out 0; mean zero bits per structure in 289.9 out 257.5 (null 256)  FLAG (10.1 s)
+split 3+4 (R=7): balanced bits in 48 out 0 both 0; zero words in 1 out 0; bit-0 parity kernel in 3 out 0; mean zero bits per structure in 286.4 out 258.1 (null 256)  FLAG (11.5 s)
+split 4+4 (R=8): balanced bits in 0 out 0 both 0; zero words in 0 out 0; bit-0 parity kernel in 0 out 0; mean zero bits per structure in 257.2 out 254.8 (null 256) (12.1 s)
+# d=24 flagged 4 (tested splits)

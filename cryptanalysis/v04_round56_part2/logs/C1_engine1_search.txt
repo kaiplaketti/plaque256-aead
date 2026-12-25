@@ -1,0 +1,23 @@
+# engine 1: 39474 forward patterns, 39730 backward patterns, depth 1..6
+# depth 1: unique forward 371, unique backward 2652
+# depth 2: unique forward 25, unique backward 258
+# depth 3: unique forward 1, unique backward 15
+# depth 4: unique forward 1, unique backward 1
+# depth 5: unique forward 1, unique backward 1
+# depth 6: unique forward 1, unique backward 1
+R=5: impossible pairs 2268; with a 3..8-word side 576; input in rate and output in rate (capacity diff 0 both sides) 360; input in rate and observable rate output (capacity free) 0
+  e.g. NZZZZZZZZZZZZZZZ -> ZZZNZZZZZZZZZZZZ t=2
+  e.g. NZZZZZZZZZZZZZZZ -> ZZZMZZZZZZZZZZZZ t=2
+  e.g. NZZZZZZZZZZZZZZZ -> ZZZLZZZZZZZZZZZZ t=2
+  e.g. ZZNZZZZZZZZZZZZZ -> ZZZNZZZZZZZZZZZZ t=2
+  e.g. ZZNZZZZZZZZZZZZZ -> ZZZMZZZZZZZZZZZZ t=2
+  e.g. ZZNZZZZZZZZZZZZZ -> ZZZLZZZZZZZZZZZZ t=2
+  e.g. ZZZNZZZZZZZZZZZZ -> ZZZNZZZZZZZZZZZZ t=2
+  e.g. ZZZNZZZZZZZZZZZZ -> ZZZMZZZZZZZZZZZZ t=2
+  e.g. ZZZNZZZZZZZZZZZZ -> ZZZLZZZZZZZZZZZZ t=2
+  e.g. NNZZZZZZZZZZZZZZ -> ZZZNZZZZZZZZZZZZ t=2
+  e.g. NNZZZZZZZZZZZZZZ -> ZZZMZZZZZZZZZZZZ t=2
+  e.g. NNZZZZZZZZZZZZZZ -> ZZZLZZZZZZZZZZZZ t=2
+R=6: impossible pairs 0; with a 3..8-word side 0; input in rate and output in rate (capacity diff 0 both sides) 0; input in rate and observable rate output (capacity free) 0
+R=7: impossible pairs 0; with a 3..8-word side 0; input in rate and output in rate (capacity diff 0 both sides) 0; input in rate and observable rate output (capacity free) 0
+# IDs total 2268

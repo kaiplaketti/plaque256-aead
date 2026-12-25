@@ -1,0 +1,40 @@
+pilot d=16 p= 0 a-lo  back3  52 fwd3   2
+pilot d=16 p= 1 a-hi  back3  65 fwd3   2
+pilot d=16 p= 2 b-lo  back3   0 fwd3   3
+pilot d=16 p= 3 b-hi  back3   3 fwd3   1
+pilot d=16 p= 4 c-lo  back3  10 fwd3   1
+pilot d=16 p= 5 c-hi  back3  28 fwd3   2
+pilot d=16 p= 6 d-lo  back3  35 fwd3   4
+pilot d=16 p= 7 d-hi  back3  21 fwd3   1
+pilot d=16 p= 8 ab-lo back3  36 fwd3   0
+pilot d=16 p= 9 ab-hi back3  52 fwd3   2
+pilot d=16 p=10 cd-lo back3  40 fwd3   3
+pilot d=16 p=11 cd-hi back3  18 fwd3   1
+CHOSEN 16 6 d-lo (min 4, sum 39)
+pilot d=20 p= 0 a-lo  back3  57 fwd3   1
+pilot d=20 p= 1 a-hi  back3  67 fwd3   3
+pilot d=20 p= 2 b-lo  back3   1 fwd3   1
+pilot d=20 p= 3 b-hi  back3   3 fwd3   2
+pilot d=20 p= 4 c-lo  back3  11 fwd3   0
+pilot d=20 p= 5 c-hi  back3  26 fwd3   5
+pilot d=20 p= 6 d-lo  back3  33 fwd3   1
+pilot d=20 p= 7 d-hi  back3  33 fwd3   0
+pilot d=20 p= 8 ab-lo back3  34 fwd3   2
+pilot d=20 p= 9 ab-hi back3  55 fwd3   1
+pilot d=20 p=10 cd-lo back3  34 fwd3   3
+pilot d=20 p=11 cd-hi back3  31 fwd3   2
+CHOSEN 20 5 c-hi (min 5, sum 31)
+pilot d=24 p= 0 a-lo  back3  54 fwd3   1
+pilot d=24 p= 1 a-hi  back3  65 fwd3   3
+pilot d=24 p= 2 b-lo  back3   3 fwd3   2
+pilot d=24 p= 3 b-hi  back3   2 fwd3   2
+pilot d=24 p= 4 c-lo  back3  10 fwd3   4
+pilot d=24 p= 5 c-hi  back3  24 fwd3   1
+pilot d=24 p= 6 d-lo  back3  32 fwd3   1
+pilot d=24 p= 7 d-hi  back3  20 fwd3   2
+pilot d=24 p= 8 ab-lo back3  29 fwd3   0
+pilot d=24 p= 9 ab-hi back3  47 fwd3   5
+pilot d=24 p=10 cd-lo back3  28 fwd3   0
+pilot d=24 p=11 cd-hi back3  37 fwd3   1
+CHOSEN 24 9 ab-hi (min 5, sum 52)
+# pilot 41.9 s
