@@ -32,7 +32,7 @@ permutaatio ja käänteispermutaatio R = 1..12 ref:iä vastaan
 - **R = 3** ei laukea. Kuten PREREG.md ennakoi, se ei ole positiivinen
   kontrolli tälle tilastolle; putken kontrolli on R = 2.
 - **A3.** Kaikki 15 bittiehdokasta jäivät N = 2^26:lla alle rajan 3,403
-  (\|z′\| ≤ 1,71). Etumerkki säilyi vain 6 / 15 ehdokkaalla.
+  (\|z′\| ≤ 1,71). Etumerkki säilyi 9 / 15 ehdokkaalla, mikä vastaa sattumaa.
 - **R = 4:n ainoa nollasanasolu** (`m:r1.ab-+.2`, sana w10, 2 osumaa,
   raja 2) antoi N = 2^26:lla 0 osumaa (vahvistusraja 2), joten se ei
   vahvistunut. Testissä A ei siis ole yhtään vahvistettua löydöstä
