@@ -618,15 +618,41 @@ permutation object alone.
 | Cortex-M4 | `make m4` | `-DPLAQUE256_CORTEX_M4=ON` | 5,412 |
 | RV32I | `make rv32 PLAQUE256_RV_ARCH=rv32i` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32i` | 10,588 |
 | RV32IM | `make rv32 PLAQUE256_RV_ARCH=rv32im` | `-DPLAQUE256_RISCV32=ON -DPLAQUE256_RV_ARCH=rv32im` | 3,288 |
+| RV32IMC (ESP32-C3 fast) | `make rv32-c3` | — (`src/plaque256_rv32_c3.S`, 0 B `.data`/`.rodata`) | 6,412 |
 | RV32IM + Zbb | `make rv32` | `-DPLAQUE256_RISCV32=ON` | 2,072 |
 
 The Cortex-M sizes are from the v0.4.0 Make builds with Arm GCC 13.2.1, the
-RV32 sizes from `riscv64-unknown-elf-gcc` (`make check-rv32`). In v0.3.0
+RV32 sizes from `riscv64-unknown-elf-gcc` (`make check-rv32`) and the ESP32-C3
+fast size from `riscv32-esp-elf-gcc` (Arduino-ESP32 4.0.0). In v0.3.0
 the Cortex-M objects were 316, 2,524 and 4,252 bytes. Under Unicorn,
 `map119` takes 1,280 / 1,912 instructions at R = 8 / 12 in Compact,
 1,138 / 1,731 in Fast and 980 / 1,485 on Cortex-M4 (v0.3.0: 1,015, 805
 and 719 / 1,096 at R = 8 and 12). The Cortex-M4 build unrolls all twelve
-rounds. RV32 cycles were not measured.
+rounds.
+
+### ESP32-C3 (RV32IMC @ 160 MHz) measurements
+
+Hardware cycle counts measured on an ESP32-C3 SuperMini at 160 MHz
+(Arduino-ESP32 4.0.0, `-Os` for C99, interrupts disabled per timed call,
+timer overhead subtracted, minimum of 64 iterations, 16-byte AAD,
+4-byte-aligned buffers, code in flash):
+
+| Operation | C99 portable (`-Os`) | Compact `plaque256_rv32.S` | Fast `plaque256_rv32_c3.S` |
+|---|---:|---:|---:|
+| `map119` (R = 8, `normal`) | 2,353 cyc | 1,580 cyc | **1,356 cyc** (1.74x vs C99) |
+| `map119` (R = 12, `extra_safe`) | 3,517 cyc | 2,337 cyc | **2,005 cyc** (1.75x vs C99) |
+| AEAD `normal`, 64 B `seal` | 12,677 cyc (0.81 MB/s) | 8,812 cyc (1.16 MB/s) | **7,692 cyc** (1.33 MB/s) |
+| AEAD `normal`, 1,024 B `seal` | 85,577 cyc (83.57 cpb) | 58,522 cyc (57.15 cpb) | **50,682 cyc** (49.49 cpb, **3.23 MB/s**) |
+| AEAD `normal`, 1,024 B `open_private` | 85,376 cyc (83.38 cpb) | 58,321 cyc (56.95 cpb) | **50,481 cyc** (49.30 cpb, **3.25 MB/s**) |
+| AEAD `extra_safe`, 1,024 B `seal` | 126,312 cyc (123.35 cpb) | 85,012 cyc (83.02 cpb) | **73,392 cyc** (71.67 cpb, **2.23 MB/s**) |
+| Permutation `.text` / `.data` | 342 B / 0 B | 2,924 B / 0 B | 6,412 B / 0 B |
+
+Notes for ESP32-C3 / RV32IMC builds:
+- Keep message and output buffers 4-byte aligned for full speed on long messages;
+  unaligned buffers take the byte-wise fallback in `src/plaque256.c`.
+- Define `-DPLAQUE256_RV32_IRAM` when assembling `src/plaque256_rv32_c3.S` to
+  place `map119` in `.iram1` for deterministic zero-jitter execution when the
+  flash instruction cache is shared with Wi-Fi / RTOS tasks.
 
 [PlatformIO](library.json) selects portable C99. Use
 `-DPLAQUE256_PORTABLE=ON` in CMake for explicit little-endian conversion.

@@ -116,7 +116,7 @@ supercop: build/sup_normal build/sup_extrasafe
 	build/sup_normal $(LWC) 1089
 	build/sup_extrasafe $(FIX) 1089
 
-.PHONY: m0-fast m4 rv32
+.PHONY: m0-fast m4 rv32 rv32-c3
 m0-fast:
 	$(MAKE) m0 M0=build/m0-fast CORE_FLAGS=-DPLAQUE256_M0_FAST IMAGE_FLAGS=--fast PACKET_OBJ=build/m0-fast/ops.o
 
@@ -130,7 +130,11 @@ rv32: CROSS := $(RV_PREFIX)
 rv32: ISA := -march=$(PLAQUE256_RV_ARCH) -mabi=ilp32
 rv32: CORE := src/plaque256_rv32.S
 rv32: DEST := build/$(PLAQUE256_RV_ARCH)
-m4 rv32: $(HDR) src/plaque256.c src/plaque256_rounds.inc
+rv32-c3: CROSS := $(RV_PREFIX)
+rv32-c3: ISA := -march=rv32imc -mabi=ilp32
+rv32-c3: CORE := src/plaque256_rv32_c3.S
+rv32-c3: DEST := build/rv32imc-c3
+m4 rv32 rv32-c3: $(HDR) src/plaque256.c src/plaque256_rounds.inc
 	mkdir -p $(DEST)
 	$(CROSS)gcc $(ISA) $(WARN) $(INC) -Os -ffreestanding -c src/plaque256.c -o $(DEST)/aead.o
 	$(CROSS)gcc $(ISA) -c $(CORE) -o $(DEST)/perm.o
