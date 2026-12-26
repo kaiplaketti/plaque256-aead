@@ -24,3 +24,7 @@ paper/*.fdb_latexmk
 cryptanalysis/v04_logs/
 /cryptanalysis/v040_overnight
 /cryptanalysis/v040_logs/
+/cryptanalysis/v04_night/logs/
+/cryptanalysis/v04_night/stream
+/cryptanalysis/v04_night/rot
+/cryptanalysis/v04_night/__pycache__/
