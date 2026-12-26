@@ -10,11 +10,11 @@ tooling only, not changes to the permutation. Not a security certification.
   rotational test, single-bit GPU linear scan.
 - `v04_gpu2` (CRYPTANALYSIS.md 9.8): 1,012-mask linear scan R = 4–6 (N = 2^32),
   MSB/LSB differential-linear scan R = 3–5 (N = 2^28).
-
-## In progress
-
-- `v04_rowparity`: explain the R = 1 row-parity correlation of the `v04_gpu2`
-  control (a0⊕b0⊕c0 → b'0 when both data-dependent rotations are 0).
+- `v04_rowparity` (CRYPTANALYSIS.md 9.9): the R = 1 row-parity correlation of
+  the `v04_gpu2` control is the 2^-10 event that both data-dependent rotations
+  of the row are 0 (then b'0 = a0⊕b0⊕c0 exactly).
+- `v04_inv_rebound` (CRYPTANALYSIS.md 9.10): logged re-run of the inverse SAC,
+  inverse rank, inside-out zero-sum and rebound program (exploratory).
 
 ## Open
 
@@ -26,4 +26,5 @@ tooling only, not changes to the permutation. Not a security certification.
    optimized implementation.
 4. External third-party cryptanalysis.
 5. Untracked working files (`DEBATE_*.md`, `V04_INV_ZEROSUM_REBOUND.md`,
-   `v04_inv_rebound/`, `y2_targeted.py`): decide whether to publish.
+   `y2_targeted.py`): not published (no logs; the debates contain unverified
+   claims). The rebound program is published as 9.10.
