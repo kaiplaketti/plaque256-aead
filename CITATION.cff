@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use PLAQUE-256, please cite the paper below."
+title: "PLAQUE-256"
+type: software
+authors:
+  - family-names: Plaketti
+    given-names: Kai
+version: 0.4.0
+date-released: 2026-12-25
+license: MIT
+repository-code: "https://github.com/kaiplaketti/plaque256-aead"
+keywords: [AEAD, ARX, lightweight cryptography, permutation-based cryptography]
+preferred-citation:
+  type: report
+  title: "PLAQUE-256: A Dual-Profile Authenticated Encryption Construction for Resource-Constrained Microcontrollers"
+  authors:
+    - family-names: Plaketti
+      given-names: Kai
+  year: 2026
+  number: "2026/3621"
+  institution:
+    name: "Cryptology ePrint Archive"
+  url: "https://eprint.iacr.org/2026/3621"
