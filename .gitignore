@@ -30,3 +30,5 @@ cryptanalysis/v04_logs/
 /cryptanalysis/v04_night/__pycache__/
 /cryptanalysis/v04_gpu2/logs/
 /cryptanalysis/v04_gpu2/__pycache__/
+/cryptanalysis/v04_rowparity/logs/
+/cryptanalysis/v04_rowparity/rowpar
