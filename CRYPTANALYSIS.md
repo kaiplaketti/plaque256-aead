@@ -731,3 +731,41 @@ does not capture. Lower bounds for R >= 3 are valid but not tight; exact
 minima were not obtained. Within these models and samples, no
 distinguisher for 5 or more rounds was found. These results do not
 establish a security margin.
+
+### 9.7 Overnight battery `v04_night`: PractRand to 256 GiB, inverse direction, rotational and GPU linear scans (AJETTU)
+
+Preregistration `cryptanalysis/v04_night/PREREG.md` (commit `c307c34`, before
+the full runs); results `cryptanalysis/v04_night/REPORT.md`; logs in
+`cryptanalysis/v04_night/logs/` (not in git, sha256 prefixes in REPORT 4).
+
+**Errors and limitations (first).** The `inv` R = 6 stream was added after a
+pre-lock smoke test showed `inv` R = 4 "very suspicious" at 2 GiB. PractRand
+inputs are the structured counter states of 9.3. The inverse permutation is
+not used by the AEAD mode, so the `inv` results are properties of the keyless
+permutation, not attacks. PractRand stops at the first FAIL. The rotational
+test uses one rotation for all words and no constant compensation (not RX).
+The linear scan covers single-bit masks only. An orphaned `find` process
+started earlier by this session used ~8.7 GB during the first minutes and was
+stopped; no run failed.
+
+| Test | R | Result |
+|---|---|---|
+| PractRand `fwd` P, 16 GB | 3 (control) | FAIL at 2 GiB (BRank, p ≈ 2.3e-13) |
+| PractRand `fwd` P, 256 GB | 4 | no anomalies 256 MiB – 256 GiB (332 tests) |
+| PractRand `fwd` P, 128 GB | 5 | no anomalies 256 MiB – 128 GiB (320 tests) |
+| PractRand `inv` P^-1, 16 GB | 3 (control) | FAIL at 256 MiB (112 FAIL results) |
+| PractRand `inv` P^-1, 64 GB | 4 | **FAIL at 4 GiB** (mod3n(5):(2,9-0), p = 6.2e-16; 2 GiB p = 4.5e-8) |
+| PractRand `inv` P^-1, 64 GB | 5, 6 | no FAIL to 64 GiB; one "unusual" each |
+| PractRand `aead` seal, 8 rounds, 64 GB | 8 | no anomalies 256 MiB – 64 GiB (308 tests) |
+| Rotational, N = 2^32, 6 rotations × 512 bits, \|z\| > 4.654 | 0 / 1 / 2–6 | 3,072 / 844 / 0 cells flagged (max \|z\| at R ≥ 2: 4.137) |
+| GPU single-bit linear, 262,144 cells, \|z\| > 5.499 | 1–3 (N = 2^32), 4–5 (N = 2^34) | 0 flagged; max \|z\| 4.39–5.06; top 5 per R not reproduced with a fresh seed (\|z\| ≤ 2.78) |
+
+**Reading / Limitations.** In the forward direction PractRand separates
+R = 3 but not R = 4 up to 256 GiB on these inputs; in the inverse direction
+the boundary is one round later (R = 4 separated at 4 GiB, R = 5 and 6 not to
+64 GiB). This agrees with the slower inverse diffusion reported in
+`V04_INV_ZEROSUM_REBOUND.md`, but the link was not tested. The rotational
+relation is not visible from R = 2 on at N = 2^32. No single-bit linear
+correlation with |corr| ≥ 4.2e-5 at R = 4, 5 (≥ 8.4e-5 at R = 1–3) was found,
+about 30× below the earlier N = 2^24 scan. These results do not establish a
+security margin.
