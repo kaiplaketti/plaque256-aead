@@ -763,8 +763,12 @@ stopped; no run failed.
 **Reading / Limitations.** In the forward direction PractRand separates
 R = 3 but not R = 4 up to 256 GiB on these inputs; in the inverse direction
 the boundary is one round later (R = 4 separated at 4 GiB, R = 5 and 6 not to
-64 GiB). This agrees with the slower inverse diffusion reported in
-`V04_INV_ZEROSUM_REBOUND.md`, but the link was not tested. The rotational
+64 GiB). This agrees with the slower inverse diffusion (inverse SAC
+closing at R = 4) recorded in `V04_INV_ZEROSUM_REBOUND.md`, an unpublished,
+untracked working file that is not in the repository and not part of any
+committed report. The committed inverse-direction results are those of 9.5
+(inverse rounds in the impossible-differential models, inside-out
+zero-sum). The link was not tested. The rotational
 relation is not visible from R = 2 on at N = 2^32. No single-bit linear
 correlation with |corr| ≥ 4.2e-5 at R = 4, 5 (≥ 8.4e-5 at R = 1–3) was found,
 about 30× below the earlier N = 2^24 scan. These results do not establish a

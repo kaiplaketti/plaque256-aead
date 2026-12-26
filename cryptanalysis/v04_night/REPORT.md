@@ -53,7 +53,10 @@ Lukema: eteenpäin suunnassa PractRand erottaa R = 3:n (2 GiB) mutta ei R = 4:ä
 256 GiB:iin asti; käänteissuunnassa raja on yhtä kierrosta myöhemmin:
 R = 4 erottuu (4 GiB), R = 5 ja R = 6 eivät 64 GiB:iin. Tämä on
 yhdenmukainen V04_INV_ZEROSUM_REBOUND.md:n havainnon kanssa (P^-1:n SAC
-sulkeutuu R = 4:llä, P:n R = 3:lla), mutta syy-yhteyttä ei ole testattu.
+sulkeutuu R = 4:llä, P:n R = 3:lla). Se on julkaisematon työtiedosto, joka
+ei ole repossa eikä osa mitään committoitua raporttia; committoidut
+käänteissuunnan tulokset ovat CRYPTANALYSIS.md 9.5:ssä. Syy-yhteyttä ei ole
+testattu.
 
 ## 2. Testi 2: rotaatiotesti (AJETTU)
 

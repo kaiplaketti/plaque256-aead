@@ -13,7 +13,7 @@ Python model and the Cortex-M0, Cortex-M4 and RV32 back ends share
 **v0.4.0 packets are incompatible with v0.3.0, v0.2.0 and v0.1.x.** The C
 API, ABI and the 48-byte context are unchanged from v0.3.0.
 
-[Pico measurements](#rp2040-results) · [Release notes](CHANGELOG.md) · [v0.4.0 row selection](cryptanalysis/V04_CANDIDATE_EVAL.md) · [v0.3.0 cryptanalysis summary](CRYPTANALYSIS.md#8-v030-routing-final-and-initialization-experiments) · [v0.2.0 paper](paper/plaque256_v0.2.0.pdf) · [Cortex-M0 estimates (v0.2.0)](#cortex-m0-estimates) · [Archived v0.1.0 paper](paper/plaque256_v0.1.0.pdf)
+[Paper: ePrint 2026/3621](https://eprint.iacr.org/2026/3621) · [Pico measurements](#rp2040-results) · [Release notes](CHANGELOG.md) · [v0.4.0 row selection](cryptanalysis/V04_CANDIDATE_EVAL.md) · [v0.3.0 cryptanalysis summary](CRYPTANALYSIS.md#8-v030-routing-final-and-initialization-experiments) · [v0.2.0 paper](paper/plaque256_v0.2.0.pdf) · [Cortex-M0 estimates (v0.2.0)](#cortex-m0-estimates) · [Archived v0.1.0 paper](paper/plaque256_v0.1.0.pdf)
 
 > **Research software for public test data.** The project has no established
 > security level. The number 256 identifies the key length. Use a reviewed,
@@ -730,6 +730,25 @@ functions that return with `bx lr` keep the return address in `lr`).
 `make check-pico` pass for all four firmware images. [CRYPTANALYSIS.md](CRYPTANALYSIS.md#8-v030-routing-final-and-initialization-experiments)
 summarizes the v0.3.0 experiments; they are not a security proof.
 Independent review remains open.
+
+## Citation
+
+The v0.4.0 paper is
+[Cryptology ePrint Archive, Paper 2026/3621](https://eprint.iacr.org/2026/3621).
+It describes the repository state tagged `v0.4.0`. Results added to
+[CRYPTANALYSIS.md](CRYPTANALYSIS.md) after that tag (sections 9.5–9.7) are
+not in the paper. Citation metadata is also in [CITATION.cff](CITATION.cff).
+
+```bibtex
+@misc{cryptoeprint:2026/3621,
+  author       = {Kai Plaketti},
+  title        = {{PLAQUE-256}: A Dual-Profile Authenticated Encryption
+                  Construction for Resource-Constrained Microcontrollers},
+  howpublished = {Cryptology {ePrint} Archive, Paper 2026/3621},
+  year         = {2026},
+  url          = {https://eprint.iacr.org/2026/3621}
+}
+```
 
 ## License
 
