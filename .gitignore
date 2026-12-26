@@ -32,3 +32,6 @@ cryptanalysis/v04_logs/
 /cryptanalysis/v04_gpu2/__pycache__/
 /cryptanalysis/v04_rowparity/logs/
 /cryptanalysis/v04_rowparity/rowpar
+/cryptanalysis/v04_inv_rebound/logs/
+/cryptanalysis/v04_inv_rebound/v04_inv_zerosum_rebound
+/cryptanalysis/v04_inv_rebound/ref_check
