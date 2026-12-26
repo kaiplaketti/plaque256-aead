@@ -1,58 +1,61 @@
-# PLAQUE-256 v0.4.0 (V04_Y2): GPU-patteri `v04_gpu2` – tulokset
+# PLAQUE-256 v0.4.0 (V04_Y2): GPU battery `v04_gpu2` – results
 
-Esirekisteröinti `PREREG.md` ja koodi `gpu_multi.py`, `run_all.sh`
-(commit `3dfdb30`, ennen täysimittaisia ajoja), haara `v0.4-gpu-multibit`.
-Ajo: `cd cryptanalysis/v04_gpu2 && ./run_all.sh`, 2026-12-26T09:44:41Z –
+Preregistration `PREREG.md` and code `gpu_multi.py`, `run_all.sh`
+(commit `3dfdb30`, before the full runs), branch `v0.4-gpu-multibit`.
+Run: `cd cryptanalysis/v04_gpu2 && ./run_all.sh`, 2026-12-26T09:44:41Z –
 14:43:48Z, RTX 3060 Laptop, CuPy 14.2, exit code 0.
-Loki `logs/gpu_multi.txt` (ei gitissä), 114 riviä,
+Log `logs/gpu_multi.txt` (not in git), 114 lines,
 sha256 `549b494cbe46c62716d19eb3b5ffd1e1b93bc00030a5d4c8c8933c3460962084`.
-Siemenet: lin `0x7630346700000001` (tuore `…02`), DL `0x7630346700000003`
-(tuore `…04`), kuten PREREG 1–3.
+Seeds: lin `0x7630346700000001` (fresh `…02`), DL `0x7630346700000003`
+(fresh `…04`), as in PREREG 1–3. The results are statistical tests with the
+given sample sizes and mask sets; **they are not a security proof**.
 
-## 1. Virheet ja rajoitteet (ensin)
+## 1. Errors and limitations (first)
 
-- Yksikään ajo ei epäonnistunut; jokainen ajo aloitti itsetestillä
-  (REF4 / REF5 / REF8 ja 1 012 maskin arvot vs. numpy), kaikki PASS.
-- **DL R = 3 on esirekisteröidyn säännön mukaan FLAGGED** (1 solu,
-  |z| 5.523 > 5.118). Solu ei toistunut tuoreella avaimella (z +0.465).
-  PREREG 3 ei anna tuoreelle z:lle päätössääntöä, joten luokitusta ei muuteta;
-  odotettu väärän liputuksen todennäköisyys on α = 0.01 per R.
-- **LIN R = 1 (kontrolli) liputti 4 solua**, kaikki käyttäjän lisäämistä
-  rivipariteettimaskeista; kaikki toistuivat tuoreella avaimella. Tämä on
-  1 kierroksen ilmiö; sen rakennetta ei analysoitu tässä patterissa.
-- Maskiperhe on rajattu: yksittäisbitit, saman sanan vierekkäiset bittiparit
-  ja 4 rivin bitti-0-pariteettia. Muita monibittimaskeja ei testattu.
-- DL-erot ovat vain 32 yhden bitin eroa (kunkin sanan MSB ja LSB).
-- Havaintoraja: lin N = 2^32 |corr| ≈ 8.7e-5, DL N = 2^28 |corr| ≈ 3.1e-4
-  (5.735 / 2^16 ja 5.118 / 2^14). Pienempiä korrelaatioita ei voida sulkea pois.
-- Testit ovat tilastollisia testejä avaimettomalle permutaatiolle; ne eivät
-  ole hyökkäyksiä eivätkä todista turvamarginaalia.
+- No run failed; every run started with a self-test
+  (REF4 / REF5 / REF8 and the values of the 1,012 masks vs. numpy), all PASS.
+- **DL R = 3 is FLAGGED under the preregistered rule** (1 cell,
+  |z| 5.523 > 5.118). The cell was not reproduced with a fresh key (z +0.465).
+  PREREG 3 gives no decision rule for the fresh z, so the classification is not
+  changed; the expected false-flag probability is α = 0.01 per R.
+- **LIN R = 1 (control) flagged 4 cells**, all from the row-parity masks added
+  by the user; all were reproduced with a fresh key. This is a one-round
+  effect; its structure was not analysed in this battery.
+- The mask family is restricted: single bits, adjacent bit pairs within a word
+  and 4 row parities of bit 0. Other multi-bit masks were not tested.
+- The DL differences are only 32 single-bit differences (MSB and LSB of each
+  word).
+- Detection limit: lin N = 2^32 |corr| ≈ 8.7e-5, DL N = 2^28 |corr| ≈ 3.1e-4
+  (5.735 / 2^16 and 5.118 / 2^14). Smaller correlations cannot be excluded.
+- The tests are statistical tests of the keyless permutation; they are not
+  attacks and do not establish a security margin.
 
-## 2. Monibittinen lineaariskannaus (1 024 144 solua / R, kynnys |z| > 5.735)
+## 2. Test 1: multi-bit linear scan (1,024,144 cells / R, threshold |z| > 5.735) (AJETTU)
 
-| R | N | Tila | Liputettu | max \|z\| | mean z² | Aika |
+| R | N | Status | Flagged | max \|z\| | mean z² | Time |
 |---|---|---|---|---|---|---|
-| 0 (kontrolli) | 2^20 | AJETTU | 1 012 (diagonaali) | 1024.000 | 1037.1424 | 1 s |
-| 1 (kontrolli) | 2^28 | AJETTU | 4 | 16.164 | 1.0002 | 272 s |
-| 4 | 2^32 | AJETTU | 0 | 5.499 | 0.9995 | 3 818 s |
-| 5 | 2^32 | AJETTU | 0 | 5.202 | 1.0008 | 5 097 s |
-| 6 | 2^32 | AJETTU | 0 | 5.182 | 1.0009 | 4 350 s |
+| 0 (control) | 2^20 | AJETTU | 1,012 (diagonal) | 1024.000 | 1037.1424 | 1 s |
+| 1 (control) | 2^28 | AJETTU | 4 | 16.164 | 1.0002 | 272 s |
+| 4 | 2^32 | AJETTU | 0 | 5.499 | 0.9995 | 3,818 s |
+| 5 | 2^32 | AJETTU | 0 | 5.202 | 1.0008 | 5,097 s |
+| 6 | 2^32 | AJETTU | 0 | 5.182 | 1.0009 | 4,350 s |
 
-R = 0: liputetut perheittäin 1→1: 512, 2→2: 496, row→row: 4 (identiteetti).
-R = 1: kaikki 4 liputettua ovat row→1:
+R = 0: flagged cells by family 1→1: 512, 2→2: 496, row→row: 4 (identity).
+R = 1: all 4 flagged cells are row→1:
 
-| Syötemaski | Lähtömaski | z | corr | tuore z |
+| Input mask | Output mask | z | corr | fresh z |
 |---|---|---|---|---|
-| row1: a⊕b⊕c bitti 0 | w11.b0 | +16.164 | +9.866e-04 | +16.326 |
-| row0: a⊕b⊕c bitti 0 | w7.b0 | +16.059 | +9.802e-04 | +14.388 |
-| row3: a⊕b⊕c bitti 0 | w3.b0 | +15.567 | +9.501e-04 | +17.237 |
-| row2: a⊕b⊕c bitti 0 | w15.b0 | +15.154 | +9.249e-04 | +15.947 |
+| row1: a⊕b⊕c bit 0 | w11.b0 | +16.164 | +9.866e-04 | +16.326 |
+| row0: a⊕b⊕c bit 0 | w7.b0 | +16.059 | +9.802e-04 | +14.388 |
+| row3: a⊕b⊕c bit 0 | w3.b0 | +15.567 | +9.501e-04 | +17.237 |
+| row2: a⊕b⊕c bit 0 | w15.b0 | +15.154 | +9.249e-04 | +15.947 |
 
-Viides solu (w4.b6⊕b7 → w11.b17⊕b18, z +4.932) ei toistunut (tuore z +0.248).
+The fifth cell (w4.b6⊕b7 → w11.b17⊕b18, z +4.932) was not reproduced
+(fresh z +0.248).
 
-Kohdekierrosten 5 suurinta solua ja tuoreet z-arvot:
+Top 5 cells of the target rounds and their fresh z values:
 
-| R | Solu | z | tuore z |
+| R | Cell | z | fresh z |
 |---|---|---|---|
 | 4 | w8.b18⊕b19 → w14.b7⊕b8 | +5.499 | +2.176 |
 | 4 | w2.b10 → w8.b6⊕b7 | +4.887 | +0.372 |
@@ -70,16 +73,16 @@ Kohdekierrosten 5 suurinta solua ja tuoreet z-arvot:
 | 6 | w5.b6 → w1.b30 | −4.510 | −0.240 |
 | 6 | w0.b15 → w13.b4 | −4.487 | +1.157 |
 
-## 3. Differentiaali-lineaariskannaus (32 384 solua / R, kynnys |z| > 5.118)
+## 3. Test 2: differential-linear scan (32,384 cells / R, threshold |z| > 5.118) (AJETTU)
 
-| R | N | Tila | Liputettu | max \|z\| | mean z² | Aika |
+| R | N | Status | Flagged | max \|z\| | mean z² | Time |
 |---|---|---|---|---|---|---|
-| 2 (kontrolli) | 2^20 | AJETTU | 5 263 (single 2 673, pair 2 590, row 0) | 1024.000 | 160462.8217 | 5 s |
-| 3 | 2^28 | AJETTU | **1 (FLAGGED)** | 5.523 | 0.9894 | 1 259 s |
-| 4 | 2^28 | AJETTU | 0 | 4.369 | 1.0007 | 1 237 s |
-| 5 | 2^28 | AJETTU | 0 | 4.363 | 1.0028 | 1 265 s |
+| 2 (control) | 2^20 | AJETTU | 5,263 (single 2,673, pair 2,590, row 0) | 1024.000 | 160462.8217 | 5 s |
+| 3 | 2^28 | AJETTU | **1 (FLAGGED)** | 5.523 | 0.9894 | 1,259 s |
+| 4 | 2^28 | AJETTU | 0 | 4.369 | 1.0007 | 1,237 s |
+| 5 | 2^28 | AJETTU | 0 | 4.363 | 1.0028 | 1,265 s |
 
-| R | Solu | z | tuore z |
+| R | Cell | z | fresh z |
 |---|---|---|---|
 | 3 | dw1.b31 → w8.b12 | +5.523 | +0.465 |
 | 3 | dw15.b0 → w15.b25⊕b26 | −4.066 | +1.277 |
@@ -97,13 +100,13 @@ Kohdekierrosten 5 suurinta solua ja tuoreet z-arvot:
 | 5 | dw9.b0 → w4.b26 | +3.889 | +0.247 |
 | 5 | dw8.b0 → w14.b12⊕b13 | −3.885 | −0.755 |
 
-## 4. Luenta
+## 4. Reading
 
-- Kontrollit (lin R = 0, R = 1; DL R = 2) liputtuivat, eli skannaus havaitsee
-  tunnetut matalan kierrosmäärän vaikutukset.
-- Lin R = 4, 5, 6 (N = 2^32): ei liputuksia; mean z² ≈ 1; yksikään 5 suurimmasta
-  solusta ei toistunut tuoreella avaimella (|tuore z| ≤ 2.18).
-- DL R = 3: 1 liputettu solu sääntöjen mukaan, ei toistunut (tuore z +0.465);
-  R = 4, 5: ei liputuksia, |tuore z| ≤ 1.85.
-- Tulokset koskevat vain kuvattua maskiperhettä, eroja ja otoskokoja.
-  Turvallisuusväitteitä ei tehdä.
+- The controls (lin R = 0, R = 1; DL R = 2) were flagged, i.e. the scan detects
+  the known low-round effects.
+- Lin R = 4, 5, 6 (N = 2^32): no flags; mean z² ≈ 1; none of the top 5 cells
+  was reproduced with a fresh key (|fresh z| ≤ 2.18).
+- DL R = 3: 1 flagged cell under the rules, not reproduced (fresh z +0.465);
+  R = 4, 5: no flags, |fresh z| ≤ 1.85.
+- The results apply only to the stated mask family, differences and sample
+  sizes. No security claims are made.
