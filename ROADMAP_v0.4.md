@@ -19,12 +19,16 @@ tooling only, not changes to the permutation. Not a security certification.
   under the independence assumption (SAT, not MILP): model minimum 0, 5, 20,
   46, 72 for R = 1–5, lower bounds for R = 6–8; model estimates, not proven
   bounds.
+- `v04_invpr` (CRYPTANALYSIS.md 9.12): the `inv` R = 4 PractRand FAIL of 9.7
+  reproduces with two new random bases and counters in w0, w4, w8, w12
+  (12 / 12 FAIL, same test); not seen in any single output word to 4 GiB.
 
 ## Open
 
 1. Linear trails, follow-up of 9.11: R = 6–8 with longer solver limits;
    check of the model (A1, A2) against the permutation at R = 3; hulls.
-2. Follow-up of the `inv` R = 4 PractRand FAIL (9.7) on the inverse direction.
+2. `inv` R = 4, follow-up of 9.12: which word pairs of one block carry the
+   `mod3n(5)` deviation; the same layouts at R = 5.
 3. SUPERCOP / eBAEAD: submission of `plaque256v40normal` and
    `plaque256v40extrasafe` sent 2026-12-25; wait for inclusion. Optional
    optimized implementation.
