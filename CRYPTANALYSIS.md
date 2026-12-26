@@ -773,3 +773,39 @@ relation is not visible from R = 2 on at N = 2^32. No single-bit linear
 correlation with |corr| ≥ 4.2e-5 at R = 4, 5 (≥ 8.4e-5 at R = 1–3) was found,
 about 30× below the earlier N = 2^24 scan. These results do not establish a
 security margin.
+
+### 9.8 GPU battery `v04_gpu2`: multi-bit linear and differential-linear scans (AJETTU)
+
+Preregistration `cryptanalysis/v04_gpu2/PREREG.md` (commit `3dfdb30`, before
+the full runs); results `cryptanalysis/v04_gpu2/REPORT.md`; log
+`cryptanalysis/v04_gpu2/logs/gpu_multi.txt` (not in git, sha256 `549b494c…`).
+Mask family F (1,012 masks, both sides): 512 single bits, 496 adjacent bit
+pairs within a word, and 4 row parities a⊕b⊕c of bit 0. Linear: all
+1,024,144 pairs (u, v), flagged if max |z| > 5.735. Differential-linear:
+32 input differences (MSB and LSB of each word) × F, flagged if max |z| > 5.118
+(both two-sided Bonferroni, α = 0.01). Top 5 cells per R re-measured with a
+fresh key.
+
+**Errors and limitations (first).** No run failed; all self-tests passed.
+DL R = 3 is FLAGGED under the preregistered rule (one cell,
+dw1.b31 → w8.b12, |z| 5.523); it was not reproduced with a fresh key
+(z +0.465); the preregistration gives no decision rule for the fresh z, so the
+classification stands. The linear R = 1 control flagged 4 cells, all from the
+row-parity masks (row j parity → one output bit 0, z 15.2–16.2, reproduced
+with fresh z 14.4–17.2); their structure was not analysed. Only the stated
+mask family and differences were tested; detectable |corr| ≈ 8.7e-5 (linear,
+N = 2^32) and ≈ 3.1e-4 (DL, N = 2^28).
+
+| Test | R | N | Result |
+|---|---|---|---|
+| Linear, 1,024,144 cells | 0 (control) | 2^20 | 1,012 flagged (identity diagonal) |
+| Linear | 1 (control) | 2^28 | 4 flagged (row parity → single bit), max \|z\| 16.164 |
+| Linear | 4 / 5 / 6 | 2^32 | 0 flagged; max \|z\| 5.499 / 5.202 / 5.182; top 5 not reproduced (\|fresh z\| ≤ 2.18) |
+| Differential-linear, 32,384 cells | 2 (control) | 2^20 | 5,263 flagged |
+| Differential-linear | 3 | 2^28 | **1 flagged** (max \|z\| 5.523), not reproduced (fresh z +0.465) |
+| Differential-linear | 4 / 5 | 2^28 | 0 flagged; max \|z\| 4.369 / 4.363; \|fresh z\| ≤ 1.85 |
+
+**Reading.** Within this mask family no linear correlation with
+|corr| ≥ 8.7e-5 was found at R = 4–6, and no differential-linear correlation
+with |corr| ≥ 3.1e-4 at R = 4, 5. These results do not establish a security
+margin.
