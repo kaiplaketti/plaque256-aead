@@ -894,3 +894,27 @@ was found for R = 7, 8.
 c0 = c'0 ⊕ a'0 ⊕ b'24; on R = 1 and R = 2 the measured correlations equal the
 model's 2^−W. For R ≥ 3 the model was not compared with the permutation. These
 are model estimates; they do not establish a security margin.
+
+### 9.12 Follow-up of the `inv` R = 4 PractRand FAIL `v04_invpr` (AJETTU)
+
+Preregistration `cryptanalysis/v04_invpr/PREREG.md` and code (commit
+`4363d1a`, before the full run); results `cryptanalysis/v04_invpr/REPORT.md`;
+logs `logs/` (not in git, sha256 in the report).
+
+**Errors and limitations (first).** R = 4 only, counter inputs only (one
+32-bit counter word, other words fixed); the inverse is not used by the AEAD
+mode. PractRand stops at the first FAIL. The per-word streams fold word k of
+two consecutive blocks, so they do not test structure spread over several
+words of one block. No family-wise correction.
+
+| Test | Result |
+|---|---|
+| Reproduction, `orig` base, counter w0 | FAIL at 4 GiB, `mod3n(5):(2,9-0)`, p = 6.2e-16; test lines identical to 9.7 |
+| 12 layouts: bases `orig`, `s1`, `s2` × counter word w0, w4, w8, w12, to 16 GiB | 12 / 12 FAIL, all with `mod3n(5):(2,9-0)`, at 4–16 GiB |
+| 192 per-output-word streams (each layout × 16 words), to 4 GiB | 0 FAIL; `mod3n(5):(2,9-0)` not marked; strongest "mildly suspicious" |
+
+**Reading.** The 9.7 FAIL does not depend on the fixed base constants or on
+the counter word (preregistered classification (b)). It is not seen in any
+single output word to 4 GiB; within these tests it appears only in the full
+64-byte output. It is a property of 4 inverse rounds on low-entropy counter
+inputs; R = 5 and 6 did not FAIL to 64 GiB in 9.7. No security claim is made.

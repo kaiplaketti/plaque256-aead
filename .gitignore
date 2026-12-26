@@ -37,3 +37,5 @@ cryptanalysis/v04_logs/
 /cryptanalysis/v04_inv_rebound/ref_check
 /cryptanalysis/v04_lintrail/logs/
 /cryptanalysis/v04_lintrail/lincheck
+/cryptanalysis/v04_invpr/logs/
+/cryptanalysis/v04_invpr/istream
