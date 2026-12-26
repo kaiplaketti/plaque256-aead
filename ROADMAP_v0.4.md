@@ -15,11 +15,15 @@ tooling only, not changes to the permutation. Not a security certification.
   of the row are 0 (then b'0 = a0⊕b0⊕c0 exactly).
 - `v04_inv_rebound` (CRYPTANALYSIS.md 9.10): logged re-run of the inverse SAC,
   inverse rank, inside-out zero-sum and rebound program (exploratory).
+- `v04_lintrail` (CRYPTANALYSIS.md 9.11): bit-level linear-trail weight search
+  under the independence assumption (SAT, not MILP): model minimum 0, 5, 20,
+  46, 72 for R = 1–5, lower bounds for R = 6–8; model estimates, not proven
+  bounds.
 
 ## Open
 
-1. Linear-trail lower bound (MILP), the counterpart of the differential
-   bound in CRYPTANALYSIS.md 8.4.
+1. Linear trails, follow-up of 9.11: R = 6–8 with longer solver limits;
+   check of the model (A1, A2) against the permutation at R = 3; hulls.
 2. Follow-up of the `inv` R = 4 PractRand FAIL (9.7) on the inverse direction.
 3. SUPERCOP / eBAEAD: submission of `plaque256v40normal` and
    `plaque256v40extrasafe` sent 2026-12-25; wait for inclusion. Optional

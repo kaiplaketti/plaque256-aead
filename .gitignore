@@ -35,3 +35,5 @@ cryptanalysis/v04_logs/
 /cryptanalysis/v04_inv_rebound/logs/
 /cryptanalysis/v04_inv_rebound/v04_inv_zerosum_rebound
 /cryptanalysis/v04_inv_rebound/ref_check
+/cryptanalysis/v04_lintrail/logs/
+/cryptanalysis/v04_lintrail/lincheck

@@ -866,3 +866,31 @@ not derived from one family-wise α.
 forward direction (consistent with 9.7). A partial zero-sum property is
 measured on 5 rounds (3 + 2) of the keyless permutation, and not on 7 rounds
 (4 + 3). This does not establish a security margin.
+
+### 9.11 Bit-level linear-trail weight search `v04_lintrail` (AJETTU, model estimate)
+
+Preregistration `cryptanalysis/v04_lintrail/PREREG.md` and code (commit
+`488fc49`, before the full run); results
+`cryptanalysis/v04_lintrail/REPORT.md`; logs `logs/` (not in git, sha256 in
+the report). Linear counterpart of 8.4, at bit level, under the independence
+assumption chosen on 2026-12-26.
+
+**Errors and limitations (first).** The weights are exact only within a model:
+A1 each data-dependent rotation is uniform and independent (cost 5 when
+active), A2 constant addition as XOR; single trails, no hulls. They are not
+proven bounds on the permutation. R = 6–8 stopped at a solver TIMEOUT (lower
+bounds only; R = 6's last query got only the remaining job budget). R = 5's
+minimum rests on CaDiCaL alone (Kissat re-proof TIMEOUT). The R = 7, 8 lower
+bounds are below R = 6's because their searches timed out earlier; no trail
+was found for R = 7, 8.
+
+| R | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Min model weight | 0 | 5 | 20 | 46 | 72 | ≥ 84 (trail 168) | ≥ 73 | ≥ 63 |
+| Kissat confirmation | – | UNSAT | UNSAT | UNSAT | TIMEOUT | – | – | – |
+| Measured \|corr\|, N = 2^36 | 1.000 | 2^−5.000 | – | – | – | – | – | – |
+
+**Reading.** The R = 1 weight-0 trail is the exact one-round row relation
+c0 = c'0 ⊕ a'0 ⊕ b'24; on R = 1 and R = 2 the measured correlations equal the
+model's 2^−W. For R ≥ 3 the model was not compared with the permutation. These
+are model estimates; they do not establish a security margin.
