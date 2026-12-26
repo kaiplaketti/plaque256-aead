@@ -1,0 +1,27 @@
+# pool R=3: 0 non-word-level-ID pairs
+# pool R=4: 304 non-word-level-ID pairs
+# pool R=5: 784 non-word-level-ID pairs
+R=4 din w0=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w2=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w3=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w3=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w4=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w4=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w7=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w8=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w8=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w10=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w11=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w12=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w14=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w14=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=4 din w15=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w0=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w3=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w4=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w6=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w11=00000001: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w11=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w12=80000000: 1000 real pairs, rejected by relaxed CNF 0
+R=5 din w15=00000001: 1000 real pairs, rejected by relaxed CNF 0
+# total pairs 23000, rejected 0 (140.5 s)

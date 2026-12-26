@@ -1,0 +1,17 @@
+# D1 row r=0 j=1 mode=any: exact CNF 48495 clauses, CaDiCaL 1.9.5, per-query limit 120 s
+w<=1 [cadical195]: TIMEOUT (120.2 s)
+w<=40 [cadical195]: SAT (48.0 s)
+w<=18 [cadical195]: TIMEOUT (120.1 s)
+w<=27 [cadical195]: TIMEOUT (120.1 s)
+w<=31 [cadical195]: TIMEOUT (119.3 s)
+w<=33 [cadical195]: TIMEOUT (118.9 s)
+w<=34 [cadical195]: SAT (2.0 s)
+RESULT j=1 mode=any proven_lower=1 best_found=34 (in 31, out 3) D=2cd9b78a 3d9500ca 00000000 02000000 Dout=c0000000 00000040 00000000 00000000 x=12ffff8a 89950080 84000000 8435ea09 ref_verified=True indices_equal=False
+ALT D=f8762d28 1df5004a 00000000 02000000 Dout=c0000000 000000c0 00000000 00000000 weight=34 ref_verified=True indices_equal=False
+ALT D=cb0ec543 1df5004a 00000000 02000000 Dout=c0000000 000000c0 00000000 00000000 weight=33 ref_verified=True indices_equal=False
+ALT D=cb0ec543 7dd500ca 00000000 02000000 Dout=c0000000 00000040 00000000 00000000 weight=34 ref_verified=True indices_equal=False
+ALT D=360d27c8 1df500ca 00000000 02000000 Dout=c0000000 00000040 00000000 00000000 weight=32 ref_verified=True indices_equal=False
+ALT D=4ec1427d 1df500ca 00000000 02000000 Dout=c0000000 00000040 00000000 00000000 weight=33 ref_verified=True indices_equal=False
+ALT D=1938764c 5db500ca 00000000 02000000 Dout=c0000000 00000040 00000000 00000000 weight=32 ref_verified=True indices_equal=False
+ALT D=360d27c8 3d95004a 00000000 02000000 Dout=c0000000 000000c0 00000000 00000000 weight=31 ref_verified=True indices_equal=False
+# 660.3 s

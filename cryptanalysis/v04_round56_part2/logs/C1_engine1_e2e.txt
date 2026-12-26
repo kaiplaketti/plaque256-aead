@@ -1,0 +1,2 @@
+# e2e R=5 forward: patterns 230 (cap 2000), pairs 230000000, hits 0 (8.2 s)
+# e2e R=5 backward: patterns 24 (cap 2000), pairs 24000000, hits 0 (9.4 s)

@@ -506,3 +506,228 @@ RNG_test exited with 0 at 16 GiB. The generator then ended with 141
 **Reading.** No value exceeds 4.5. A single host run is not evidence of
 constant time on any other platform.
 
+
+### 9.5 Extended 5–8 round permutation and AEAD checks on v0.4.0
+
+Two preregistered batteries on the keyless V04_Y2 permutation with the
+`g2_best` routing. The reports are in Finnish; each states its rules in
+`PREREG.md`, which was committed together with the harnesses before the
+full runs.
+
+| Battery | Report | Commits | Seed |
+|---|---|---|---|
+| round 5–6 | [`cryptanalysis/v04_round56/REPORT.md`](cryptanalysis/v04_round56/REPORT.md) | `7942697` (prereg + harnesses, runs), `3616bf8` (results), `91b7007` (report fix) | `0x20261224` |
+| round 5–6, part 2 | [`cryptanalysis/v04_round56_part2/REPORT.md`](cryptanalysis/v04_round56_part2/REPORT.md) | `2b84306` (prereg + harnesses, runs), `3c46f21` (results) | `0x20261225` |
+
+Unlike sections 9.1–9.4, the logs of both batteries are committed, with
+checksums in `cryptanalysis/v04_round56/logs/SHA256SUMS` and
+`cryptanalysis/v04_round56_part2/logs/SHA256SUMS`
+(`sha256sum -c SHA256SUMS` in each directory). Before the runs, every C
+harness matched `ref/plaque256_ref.py` bit-exactly for the permutation and
+the inverse at R = 1..12 (48 + 48 vectors, 3,072 round trips, 0 mismatches).
+
+**(a) Word-level impossible differentials (keyless permutation).** A pair
+is impossible when the forward state after t rounds and the backward state
+after R − t inverse rounds contradict. Two conservative models were used:
+the class model of `v04_round56/model.py` (per-word classes Z / E(v) / N /
+A plus bit 0 as an affine GF(2) expression) and, in part 2, an
+activity-set model with an intra-row dependency table (exact relational
+propagation of the set of reachable 16-bit activity masks).
+
+- **R = 5.** Every contradiction is at split 2 + 3 (2 forward, 3 inverse
+  rounds) and has the form Z (forward) against nonzero (backward) in one of
+  the row c-words w2, w6, w10, w14.
+  - With an N difference (any nonzero XOR) in every active word: 180
+    (input, output) pairs for 1–2 active input words and 1 active output
+    word. Of these, 60 have single-word and 120 two-word inputs, from
+    54 input patterns. Output words are {0, 4, 8, 12} with 30 pairs each and
+    {3, 7, 11, 15} with 15 pairs each.
+  - When the difference classes N, M = 0x80000000 and L = 0x00000001 are
+    distinguished on both sides: 1,692 pairs for the same word counts.
+  - Inputs with 3–5 active words (part 2, N inputs) add 576 contradictions,
+    which is 192 N → N pairs × 3 output classes. The output is again one
+    word. Inputs with 6–8 words give none.
+  - The activity-set model gives the same 372 N → N pairs (180 + 192) as
+    the class model and no others.
+  - Every intermediate state used by a contradiction was checked on the
+    real permutation with 10^6 pairs (part 1: 1,836 states; part 2: 254 +
+    78 states), with 0 exceptions. The mutation control (a falsified Z
+    prediction) was flagged in 20 / 20 cases in each run.
+  - Post-hoc cross-check: the 180 N → N pairs
+    (`cryptanalysis/v04_round56_part2/R5_NN_pairs_posthoc.txt`) agree line
+    by line with the list of an independent word-level model built from
+    SPEC.md outside this repository: 180 common, 0 only in either list,
+    and the same split and contradiction word on every line.
+- **R = 6, 7, 8.** No impossible differential found: 0 in the class model
+  (R = 5..7, 39,474 input × 39,730 output patterns, 1–8 active words
+  including full rows) and 0 in the activity-set model (R = 5..8,
+  39,202 inputs with 1–8 active words × all outputs). In the
+  activity-set model every input reaches all 65,535 nonzero activity masks
+  by 6 rounds. The bit-0 parity relation
+  c′[0] = c[0] ⊕ b′[24] ⊕ a′[0] adds contradictions only at R = 3 and 4.
+- **Rate/capacity interface.** This is a keyless permutation property and
+  not an AEAD attack. With input and output differences both inside the
+  rate words w0..w7 and capacity difference 0 at both ends, R = 5 has
+  360 such contradictions in the class model (315 of the 1,692). When the
+  capacity words w8..w15 are left unconstrained at the output, as an AEAD
+  observer sees them, 0 rate-difference patterns are impossible at R = 5,
+  in both models. The AEAD mode uses 8 rounds.
+
+**(b) Fixed-rotation differentials.** 216 RC5/RC6-style input differences
+that keep first-round rotation indices fixed: 128 single-bit XOR
+differences in bits 0..7 of each word, and 88 two-word modular
+differences (`cd±`, `ab±`) that cancel in d + c. N = 2^23 pairs per
+difference and R; confirmation at N = 2^26.
+
+- R = 4..6: no confirmed signal. 0 / 15 bit candidates confirmed
+  (\|z′\| ≤ 1.71 against the limit 3.403), and the only R = 4 zero-word
+  cell gave 0 hits at N = 2^26.
+- The equality rate of each rotation index between the two members of a
+  pair falls to 1/32 (the random value) by round 3 for every difference
+  type.
+
+**(c) Inside-out zero-sum.** A cube of d bits in row 0 of a middle state,
+with Rb inverse rounds to the input side and Rf forward rounds to the
+output side (Rb + Rf = R, output = P_R(input)). T = 32 random constants;
+the placement per d was chosen by a pilot. d = 16 with split 3 + 3
+replicates an earlier unpublished run with a different placement; d = 20
+and 24 and the splits 3 + 4 and 4 + 4 are new.
+
+| Split | d = 16 in / out | d = 20 in / out | d = 24 in / out |
+|---|---|---|---|
+| 2 + 2 (control) | 250 / 32 | 184 / 32 | 325 / 183 |
+| 3 + 3 (R = 6) | 32 / 0 | 14 / 0 | 46 / 0 |
+| 3 + 4 (R = 7) | 32 / 0 | 14 / 0 | 48 / 0 |
+| 4 + 4 (R = 8) | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Bits with a zero sum on all 32 constants (input side / output side, of 512).
+The 2 + 2 control passes on both sides. Splits 3 + 3 and 3 + 4 show
+balanced bits only on the 3-round inverse side. With Rf ≥ 3 the output side
+has 0 balanced bits, 0 zero words and 0 bit-0 parity relations, so no
+two-sided zero-sum distinguisher was found at 6–8 rounds. A one-sided zero
+sum is not a distinguisher. 4 + 4 shows 0 balanced bits on both sides.
+
+**Reading / Limitations.** No distinguisher was found within these models
+and samples. Both impossible-differential models are conservative
+word-level models: information is lost whenever a word becomes A or a
+rotation index may change. Their 0 at R = 6–8 does not exclude bit-level,
+modular-difference or SAT/MILP-based impossible differentials, nor other
+attacks on 6–8 rounds. The R = 5 property covers 5 of the 8 rounds of the
+mode, is keyless, and is not observable through the AEAD interface in
+these models. The zero-sum test covers only row-0 cubes with d ≤ 24 at one
+pilot-selected placement per d. These results do not establish a security
+margin.
+
+### 9.6 Bit-level SAT/SMT differential analysis on v0.4.0
+
+One preregistered battery on the keyless V04_Y2 permutation with the
+`g2_best` routing. The report is in Finnish and states its rules in
+`PREREG.md`, which was committed together with the harnesses before the
+full runs.
+
+| Battery | Report | Commits | Seed |
+|---|---|---|---|
+| bit-level SAT/SMT | [`cryptanalysis/v04_smt_bit/REPORT.md`](cryptanalysis/v04_smt_bit/REPORT.md) | `efd68d5` (prereg + harnesses, runs), `5ba5f1b` (results) | `0x20261226` |
+
+Solvers: Z3 5.5.0, Bitwuzla 0.11.1, PySAT 1.9 with CaDiCaL 1.9.5 and
+Kissat 4.0.4. Every SAT query runs in a child process that is killed at
+the time limit. TIMEOUT is never counted as a proof. The logs are
+committed, with checksums in `cryptanalysis/v04_smt_bit/logs/SHA256SUMS`.
+
+Before the searches, all models were checked against `ref/plaque256_ref.py`
+(`logs/V_models.txt`, 0 mismatches):
+- the concrete trace, the exact Bitwuzla bit-vector model and the exact
+  bit-blasted CNF each match `ref.permute` on 100 random states for every
+  R = 1..4 (q1 ⊕ q2 = 0);
+- the Lipmaa–Moriai CNF matches the xdp+ formula on 3,000 triples, and the
+  formula matches brute-force xdp+ exhaustively at word size 5;
+- the difference CNFs accept 100 real pairs per R = 1..4.
+
+The V04_Y2 row has three data-dependent rotations, i1, i2 and i3. The
+rotation index sources are d + c + rc, a′ ⊕ rc and c′ ⊕ rc.
+
+**(a) Bit-level impossible differentials (D3, `relaxed` model).** This
+model is a sound relaxation: no real pair is excluded. Additions use the
+Lipmaa–Moriai conditions, with the round constant k treated as a word with
+difference 0. When an index source has difference 0, the rotation amount
+is free. When it has a nonzero difference, the rotated difference is
+unconstrained. A UNSAT result therefore holds for every constant and every
+rotation. Each query has a 60 s limit on CaDiCaL, and every target UNSAT
+was re-proved with Kissat. The targets are 1 M/L bit → 1 M/L bit, where
+M = 0x80000000 and L = 0x00000001, in one word each, and the word-level
+model of section 9.5 finds no contradiction for them.
+
+- **R = 4.** 10 of 16 targets are impossible: 10 / 10 UNSAT under Kissat,
+  6 SAT and 0 TIMEOUT. The 10 pairs are `L[w0]→M[w2]`, `L[w3]→M[w3]`,
+  `M[w2]→L[w3]`, `M[w7]→L[w13]`, `M[w4]→L[w13]`, `L[w8]→L[w13]`,
+  `L[w11]→M[w1]`, `M[w8]→L[w11]`, `L[w12]→M[w15]` and `M[w15]→L[w9]`.
+  - Controls: 4 / 4 word-level IDs (R = 3, 4, 5, 5) are UNSAT, and 2 / 2
+    real R = 3 pairs with their observed output differences are SAT.
+  - Post-hoc check: 23,000 real pairs with the target input differences
+    were all accepted by the relaxed CNF (0 rejections).
+  - This is a property of the keyless permutation over 4 of 8 rounds, not
+    an AEAD attack.
+- **R = 5.** No new bit-level impossible differential was found: 8 / 8
+  targets are SAT.
+- **R = 3.** There were no uncovered targets: the word-level model already
+  covers all 1,024 single-word M/L → M/L pairs.
+- **Exact model (D3, `exact`).** Bitwuzla on the exact V04_Y2, with two
+  copies and data-dependent rotations, timed out on 30 / 30 queries at
+  60 s, including the controls.
+
+**(b) Bit-level Lipmaa–Moriai ARX differential model (D2a / D2b,
+R = 1..5).** The model covers the full 512-bit state, with 10 modular
+additions per row and exact rev32 and XOR.
+
+- **Free rotations.** The model gives no non-trivial bound.
+  - Weight-0 trails exist for every R = 1..5 (exact minimum 0) with
+    differences only in the MSB of each word.
+  - On the actual V04_Y2 these trails give 0 / 2^24 hits (D2b), and in no
+    pair did all rotation indices stay equal.
+  - The reason is that PHI is odd, so (x ⊕ 0x80000000) · PHI =
+    x · PHI + 0x80000000 (mod 2^32). This flips the top bit of the rotation
+    index with probability 1 and breaks the zero-cost MSB trails.
+- **Fixed typical rotations (diagnostic only).** The rotation amounts are
+  the indices of one reference state.
+  - R = 2: exact minimum w = 7 (UNSAT at w ≤ 6, confirmed with Kissat). The
+    fixed-rotation control measures 2^-5.00 for this trail.
+  - Lower bounds proved within the solver time limits: R = 3 ≥ 12 (best
+    trail found 22), R = 4 ≥ 12 (best found 52) and R = 5 ≥ 22 (no trail
+    found).
+  - On the actual V04_Y2 every fixed-rotation trail gives 0 / 2^24 hits.
+
+**(c) Single-row exact constant-rotation search (D1).** The row is exact
+and bit-blasted to CNF (r = 0, j = 0..3). The search minimises
+HW(D) + HW(Δ output) under the condition that all three rotation indices
+are equal for x and x ⊕ D.
+
+- A weight-4 pair with all three row rotation indices equal was found and
+  verified with `ref.permute`: bit 16 in c and d gives Δb′ = 0x100 and
+  Δd′ = 0x10000.
+- The best weights found for rows 0–3 are 4, 7, 21 and 9. These are upper
+  bounds on the minimum.
+- The exact single-row UNSAT lower-bound proofs timed out at w ≤ 1 on every
+  row except row j = 2. There, w ≤ 1 was UNSAT (33 s), so the proved bound
+  is w ≥ 2.
+
+**Deviations from the preregistration.**
+- R = 3 had no D3 targets. This was found before the preregistration and is
+  recorded in `PREREG.md`.
+- D1 uses an in-house exact CNF (`BB`, checked against ref) with CaDiCaL
+  instead of Bitwuzla, which was too slow in the development run. This
+  change was made and recorded before the preregistration.
+- D1's control, min_any ≤ min_fixed, holds for the model, but the values
+  found do not satisfy it on rows 0–2 because the searches timed out.
+- The 23,000-pair soundness check for D3 was post-hoc and not
+  preregistered.
+
+**Reading / Limitations.** At R = 4, a sound bit-level relaxation
+(SMT/SAT; confirmed with a second solver) found 10 impossible single-bit
+M/L differentials that the word-level model does not. At R = 5 it found
+nothing beyond the word-level result. These are properties of the keyless
+permutation, not attacks on the AEAD. Fixed-rotation weight bounds do not
+apply to V04_Y2, whose data-dependent rotations the fixed-rotation model
+does not capture. Lower bounds for R >= 3 are valid but not tight; exact
+minima were not obtained. Within these models and samples, no
+distinguisher for 5 or more rounds was found. These results do not
+establish a security margin.

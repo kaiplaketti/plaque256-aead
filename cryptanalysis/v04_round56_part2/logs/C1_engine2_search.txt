@@ -1,0 +1,24 @@
+# search: 39202 input masks (1..8 active words), R = 5..8
+# saturation depth (reach = all 65535 nonzero masks) histogram: 4:16389 5:22695 6:118  (37.7 s)
+R=5: inputs with impossible outputs 118 / 39202; impossible (p, q) pairs 372 (q with <= 8 words: 372); max 6 for p=0002
+  by input weight: 1:16 2:38 3:40 4:20 5:4 6:0 7:0 8:0
+  rate: 255 inputs inside w0..w7; with an impossible output inside w0..w7 (capacity diff 0): 30 (pairs 48); with an impossible observable rate pattern (capacity free): 0 (patterns 0)
+  e.g. p=0007 (3 words): 3 impossible outputs
+  e.g. p=000b (3 words): 3 impossible outputs
+  e.g. p=000d (3 words): 3 impossible outputs
+  e.g. p=000e (3 words): 3 impossible outputs
+  e.g. p=000f (4 words): 3 impossible outputs
+  e.g. p=0070 (3 words): 3 impossible outputs
+  e.g. p=00b0 (3 words): 3 impossible outputs
+  e.g. p=00d0 (3 words): 3 impossible outputs
+  selected for verification: 30 input patterns (cap 200, ascending mask order)
+R=6: inputs with impossible outputs 0 / 39202; impossible (p, q) pairs 0 (q with <= 8 words: 0); max 0 for p=0000
+  by input weight: 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0
+  rate: 255 inputs inside w0..w7; with an impossible output inside w0..w7 (capacity diff 0): 0 (pairs 0); with an impossible observable rate pattern (capacity free): 0 (patterns 0)
+  selected for verification: 0 input patterns (cap 200, ascending mask order)
+R=7: inputs with impossible outputs 0 / 39202; impossible (p, q) pairs 0 (q with <= 8 words: 0); max 0 for p=0000
+  by input weight: 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0
+  rate: 255 inputs inside w0..w7; with an impossible output inside w0..w7 (capacity diff 0): 0 (pairs 0); with an impossible observable rate pattern (capacity free): 0 (patterns 0)
+R=8: inputs with impossible outputs 0 / 39202; impossible (p, q) pairs 0 (q with <= 8 words: 0); max 0 for p=0000
+  by input weight: 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0
+  rate: 255 inputs inside w0..w7; with an impossible output inside w0..w7 (capacity diff 0): 0 (pairs 0); with an impossible observable rate pattern (capacity free): 0 (patterns 0)

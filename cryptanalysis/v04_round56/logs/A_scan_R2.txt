@@ -1,0 +1,439 @@
+# scan R=2 N=2^23 (pipeline control) bit flag |z| > 5.345, zero-word flag >= 2
+diff   0 x:w0.b0            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff   1 x:w0.b1            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff   2 x:w0.b2            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff   3 x:w0.b3            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff   4 x:w0.b4            max|z| 2896.309 (w10.b0) over 152 prob1  32 zero_words 8388613 flagged 3 | idx-eq r1 avg 0.8453 min 0.0310 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w5:2 w8:3 w10:8388608
+diff   5 x:w0.b5            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff   6 x:w0.b6            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff   7 x:w0.b7            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff   8 x:w1.b0            max|z| 2896.309 (w1.b31) over 222 prob1 169 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff   9 x:w1.b1            max|z| 2896.309 (w1.b29) over 247 prob1 170 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5107 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff  10 x:w1.b2            max|z| 2896.309 (w1.b28) over 222 prob1 170 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff  11 x:w1.b3            max|z| 2896.309 (w1.b29) over 222 prob1 168 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5105 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff  12 x:w1.b4            max|z| 2896.309 (w1.b31) over 254 prob1 168 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5193 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff  13 x:w1.b5            max|z| 2896.309 (w1.b31) over 254 prob1 162 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5141 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff  14 x:w1.b6            max|z| 2896.309 (w2.b0) over 222 prob1 163 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff  15 x:w1.b7            max|z| 2896.309 (w2.b0) over 301 prob1 160 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9256 min 0.1072 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w2:8388608 w4:8388608 w9:8388608 w10:8388608 w15:8388608
+diff  16 x:w2.b0            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  17 x:w2.b1            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  18 x:w2.b2            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  19 x:w2.b3            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  20 x:w2.b4            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  21 x:w2.b5            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  22 x:w2.b6            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  23 x:w2.b7            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  24 x:w3.b0            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  25 x:w3.b1            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  26 x:w3.b2            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  27 x:w3.b3            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  28 x:w3.b4            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  29 x:w3.b5            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2734 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  30 x:w3.b6            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  31 x:w3.b7            max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2734 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff  32 x:w4.b0            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  33 x:w4.b1            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  34 x:w4.b2            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  35 x:w4.b3            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  36 x:w4.b4            max|z| 2896.309 (w14.b0) over 150 prob1  32 zero_words 8388615 flagged 3 | idx-eq r1 avg 0.8453 min 0.0307 max 1.0000 eq1 10; r2 avg 0.2710 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w1:5 w12:2 w14:8388608
+diff  37 x:w4.b5            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  38 x:w4.b6            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  39 x:w4.b7            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  40 x:w5.b0            max|z| 2896.309 (w0.b0) over 222 prob1 172 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  41 x:w5.b1            max|z| 2896.309 (w0.b0) over 222 prob1 171 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5105 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  42 x:w5.b2            max|z| 2896.309 (w0.b0) over 222 prob1 169 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  43 x:w5.b3            max|z| 2896.309 (w0.b0) over 222 prob1 168 zero_words 41943041 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5105 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  44 x:w5.b4            max|z| 2896.309 (w0.b0) over 254 prob1 165 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5193 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  45 x:w5.b5            max|z| 2896.309 (w0.b0) over 254 prob1 165 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5140 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  46 x:w5.b6            max|z| 2896.309 (w0.b0) over 222 prob1 164 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  47 x:w5.b7            max|z| 2896.309 (w0.b0) over 301 prob1 162 zero_words 41943042 flagged 6 | idx-eq r1 avg 0.9256 min 0.1070 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:2 w6:8388608 w11:8388608 w13:8388608 w14:8388608
+diff  48 x:w6.b0            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  49 x:w6.b1            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  50 x:w6.b2            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  51 x:w6.b3            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2733 min 0.0292 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  52 x:w6.b4            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  53 x:w6.b5            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  54 x:w6.b6            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  55 x:w6.b7            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  56 x:w7.b0            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2734 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  57 x:w7.b1            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2734 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  58 x:w7.b2            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  59 x:w7.b3            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2733 min 0.0293 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  60 x:w7.b4            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  61 x:w7.b5            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  62 x:w7.b6            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2734 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  63 x:w7.b7            max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388610 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff  64 x:w8.b0            max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  65 x:w8.b1            max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  66 x:w8.b2            max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  67 x:w8.b3            max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  68 x:w8.b4            max|z| 2896.309 (w2.b0) over 152 prob1  32 zero_words 8388612 flagged 2 | idx-eq r1 avg 0.8453 min 0.0306 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608 w13:3
+diff  69 x:w8.b5            max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  70 x:w8.b6            max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  71 x:w8.b7            max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  72 x:w9.b0            max|z| 2896.309 (w1.b0) over 222 prob1 170 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  73 x:w9.b1            max|z| 2896.309 (w1.b0) over 222 prob1 173 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5105 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  74 x:w9.b2            max|z| 2896.309 (w1.b0) over 222 prob1 172 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  75 x:w9.b3            max|z| 2896.309 (w1.b0) over 222 prob1 165 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5103 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  76 x:w9.b4            max|z| 2896.309 (w1.b0) over 254 prob1 163 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5193 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  77 x:w9.b5            max|z| 2896.309 (w1.b0) over 254 prob1 160 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5141 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  78 x:w9.b6            max|z| 2896.309 (w1.b0) over 222 prob1 162 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  79 x:w9.b7            max|z| 2896.309 (w1.b0) over 299 prob1 163 zero_words 41943041 flagged 5 | idx-eq r1 avg 0.9256 min 0.1074 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w7:8388608 w10:8388608 w12:8388608
+diff  80 x:w10.b0           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  81 x:w10.b1           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  82 x:w10.b2           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  83 x:w10.b3           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2734 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  84 x:w10.b4           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  85 x:w10.b5           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  86 x:w10.b6           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  87 x:w10.b7           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  88 x:w11.b0           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  89 x:w11.b1           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  90 x:w11.b2           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  91 x:w11.b3           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  92 x:w11.b4           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  93 x:w11.b5           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  94 x:w11.b6           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  95 x:w11.b7           max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff  96 x:w12.b0           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff  97 x:w12.b1           max|z| 2896.309 (w6.b0) over  94 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8366 min 0.0075 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff  98 x:w12.b2           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff  99 x:w12.b3           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2707 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 100 x:w12.b4           max|z| 2896.309 (w6.b0) over 155 prob1  32 zero_words 8388611 flagged 2 | idx-eq r1 avg 0.8453 min 0.0309 max 1.0000 eq1 10; r2 avg 0.2710 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w4:3 w6:8388608
+diff 101 x:w12.b5           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 102 x:w12.b6           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 103 x:w12.b7           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 104 x:w13.b0           max|z| 2896.309 (w3.b0) over 254 prob1 174 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5107 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w14:8388608
+diff 105 x:w13.b1           max|z| 2896.309 (w3.b0) over 222 prob1 166 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5106 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w14:8388608
+diff 106 x:w13.b2           max|z| 2896.309 (w3.b0) over 222 prob1 170 zero_words 41943041 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w14:8388608
+diff 107 x:w13.b3           max|z| 2896.309 (w3.b0) over 222 prob1 164 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5105 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w14:8388608
+diff 108 x:w13.b4           max|z| 2896.309 (w3.b0) over 254 prob1 161 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5192 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w14:8388608
+diff 109 x:w13.b5           max|z| 2896.309 (w3.b0) over 254 prob1 162 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5140 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w14:8388608
+diff 110 x:w13.b6           max|z| 2896.309 (w3.b0) over 222 prob1 163 zero_words 41943040 flagged 5 | idx-eq r1 avg 0.9167 min 0.0000 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w14:8388608
+diff 111 x:w13.b7           max|z| 2896.309 (w3.b0) over 305 prob1 162 zero_words 41943042 flagged 6 | idx-eq r1 avg 0.9256 min 0.1073 max 1.0000 eq1 11; r2 avg 0.5104 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w3:8388608 w5:8388608 w6:8388608 w8:8388608 w9:2 w14:8388608
+diff 112 x:w14.b0           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 113 x:w14.b1           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 114 x:w14.b2           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 115 x:w14.b3           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7553 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2737 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 116 x:w14.b4           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 117 x:w14.b5           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 118 x:w14.b6           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 119 x:w14.b7           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 120 x:w15.b0           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 121 x:w15.b1           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 122 x:w15.b2           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 123 x:w15.b3           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7553 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2737 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 124 x:w15.b4           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 125 x:w15.b5           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 126 x:w15.b6           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0312 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 127 x:w15.b7           max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.7552 min 0.0000 max 1.0000 eq1 9; r2 avg 0.2735 min 0.0311 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 128 m:r0.cd+-.1        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42720670 flagged 12 | idx-eq r1 avg 0.9216 min 0.0591 max 1.0000 eq1 11; r2 avg 0.5160 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:259206 w2:8388608 w3:2 w4:8388608 w5:3 w7:259206 w8:2 w9:8388608 w10:8388608 w12:259209 w14:2 w15:8388608
+diff 129 m:r0.cd-+.1        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42723774 flagged 12 | idx-eq r1 avg 0.9216 min 0.0593 max 1.0000 eq1 11; r2 avg 0.5160 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:260238 w2:8388608 w3:4 w4:8388608 w5:4 w7:260238 w8:4 w9:8388608 w10:8388608 w12:260242 w14:4 w15:8388608
+diff 130 m:r0.ab+-.1        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff 131 m:r0.ab-+.1        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff 132 m:r0.cd+-.2        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42718450 flagged 8 | idx-eq r1 avg 0.9211 min 0.0527 max 1.0000 eq1 11; r2 avg 0.5176 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:258470 w2:8388608 w4:8388608 w7:258470 w9:8388608 w10:8388608 w12:258470 w15:8388608
+diff 133 m:r0.cd-+.2        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42716839 flagged 8 | idx-eq r1 avg 0.9211 min 0.0526 max 1.0000 eq1 11; r2 avg 0.5177 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:257933 w2:8388608 w4:8388608 w7:257933 w9:8388608 w10:8388608 w12:257933 w15:8388608
+diff 134 m:r0.ab+-.2        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff 135 m:r0.ab-+.2        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff 136 m:r0.cd+-.4        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42706327 flagged 8 | idx-eq r1 avg 0.9204 min 0.0447 max 1.0000 eq1 11; r2 avg 0.5188 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:254429 w2:8388608 w4:8388608 w7:254429 w9:8388608 w10:8388608 w12:254429 w15:8388608
+diff 137 m:r0.cd-+.4        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42705842 flagged 8 | idx-eq r1 avg 0.9204 min 0.0447 max 1.0000 eq1 11; r2 avg 0.5188 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:254266 w2:8388608 w4:8388608 w7:254266 w9:8388608 w10:8388608 w12:254266 w15:8388608
+diff 138 m:r0.ab+-.4        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388613 flagged 2 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608 w11:5
+diff 139 m:r0.ab-+.4        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388611 flagged 2 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608 w11:3
+diff 140 m:r0.cd+-.8        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42680168 flagged 8 | idx-eq r1 avg 0.9226 min 0.0713 max 1.0000 eq1 11; r2 avg 0.5151 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:245708 w2:8388608 w4:8388608 w7:245708 w9:8388608 w10:8388608 w12:245708 w15:8388608
+diff 141 m:r0.cd-+.8        max|z| 2896.309 (w2.b0) over 287 prob1 160 zero_words 42680753 flagged 8 | idx-eq r1 avg 0.9226 min 0.0714 max 1.0000 eq1 11; r2 avg 0.5151 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:245903 w2:8388608 w4:8388608 w7:245903 w9:8388608 w10:8388608 w12:245903 w15:8388608
+diff 142 m:r0.ab+-.8        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff 143 m:r0.ab-+.8        max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w10:8388608
+diff 144 m:r0.cd+-.10       max|z| 2896.309 (w2.b0) over 348 prob1 160 zero_words 42635108 flagged 12 | idx-eq r1 avg 0.9243 min 0.0921 max 1.0000 eq1 11; r2 avg 0.5132 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:230402 w2:8388608 w3:215 w4:8388608 w5:217 w7:230402 w8:215 w9:8388608 w10:8388608 w12:230402 w14:215 w15:8388608
+diff 145 m:r0.cd-+.10       max|z| 2896.309 (w2.b0) over 346 prob1 160 zero_words 42634041 flagged 12 | idx-eq r1 avg 0.9243 min 0.0919 max 1.0000 eq1 11; r2 avg 0.5132 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:230044 w2:8388608 w3:217 w4:8388608 w5:218 w7:230044 w8:217 w9:8388608 w10:8388608 w12:230044 w14:217 w15:8388608
+diff 146 m:r0.ab+-.10       max|z| 2896.309 (w10.b0) over 247 prob1  32 zero_words 8508184 flagged 5 | idx-eq r1 avg 0.8453 min 0.0304 max 1.0000 eq1 10; r2 avg 0.2722 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w0:29894 w6:29894 w10:8388608 w11:29894 w13:29894
+diff 147 m:r0.ab-+.10       max|z| 2896.309 (w10.b0) over 249 prob1  32 zero_words 8507421 flagged 5 | idx-eq r1 avg 0.8453 min 0.0303 max 1.0000 eq1 10; r2 avg 0.2721 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w0:29703 w6:29703 w10:8388608 w11:29703 w13:29703
+diff 148 m:r0.cd+-.80000000 max|z| 2896.309 (w2.b0) over 288 prob1 160 zero_words 42335450 flagged 8 | idx-eq r1 avg 0.9187 min 0.0242 max 1.0000 eq1 11; r2 avg 0.5161 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:130803 w2:8388608 w4:8388608 w7:130803 w9:8388608 w10:8388608 w12:130803 w15:8388608
+diff 149 m:r0.ab+-.80000000 max|z| 2896.309 (w10.b0) over  32 prob1  32 zero_words 8388705 flagged 5 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w0:12 w6:12 w10:8388608 w11:60 w13:12
+diff 150 m:r1.cd+-.1        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42724187 flagged 12 | idx-eq r1 avg 0.9210 min 0.0518 max 1.0000 eq1 11; r2 avg 0.5165 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:13 w3:260364 w5:260364 w6:8388608 w7:13 w8:260367 w10:13 w11:8388608 w12:13 w13:8388608 w14:8388608
+diff 151 m:r1.cd-+.1        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42722646 flagged 12 | idx-eq r1 avg 0.9210 min 0.0517 max 1.0000 eq1 11; r2 avg 0.5165 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:17 w3:259845 w5:259845 w6:8388608 w7:17 w8:259848 w10:17 w11:8388608 w12:17 w13:8388608 w14:8388608
+diff 152 m:r1.ab+-.1        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 153 m:r1.ab-+.1        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 154 m:r1.cd+-.2        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42719421 flagged 12 | idx-eq r1 avg 0.9211 min 0.0528 max 1.0000 eq1 11; r2 avg 0.5174 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:17 w3:258772 w5:258772 w6:8388608 w7:16 w8:258772 w10:16 w11:8388608 w12:16 w13:8388608 w14:8388608
+diff 155 m:r1.cd-+.2        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42716427 flagged 12 | idx-eq r1 avg 0.9211 min 0.0527 max 1.0000 eq1 11; r2 avg 0.5174 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:11 w3:257781 w5:257781 w6:8388608 w7:11 w8:257781 w10:11 w11:8388608 w12:11 w13:8388608 w14:8388608
+diff 156 m:r1.ab+-.2        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 157 m:r1.ab-+.2        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 158 m:r1.cd+-.4        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42705949 flagged 12 | idx-eq r1 avg 0.9207 min 0.0480 max 1.0000 eq1 11; r2 avg 0.5189 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:3 w3:254300 w5:254300 w6:8388608 w7:2 w8:254300 w10:2 w11:8388608 w12:2 w13:8388608 w14:8388608
+diff 159 m:r1.cd-+.4        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42703982 flagged 8 | idx-eq r1 avg 0.9207 min 0.0481 max 1.0000 eq1 11; r2 avg 0.5189 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w3:253646 w5:253646 w6:8388608 w8:253646 w11:8388608 w13:8388608 w14:8388608
+diff 160 m:r1.ab+-.4        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 161 m:r1.ab-+.4        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 162 m:r1.cd+-.8        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42681613 flagged 8 | idx-eq r1 avg 0.9226 min 0.0711 max 1.0000 eq1 11; r2 avg 0.5151 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w3:246191 w5:246191 w6:8388608 w8:246191 w11:8388608 w13:8388608 w14:8388608
+diff 163 m:r1.cd-+.8        max|z| 2896.309 (w0.b0) over 287 prob1 160 zero_words 42680500 flagged 8 | idx-eq r1 avg 0.9226 min 0.0711 max 1.0000 eq1 11; r2 avg 0.5151 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w3:245820 w5:245820 w6:8388608 w8:245820 w11:8388608 w13:8388608 w14:8388608
+diff 164 m:r1.ab+-.8        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 165 m:r1.ab-+.8        max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w14:8388608
+diff 166 m:r1.cd+-.10       max|z| 2896.309 (w0.b0) over 349 prob1 160 zero_words 42636573 flagged 12 | idx-eq r1 avg 0.9247 min 0.0968 max 1.0000 eq1 11; r2 avg 0.5133 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:223 w3:230881 w5:230881 w6:8388608 w7:222 w8:230881 w10:222 w11:8388608 w12:223 w13:8388608 w14:8388608
+diff 167 m:r1.cd-+.10       max|z| 2896.309 (w0.b0) over 348 prob1 160 zero_words 42638664 flagged 12 | idx-eq r1 avg 0.9247 min 0.0967 max 1.0000 eq1 11; r2 avg 0.5133 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w1:233 w3:231565 w5:231565 w6:8388608 w7:232 w8:231565 w10:232 w11:8388608 w12:232 w13:8388608 w14:8388608
+diff 168 m:r1.ab+-.10       max|z| 2896.309 (w14.b0) over 251 prob1  32 zero_words 8507424 flagged 5 | idx-eq r1 avg 0.8453 min 0.0305 max 1.0000 eq1 10; r2 avg 0.2721 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:29704 w4:29704 w9:29704 w14:8388608 w15:29704
+diff 169 m:r1.ab-+.10       max|z| 2896.309 (w14.b0) over 250 prob1  32 zero_words 8507156 flagged 5 | idx-eq r1 avg 0.8453 min 0.0305 max 1.0000 eq1 10; r2 avg 0.2721 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:29637 w4:29637 w9:29637 w14:8388608 w15:29637
+diff 170 m:r1.cd+-.80000000 max|z| 2896.309 (w0.b0) over 288 prob1 160 zero_words 42336560 flagged 8 | idx-eq r1 avg 0.9187 min 0.0246 max 1.0000 eq1 11; r2 avg 0.5161 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8388608 w3:131173 w5:131173 w6:8388608 w8:131173 w11:8388608 w13:8388608 w14:8388608
+diff 171 m:r1.ab+-.80000000 max|z| 2896.309 (w14.b0) over  32 prob1  32 zero_words 8388646 flagged 5 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:5 w4:4 w9:4 w14:8388608 w15:23
+diff 172 m:r2.cd+-.1        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42723390 flagged 12 | idx-eq r1 avg 0.9199 min 0.0390 max 1.0000 eq1 11; r2 avg 0.5168 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:8 w1:8388608 w2:8388608 w4:260108 w6:7 w7:8388608 w9:260106 w10:8388608 w11:7 w12:8388608 w13:8 w15:260106
+diff 173 m:r2.cd-+.1        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42724270 flagged 12 | idx-eq r1 avg 0.9199 min 0.0390 max 1.0000 eq1 11; r2 avg 0.5167 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:15 w1:8388608 w2:8388608 w4:260393 w6:15 w7:8388608 w9:260388 w10:8388608 w11:15 w12:8388608 w13:16 w15:260388
+diff 174 m:r2.ab+-.1        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff 175 m:r2.ab-+.1        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8360 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff 176 m:r2.cd+-.2        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42719393 flagged 12 | idx-eq r1 avg 0.9216 min 0.0587 max 1.0000 eq1 11; r2 avg 0.5177 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:24 w1:8388608 w2:8388608 w4:258752 w6:24 w7:8388608 w9:258752 w10:8388608 w11:24 w12:8388608 w13:24 w15:258752
+diff 177 m:r2.cd-+.2        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42716004 flagged 12 | idx-eq r1 avg 0.9215 min 0.0586 max 1.0000 eq1 11; r2 avg 0.5176 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:23 w1:8388608 w2:8388608 w4:257624 w6:23 w7:8388608 w9:257624 w10:8388608 w11:23 w12:8388608 w13:23 w15:257624
+diff 178 m:r2.ab+-.2        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff 179 m:r2.ab-+.2        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff 180 m:r2.cd+-.4        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42702062 flagged 8 | idx-eq r1 avg 0.9204 min 0.0446 max 1.0000 eq1 11; r2 avg 0.5190 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w4:253006 w7:8388608 w9:253006 w10:8388608 w12:8388608 w15:253006
+diff 181 m:r2.cd-+.4        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42705172 flagged 8 | idx-eq r1 avg 0.9204 min 0.0447 max 1.0000 eq1 11; r2 avg 0.5190 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w4:254044 w7:8388608 w9:254044 w10:8388608 w12:8388608 w15:254044
+diff 182 m:r2.ab+-.4        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388614 flagged 2 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608 w3:3
+diff 183 m:r2.ab-+.4        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388617 flagged 2 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608 w3:6
+diff 184 m:r2.cd+-.8        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42681286 flagged 8 | idx-eq r1 avg 0.9226 min 0.0712 max 1.0000 eq1 11; r2 avg 0.5158 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w4:246082 w7:8388608 w9:246082 w10:8388608 w12:8388608 w15:246082
+diff 185 m:r2.cd-+.8        max|z| 2896.309 (w1.b0) over 287 prob1 160 zero_words 42680992 flagged 8 | idx-eq r1 avg 0.9226 min 0.0711 max 1.0000 eq1 11; r2 avg 0.5158 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w4:245984 w7:8388608 w9:245984 w10:8388608 w12:8388608 w15:245984
+diff 186 m:r2.ab+-.8        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff 187 m:r2.ab-+.8        max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608
+diff 188 m:r2.cd+-.10       max|z| 2896.309 (w1.b0) over 348 prob1 160 zero_words 42634725 flagged 12 | idx-eq r1 avg 0.9244 min 0.0924 max 1.0000 eq1 11; r2 avg 0.5132 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:226 w1:8388608 w2:8388608 w4:230260 w6:226 w7:8388608 w9:230260 w10:8388608 w11:226 w12:8388608 w13:227 w15:230260
+diff 189 m:r2.cd-+.10       max|z| 2896.309 (w1.b0) over 348 prob1 160 zero_words 42635620 flagged 12 | idx-eq r1 avg 0.9244 min 0.0925 max 1.0000 eq1 11; r2 avg 0.5132 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:215 w1:8388608 w2:8388608 w4:230573 w6:215 w7:8388608 w9:230573 w10:8388608 w11:215 w12:8388608 w13:216 w15:230573
+diff 190 m:r2.ab+-.10       max|z| 2896.309 (w2.b0) over 265 prob1  32 zero_words 8506720 flagged 5 | idx-eq r1 avg 0.8453 min 0.0306 max 1.0000 eq1 10; r2 avg 0.2721 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608 w3:29528 w5:29528 w8:29528 w14:29528
+diff 191 m:r2.ab-+.10       max|z| 2896.309 (w2.b0) over 270 prob1  32 zero_words 8506208 flagged 5 | idx-eq r1 avg 0.8453 min 0.0306 max 1.0000 eq1 10; r2 avg 0.2721 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608 w3:29400 w5:29400 w8:29400 w14:29400
+diff 192 m:r2.cd+-.80000000 max|z| 2896.309 (w1.b0) over 288 prob1 160 zero_words 42337760 flagged 8 | idx-eq r1 avg 0.9187 min 0.0243 max 1.0000 eq1 11; r2 avg 0.5160 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w1:8388608 w2:8388608 w4:131573 w7:8388608 w9:131573 w10:8388608 w12:8388608 w15:131573
+diff 193 m:r2.ab+-.80000000 max|z| 2896.309 (w2.b0) over  32 prob1  32 zero_words 8388670 flagged 5 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w2:8388608 w3:47 w5:5 w8:5 w14:5
+diff 194 m:r3.cd+-.1        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42724873 flagged 12 | idx-eq r1 avg 0.9220 min 0.0643 max 1.0000 eq1 11; r2 avg 0.5170 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:260579 w2:27 w3:8388608 w4:27 w5:8388608 w6:8388608 w8:8388608 w9:27 w11:260573 w13:260573 w14:8388608 w15:27
+diff 195 m:r3.cd-+.1        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42723920 flagged 12 | idx-eq r1 avg 0.9220 min 0.0642 max 1.0000 eq1 11; r2 avg 0.5170 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:260263 w2:23 w3:8388608 w4:23 w5:8388608 w6:8388608 w8:8388608 w9:24 w11:260262 w13:260262 w14:8388608 w15:23
+diff 196 m:r3.ab+-.1        max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388609 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 197 m:r3.ab-+.1        max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388610 flagged 2 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608 w7:2
+diff 198 m:r3.cd+-.2        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42717471 flagged 12 | idx-eq r1 avg 0.9220 min 0.0638 max 1.0000 eq1 11; r2 avg 0.5176 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:258117 w2:20 w3:8388608 w4:20 w5:8388608 w6:8388608 w8:8388608 w9:20 w11:258117 w13:258117 w14:8388608 w15:20
+diff 199 m:r3.cd-+.2        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42717026 flagged 12 | idx-eq r1 avg 0.9220 min 0.0637 max 1.0000 eq1 11; r2 avg 0.5176 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:257970 w2:19 w3:8388608 w4:19 w5:8388608 w6:8388608 w8:8388608 w9:19 w11:257970 w13:257970 w14:8388608 w15:19
+diff 200 m:r3.ab+-.2        max|z| 2896.309 (w6.b0) over  92 prob1  32 zero_words 8396565 flagged 5 | idx-eq r1 avg 0.8366 min 0.0075 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w1:1989 w6:8388608 w7:1989 w10:1989 w12:1989
+diff 201 m:r3.ab-+.2        max|z| 2896.309 (w6.b0) over  92 prob1  32 zero_words 8396108 flagged 5 | idx-eq r1 avg 0.8366 min 0.0075 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w1:1875 w6:8388608 w7:1875 w10:1875 w12:1875
+diff 202 m:r3.cd+-.4        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42707190 flagged 12 | idx-eq r1 avg 0.9226 min 0.0712 max 1.0000 eq1 11; r2 avg 0.5188 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:254687 w2:22 w3:8388608 w4:22 w5:8388608 w6:8388608 w8:8388608 w9:22 w11:254687 w13:254687 w14:8388608 w15:22
+diff 203 m:r3.cd-+.4        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42703895 flagged 12 | idx-eq r1 avg 0.9226 min 0.0711 max 1.0000 eq1 11; r2 avg 0.5188 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:253585 w2:25 w3:8388608 w4:25 w5:8388608 w6:8388608 w8:8388608 w9:25 w11:253585 w13:253585 w14:8388608 w15:25
+diff 204 m:r3.ab+-.4        max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388618 flagged 5 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w1:2 w6:8388608 w7:4 w10:2 w12:2
+diff 205 m:r3.ab-+.4        max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388610 flagged 2 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608 w7:2
+diff 206 m:r3.cd+-.8        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42679189 flagged 8 | idx-eq r1 avg 0.9201 min 0.0416 max 1.0000 eq1 11; r2 avg 0.5156 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:245383 w3:8388608 w5:8388608 w6:8388608 w8:8388608 w11:245383 w13:245383 w14:8388608
+diff 207 m:r3.cd-+.8        max|z| 2896.309 (w3.b0) over 287 prob1 160 zero_words 42680446 flagged 8 | idx-eq r1 avg 0.9201 min 0.0416 max 1.0000 eq1 11; r2 avg 0.5156 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:245802 w3:8388608 w5:8388608 w6:8388608 w8:8388608 w11:245802 w13:245802 w14:8388608
+diff 208 m:r3.ab+-.8        max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 209 m:r3.ab-+.8        max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388608 flagged 1 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2708 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w6:8388608
+diff 210 m:r3.cd+-.10       max|z| 2896.309 (w3.b0) over 348 prob1 160 zero_words 42635740 flagged 12 | idx-eq r1 avg 0.9249 min 0.0994 max 1.0000 eq1 11; r2 avg 0.5131 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:230620 w2:210 w3:8388608 w4:210 w5:8388608 w6:8388608 w8:8388608 w9:210 w11:230620 w13:230620 w14:8388608 w15:210
+diff 211 m:r3.cd-+.10       max|z| 2896.309 (w3.b0) over 348 prob1 160 zero_words 42636804 flagged 12 | idx-eq r1 avg 0.9249 min 0.0994 max 1.0000 eq1 11; r2 avg 0.5131 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:230960 w2:221 w3:8388608 w4:221 w5:8388608 w6:8388608 w8:8388608 w9:221 w11:230960 w13:230960 w14:8388608 w15:221
+diff 212 m:r3.ab+-.10       max|z| 2896.309 (w6.b0) over 245 prob1  32 zero_words 8504544 flagged 5 | idx-eq r1 avg 0.8452 min 0.0302 max 1.0000 eq1 10; r2 avg 0.2721 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w1:28984 w6:8388608 w7:28984 w10:28984 w12:28984
+diff 213 m:r3.ab-+.10       max|z| 2896.309 (w6.b0) over 243 prob1  32 zero_words 8506972 flagged 5 | idx-eq r1 avg 0.8452 min 0.0303 max 1.0000 eq1 10; r2 avg 0.2721 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w1:29591 w6:8388608 w7:29591 w10:29591 w12:29591
+diff 214 m:r3.cd+-.80000000 max|z| 2896.309 (w3.b0) over 288 prob1 160 zero_words 42336208 flagged 8 | idx-eq r1 avg 0.9188 min 0.0254 max 1.0000 eq1 11; r2 avg 0.5162 min 0.0000 max 1.0000 eq1 6; r3 n/a;
+  zero words: w0:131056 w3:8388608 w5:8388608 w6:8388608 w8:8388608 w11:131056 w13:131056 w14:8388608
+diff 215 m:r3.ab+-.80000000 max|z| 2896.309 (w6.b0) over  32 prob1  32 zero_words 8388682 flagged 5 | idx-eq r1 avg 0.8359 min 0.0000 max 1.0000 eq1 10; r2 avg 0.2709 min 0.0000 max 1.0000 eq1 3; r3 n/a;
+  zero words: w1:8 w6:8388608 w7:50 w10:8 w12:8
+TOP 2 0 320 -2896.309 x:w0.b0 w10.b0
+TOP 2 0 321 -2896.309 x:w0.b0 w10.b1
+TOP 2 0 322 -2896.309 x:w0.b0 w10.b2
+TOP 2 0 323 -2896.309 x:w0.b0 w10.b3
+TOP 2 0 324 -2896.309 x:w0.b0 w10.b4
+# R=2 bits over 27761, zero-word cells flagged 826 (pipeline control) (41.1 s)

@@ -1,0 +1,24 @@
+V1 concrete trace vs ref.permute (R=1..4 x 100): 400 checks, mismatches 0: OK
+V2 exact Bitwuzla permutation vs ref.permute (R=1..4 x 100): 400 checks, mismatches 0: OK
+V2 exact Bitwuzla row (r=0, j=0..3 x 100) vs trace: 400 checks, mismatches 0: OK
+V2b exact bit-blasted CNF permutation vs ref.permute (R=1..4 x 100): 400 checks, mismatches 0: OK
+V2b exact bit-blasted CNF row incl. indices (r=0, j=0..3 x 100) vs trace: 400 checks, mismatches 0: OK
+V3a LM CNF (n=32) vs Lipmaa-Moriai formula, 3000 triples: 3000 checks, mismatches 0: OK
+V3b LM formula vs brute-force xdp+, word size 5, exhaustive: 32768 checks, mismatches 0: OK
+V4a fixed-rotation CNF accepts true fixed-rotation pairs, R=1: 100 checks, mismatches 0: OK
+V4b relaxed CNF accepts true V04_Y2 pairs (output == ref q1^q2), R=1: 100 checks, mismatches 0: OK
+V5  free CNF accepts the same pairs, R=1: 100 checks, mismatches 0: OK
+V4  output difference of the model == trace / ref, R=1: 200 checks, mismatches 0: OK
+V4a fixed-rotation CNF accepts true fixed-rotation pairs, R=2: 100 checks, mismatches 0: OK
+V4b relaxed CNF accepts true V04_Y2 pairs (output == ref q1^q2), R=2: 100 checks, mismatches 0: OK
+V5  free CNF accepts the same pairs, R=2: 100 checks, mismatches 0: OK
+V4  output difference of the model == trace / ref, R=2: 200 checks, mismatches 0: OK
+V4a fixed-rotation CNF accepts true fixed-rotation pairs, R=3: 100 checks, mismatches 0: OK
+V4b relaxed CNF accepts true V04_Y2 pairs (output == ref q1^q2), R=3: 100 checks, mismatches 0: OK
+V5  free CNF accepts the same pairs, R=3: 100 checks, mismatches 0: OK
+V4  output difference of the model == trace / ref, R=3: 200 checks, mismatches 0: OK
+V4a fixed-rotation CNF accepts true fixed-rotation pairs, R=4: 100 checks, mismatches 0: OK
+V4b relaxed CNF accepts true V04_Y2 pairs (output == ref q1^q2), R=4: 100 checks, mismatches 0: OK
+V5  free CNF accepts the same pairs, R=4: 100 checks, mismatches 0: OK
+V4  output difference of the model == trace / ref, R=4: 200 checks, mismatches 0: OK
+# total mismatches 0 (56.5 s)

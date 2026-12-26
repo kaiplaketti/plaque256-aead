@@ -1,0 +1,7 @@
+# confirm R=6 N=2^26: same sign and |z'| > 3.403
+cand x:w4.b7            w4.b16 z_scan +4.611 z_confirm +0.010 not confirmed
+cand x:w3.b0            w15.b18 z_scan +4.360 z_confirm -1.168 not confirmed
+cand m:r2.ab+-.10       w11.b1 z_scan -4.343 z_confirm -0.421 not confirmed
+cand x:w9.b1            w8.b18 z_scan -4.155 z_confirm -0.724 not confirmed
+cand m:r3.cd-+.8        w0.b1 z_scan +4.068 z_confirm -0.483 not confirmed
+# R=6 confirmed 0 / 5

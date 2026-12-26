@@ -1,0 +1,1 @@
+# states verified 1836 (1836000000 pairs), states with violations 0, violating pairs 0 (28.9 s)

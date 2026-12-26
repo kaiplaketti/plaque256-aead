@@ -1,0 +1,2 @@
+mutated 20 states
+# states verified 1836 (1836000000 pairs), states with violations 20, violating pairs 20000000 (28.0 s)

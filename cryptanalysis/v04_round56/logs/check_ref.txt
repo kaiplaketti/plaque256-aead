@@ -1,0 +1,2 @@
+build/v0456_rotdiff: perm 48 + inverse 48 vectors (R = 1..12) vs ref, roundtrip mismatches 0: OK (0 bad)
+build/v0456_idverify: perm 48 + inverse 48 vectors (R = 1..12) vs ref, roundtrip mismatches 0: OK (0 bad)

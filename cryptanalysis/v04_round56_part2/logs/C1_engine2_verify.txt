@@ -1,0 +1,21 @@
+mutation F R=5 p=0001 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0002 drop 79eb (seen 1000000): violations 1000000
+mutation F R=5 p=0003 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0004 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0005 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0006 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0007 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0008 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0009 drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=000a drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=000b drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=000c drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=000d drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=000e drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=000f drop fbff (seen 1000000): violations 1000000
+mutation F R=5 p=0010 drop bfff (seen 1000000): violations 1000000
+mutation F R=5 p=0020 drop 97be (seen 1000000): violations 1000000
+mutation F R=5 p=0030 drop bfff (seen 1000000): violations 1000000
+mutation F R=5 p=0040 drop bfff (seen 1000000): violations 1000000
+mutation F R=5 p=0050 drop bfff (seen 1000000): violations 1000000
+# verify: forward states 30 violations 0; backward states 48 violations 0; end-to-end 30 violations 0; mutation control 20 / 20 flagged (3.2 s)
