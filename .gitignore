@@ -28,3 +28,5 @@ cryptanalysis/v04_logs/
 /cryptanalysis/v04_night/stream
 /cryptanalysis/v04_night/rot
 /cryptanalysis/v04_night/__pycache__/
+/cryptanalysis/v04_gpu2/logs/
+/cryptanalysis/v04_gpu2/__pycache__/
