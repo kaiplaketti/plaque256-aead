@@ -765,8 +765,8 @@ R = 3 but not R = 4 up to 256 GiB on these inputs; in the inverse direction
 the boundary is one round later (R = 4 separated at 4 GiB, R = 5 and 6 not to
 64 GiB). This agrees with the slower inverse diffusion (inverse SAC
 closing at R = 4) recorded in `V04_INV_ZEROSUM_REBOUND.md`, an unpublished,
-untracked working file that is not in the repository and not part of any
-committed report. The committed inverse-direction results are those of 9.5
+untracked working file at the time of writing; its program was later re-run
+with a log and committed, see 9.10. The committed inverse-direction results are those of 9.5
 (inverse rounds in the impossible-differential models, inside-out
 zero-sum). The link was not tested. The rotational
 relation is not visible from R = 2 on at N = 2^32. No single-bit linear
@@ -809,3 +809,60 @@ N = 2^32) and ≈ 3.1e-4 (DL, N = 2^28).
 |corr| ≥ 8.7e-5 was found at R = 4–6, and no differential-linear correlation
 with |corr| ≥ 3.1e-4 at R = 4, 5. These results do not establish a security
 margin.
+
+### 9.9 R = 1 row-parity correlation `v04_rowparity` (AJETTU)
+
+Preregistration `cryptanalysis/v04_rowparity/PREREG.md` (commit `29959be`,
+before the full run); results `cryptanalysis/v04_rowparity/REPORT.md`; log
+`logs/rowpar.txt` (not in git, sha256 `f73177d1…344a`). Explains the 4 cells
+flagged by the linear R = 1 control in 9.8 (row parity a0⊕b0⊕c0 → b'0 of the
+same row, output words w7, w11, w15, w3).
+
+**Errors and limitations (first).** Only R = 1 and only this mask were
+measured; propagation to R ≥ 2 was not studied. Rows 2 and 3 give the same
+corr to five digits; their agreement counts differ by 43 (independent keys).
+
+With n1 = ((d + c + rc)·PHI) >> 27 and n2 = ((a' ^ rc)·PHI) >> 27 the two
+data-dependent rotation counts of the row, n1 = n2 = 0 gives
+b'0 = a0 ⊕ b0 ⊕ c0 exactly (bit 0 of a sum is the XOR of the bits 0; k and d
+cancel). Measured with N = 2^36 per row:
+
+| Row j | corr | P(n1 = 0, n2 = 0) | mismatches when n1 = n2 = 0 | z of corr − P |
+|---|---|---|---|---|
+| 0 | +9.7336e-04 | 9.7647e-04 | 0 | −0.816 |
+| 1 | +9.7512e-04 | 9.7649e-04 | 0 | −0.359 |
+| 2 | +9.7789e-04 | 9.7654e-04 | 0 | +0.354 |
+| 3 | +9.7789e-04 | 9.7664e-04 | 0 | +0.328 |
+
+**Reading.** The deterministic case holds in all samples, and the remaining
+cases add no measurable correlation (|z| ≤ 0.816 < 3.023), so the R = 1 signal
+is the 2^-10 event of both rotations being 0. This does not establish a
+security margin.
+
+### 9.10 Inverse direction, inside-out zero-sum and middle-start rebound `v04_inv_rebound` (AJETTU, exploratory)
+
+Program `cryptanalysis/v04_inv_rebound/v04_inv_zerosum_rebound.c` (written
+2026-12-24, unchanged), committed with a reference-vector check and run script
+(commit `a89c975`) before a logged re-run; results
+`cryptanalysis/v04_inv_rebound/REPORT.md`; log `logs/rebound.txt` (not in git,
+sha256 `11238ec5…82b0`).
+
+**Errors and limitations (first).** Exploratory: not preregistered; the first
+numbers were in an untracked working note without a log, and are replaced by
+this re-run. The rebound counts depend on `OMP_NUM_THREADS` (per-thread
+seeding); the re-run uses 16 threads and is reproducible with them; the
+working note's 4R–7R rebound values were not reproduced with 8, 16 or 32
+threads. The inverse permutation is not used by the AEAD mode. Thresholds were
+not derived from one family-wise α.
+
+| Test | Result |
+|---|---|
+| Inverse SAC, 262,144 cells, \|z\| > 5.5 | R = 2: 110,195; R = 3: 16,378; R = 4 (N = 8,192): 0, max \|z\| 5.10 |
+| Inverse GF(2) rank, Pr = 1 relations | R = 3: 128 / 4 / 4 (single bit / MSB / LSB subsets); R = 4, 5: 0 |
+| Inside-out zero-sum, d = 16 | 3 + 2 rounds, T = 32: 36 input and 32 output bits balanced; 3 + 3 and 4 + 2: one side 0; 4 + 3: both 0 |
+| Middle-start rebound, N = 2^20 | forward side clean from Rf = 2 (max \|z\| ≤ 3.95); inverse side clean from Rb = 3 (max \|z\| ≤ 4.75) |
+
+**Reading.** The inverse direction closes these tests one round later than the
+forward direction (consistent with 9.7). A partial zero-sum property is
+measured on 5 rounds (3 + 2) of the keyless permutation, and not on 7 rounds
+(4 + 3). This does not establish a security margin.
