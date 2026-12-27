@@ -974,3 +974,46 @@ same 8 rotations. **Reading.** For these two trails the model holds term by
 term at the measured precision; the R = 3 total correlation is about −2^−20,
 consistent with 9.13. That f is constant on H is a sampled observation, not a
 proof. No security claim is made.
+
+### 9.15 Duplex linear-trail model for a nonce-misuse sealing attacker `v04_duplex_lin` (AJETTU, model estimate)
+
+Preregistration `cryptanalysis/v04_duplex_lin/PREREG.md` and code (commit
+`5419de0`, before the locked run); post-run fix `65c1a09`; results
+`cryptanalysis/v04_duplex_lin/REPORT.md`; logs `logs/` (not in git, sha256 in
+the report).
+
+**Errors and limitations (first).** The search never requested the step-1
+row 1/2 KNOWN_L words from the solver, so every log shows KNOWN_L = 0 (the
+trails and weights are not affected). The locked measurement therefore
+omitted the w·L term for D1 R=2 rate, D1 R=3 all and D1 R=4 all; those three
+results are invalid. After the fix `65c1a09` they were re-measured with the
+same rules, seeds and sample sizes. Kissat proof TIMEOUT for D1 R=6, D2 R=6
+and D2 R=7 (CaDiCaL UNSAT only); lower bounds only for D1 R=7, 8 and D2 R=8.
+A2 at the step-1 constant additions is exact only for bit-0 masks. Single
+trails, no hulls.
+
+Attacker: chosen rate, fixed unknown capacity; round 1 free, step-1 n1 lines
+free under A2; regime D1 with all 8 rate words free, regime D2 with Y0, Y1,
+Y4, Y5 fixed. Minimum model weight, output mask on any word (`all`):
+
+| R | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|
+| D1 | 0 | 0 | 12 | 36 | 64 | ≥ 81 | ≥ 77 |
+| D2 | 0 | 0 | 10 | 25 | 50 | 75 | ≥ 78 |
+| 9.11 at R − 1 | 0 | 5 | 20 | 46 | 72 | ≥ 84 | ≥ 73 |
+
+With the output mask on one side only, the minima are higher: D1 rate / cap
+16 / 16 (R = 3), 39 / 39 (R = 4), 62 / 62 (R = 5); D2 5 / 5, 29 / 27, 56 / 56.
+
+GPU measurement (4 constant sets each, |z| ≥ 4 detected, |log2|corr| + W| ≤ 1
+consistent): all 7 regime-2 trails (R = 2, 3, 4; W = 0, 5, 10) and the
+regime-1 trails D1 R=2 all / cap and D1 R=3 all (W = 0, corr ±1) are
+consistent at all four sets. D1 R=4 all (W = 12) is detected at log2|corr|
+−14.28 to −14.03, not consistent. D1 R=2 rate (W = 0, full-word masks at the
+step-1 constant additions) is not detected. Null controls: max |z| 1.820.
+
+**Reading.** In this nonce-misuse model the free first round lowers the
+model minimum below the 9.11 value at R − 1 for R = 3 .. 6; the lowest
+weights need output masks on rate and capacity together. Model estimates and
+single-trail measurements; they do not establish a security margin. No
+security claim is made.

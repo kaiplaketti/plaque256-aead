@@ -28,6 +28,14 @@ tooling only, not changes to the permutation. Not a security certification.
 - `v04_lin_decomp` (CRYPTANALYSIS.md 9.14): decomposition of the 9.11 R = 2, 3
   trail correlations by rotation events: P(H) = 32^−k, E[f | H] = −1 and
   rest ≈ 0 at the measured precision; model hull of the R = 4 trail: 13 trails.
+- `v04_duplex_lin` (CRYPTANALYSIS.md 9.15, phase A1): nonce-misuse sealing
+  model (free round 1, free step-1 n1 lines under A2). Model minimum, output
+  on any word, R = 2–6: D1 0, 0, 12, 36, 64; D2 0, 0, 10, 25, 50; lower
+  bounds at R = 7, 8 (D2 R = 7: 75). One-sided (rate or capacity) minima are
+  higher. Measured: 7 / 7 regime-2 trails and the regime-1 weight-0 bit-0
+  trails consistent; D1 R=4 detected at about 2^−14 (model 2^−12); one
+  full-word A2 trail not detected. KNOWN_L logging error fixed after the run
+  (`65c1a09`), three trails re-measured.
 
 ## Open
 
@@ -37,15 +45,9 @@ any A1 result (reasons there and in `cryptanalysis/v04_duplex_lin/PREREG.md`
 1). Rate value control exists only in nonce-misuse sealing and in opening
 (verification oracle); not in nonce-respecting sealing.
 
-1. A1 (9.15, `cryptanalysis/v04_duplex_lin/`, preregistered): nonce-misuse
-   sealing, fixed unknown capacity, chosen rate. Round 1 is free (rows 0–1
-   are bijections of the chosen rate, rows 2–3 give constants); in round 2
-   the n1 line a' = a + L costs 0 in every row (L constant in rows 0, 3,
-   attacker-computed in rows 1, 2; assumption A2); regime 2 fixes Y0, Y1,
-   Y4, Y5 (2^128 inputs) so that round-2 rows 1, 2 are constant. Output mask
-   unrestricted (primary) and rate / capacity only (secondary); R = 2..8;
-   trails of model weight ≤ 14 measured on GPU with fixed random capacity
-   constants. Opening moves to A2.
+1. A1 (9.15): done, see above. Follow-ups for C: exact step-1 constant
+   additions (the D1 R=2 rate trail needs A2 on full words; D1 R=4 measured
+   about 2 below its model weight).
 2. A2 (9.16): bit-level differential model of 9.6 for nonce-misuse sealing
    and for opening with fresh nonces (forgery), with the tag-XOR
    observation (tag1 ⊕ tag2 = capacity output difference).
