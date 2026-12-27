@@ -856,6 +856,7 @@
         <h2>Key v0.4.0 Design Choices</h2>
         <ul style="padding-left:18px; color:var(--text); font-size:14px; display:grid; gap:8px;">
           <li><strong>Table-free:</strong> no lookup tables in RAM or Flash; state updates use only 32-bit register arithmetic and rotations.</li>
+          <li><strong>Side-channel scope:</strong> no table lookups; branches in the assembly <code>map119</code> depend only on the public round count; identical Unicorn PC/address traces on M0/M4 (CRYPTANALYSIS 9.4); on-device timing tests pending; no protection against power/EM analysis (not masked).</li>
           <li><strong>32-bit ARX + data-selected rotations:</strong> addition mod 2<sup>32</sup>, XOR, <code>REV32</code> byte reversal, and rotation indices derived from 8 de Bruijn constants and <code>phi = 0x9e3779b9</code>.</li>
           <li><strong><code>V04_Y2</code> row update:</strong> replaces v0.3.0's linear <code>a</code> and <code>c</code> updates with nonlinear additions and <code>REV32(b)</code> coupling.</li>
           <li><strong><code>g2_best</code> word routing:</strong> two 8-cycles exchange the rate and capacity halves across 4 rounds.</li>
@@ -1201,6 +1202,9 @@ T[4]=<span class="num">0x98f95da0</span>  T[5]=<span class="num">0x72df5310</spa
           <button class="btn btn-rose" id="btnTamperAead">Test 1-bit Forgery</button>
         </div>
         <div class="code-box" id="aeadOutput" style="font-size:12px;"></div>
+        <p style="font-size:12.5px; color:var(--muted); margin-top:10px;">
+          This browser demo is for illustration only. It is not constant-time (JavaScript engines give no timing guarantees) and must not be used with real keys.
+        </p>
       </div>
     </div>
   </section>
