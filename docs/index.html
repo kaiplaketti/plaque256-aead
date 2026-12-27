@@ -1286,7 +1286,7 @@ T[4]=<span class="num">0x98f95da0</span>  T[5]=<span class="num">0x72df5310</spa
   <!-- ==================== SLIDE 7: CRYPTANALYSIS ==================== -->
   <section class="slide" id="cryptanalysis">
     <div class="slide-header">
-      <div class="eyebrow">07 / Reduced-Round Cryptanalysis (through Section 9.14)</div>
+      <div class="eyebrow">07 / Reduced-Round Cryptanalysis (through Section 9.15)</div>
       <h1>Cryptanalysis Status for PLAQUE-256 v0.4.0 (V04_Y2)</h1>
       <p class="lead">
         Pre-registered experiments on the locked <code>V04_Y2</code> permutation are logged with commands, limits, and raw outputs in <a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/CRYPTANALYSIS.md" target="_blank" rel="noopener">CRYPTANALYSIS.md</a>. Trail weights are model estimates, not proven security bounds.
@@ -1323,11 +1323,12 @@ T[4]=<span class="num">0x98f95da0</span>  T[5]=<span class="num">0x72df5310</spa
 
     <div class="grid-2">
       <div class="card">
-        <h2>Key Takeaways (Sections 9.5–9.14)</h2>
+        <h2>Key Takeaways (Sections 9.5–9.15)</h2>
         <ul style="padding-left:18px; font-size:13.5px; color:var(--text); display:grid; gap:8px;">
           <li><strong>Impossible differentials (9.5–9.6):</strong> 180 word-level pairs at R=5 on the bare permutation, 0 at R=6–8, and 0 at the AEAD interface; MSB fixed-rotation trails give 0 / 2<sup>24</sup> hits due to odd <code>phi</code>.</li>
           <li><strong>Statistical &amp; GPU tests (9.7–9.10, 9.12):</strong> forward PractRand passes at R=4 (256 GiB), R=5 (128 GiB), and 8-round AEAD (64 GiB); GPU multi-bit LIN (R=4–6) and DL (R=4–5) find 0 hits; inverse P<sup>−1</sup> fails PractRand at R=4 (12/12 variants, intra-block effect) and passes at R=5–6 (64 GiB).</li>
           <li><strong>SAT linear trail model &amp; calibration (9.11, 9.13–9.14):</strong> model minima under assumptions A1/A2 are R=1: 0, R=2: 5, R=3: 20, R=4: 46, R=5: 72, R=6: ≥84, R=7: ≥73, R=8: ≥63 (solver bounds); 9.14 validates the rotation-hit factor P(H)/32<sup>−k</sup> ≈ 1.000 and conditional sign E[f|H] = −1 on R=2–3.</li>
+          <li><strong>Duplex nonce-misuse linear model (9.15):</strong> with a chosen rate, fixed capacity and a free first round, model minima (output on any word) at R=4 / 5 / 6 are 12 / 36 / 64 with all rate words free and 10 / 25 / 50 with four rate words fixed; R=8 gives lower bounds ≥77 / ≥78. Rate-only or capacity-only minima are higher (R=4: 39 and 27–29). GPU checks: all 7 measured fixed-word trails match the model; one R=4 trail measures about 2<sup>−14</sup> against its model 2<sup>−12</sup>.</li>
         </ul>
       </div>
 
@@ -1337,8 +1338,8 @@ T[4]=<span class="num">0x98f95da0</span>  T[5]=<span class="num">0x72df5310</spa
           To avoid duplicating fast-moving experiment tables, detailed per-section tables, pre-registrations, and raw logs live directly in the repository:
         </p>
         <ul style="padding-left:18px; font-size:13.5px; display:grid; gap:8px;">
-          <li><a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/CRYPTANALYSIS.md" target="_blank" rel="noopener">CRYPTANALYSIS.md</a> — complete experiment record (sections 1–9.14).</li>
-          <li><a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/ROADMAP_v0.4.md" target="_blank" rel="noopener">ROADMAP_v0.4.md</a> — active v0.4.0 work (duplex nonce-misuse linear &amp; differential models, committing analysis, exact signed correlations).</li>
+          <li><a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/CRYPTANALYSIS.md" target="_blank" rel="noopener">CRYPTANALYSIS.md</a> — complete experiment record (sections 1–9.15).</li>
+          <li><a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/ROADMAP_v0.4.md" target="_blank" rel="noopener">ROADMAP_v0.4.md</a> — active v0.4.0 work (duplex differential model and forgery, committing analysis, exact constant additions and signed correlations).</li>
           <li><a href="https://eprint.iacr.org/2026/3621" target="_blank" rel="noopener">IACR ePrint 2026/3621</a> — specification and baseline analysis tagged at <code>v0.4.0</code>.</li>
         </ul>
         <div class="note-box">
@@ -1354,7 +1355,7 @@ T[4]=<span class="num">0x98f95da0</span>  T[5]=<span class="num">0x72df5310</spa
     <button class="btn" id="btnPrev">← Previous</button>
     <div class="footer-mid">
       <div id="slideCounter">Slide 1 / 7 · Arrow keys ← / → switch slides</div>
-      <div class="footer-ver">v0.4.0 · verified against 2,178 KAT vectors · CRYPTANALYSIS through 9.14</div>
+      <div class="footer-ver">v0.4.0 · verified against 2,178 KAT vectors · CRYPTANALYSIS through 9.15</div>
     </div>
     <button class="btn btn-primary" id="btnNext">Next →</button>
   </div>
