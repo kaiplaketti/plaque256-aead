@@ -944,3 +944,33 @@ control 2^−4.9998; null control z −0.44).
 the point estimate is 0.77 · 2^−20 and the interval contains −2^−20; no
 correlation much larger than 2^−20 (hull gain) is seen for this mask pair.
 No security claim is made.
+
+### 9.14 Decomposition of the 9.11 trail correlations by rotation events `v04_lin_decomp` (AJETTU)
+
+Preregistration `cryptanalysis/v04_lin_decomp/PREREG.md` and code (commit
+`fd22b35`, before the locked run); post-run report fix `5beaf12`; results
+`cryptanalysis/v04_lin_decomp/REPORT.md`; logs `logs/` (not in git, sha256 in
+the report).
+
+**Errors and limitations (first).** The R = 2 forced job crashed in its report
+step after logging its counters (division by zero); fixed in `5beaf12`, re-run
+with identical counters. The combination of halves and the "rest within E0"
+line were coded after the run. Two trails only (9.11 R = 2, R = 3); the R = 4
+trail only in the model hull enumeration (within A1, A2, no signs).
+
+For a trail with active rotation events E0 … E(k−1) and H = all of them:
+corr = P(H) · E[f | H] + rest. Model: P(H) = 32^−k, E[f | H] = ±1, rest ≈ 0.
+
+| Quantity | R = 2 (N = 2^40) | R = 3 (N = 2^43) |
+|---|---|---|
+| Model hull (9.11 masks) | 1 trail to weight 13 | 1 trail to weight 26 |
+| P(H) / 32^−k | 1.00000 (z +0.46) | 1.00033 (z +0.97) |
+| E[f \| H] | −1, no exception in 3.4e10 samples | −1, no exception in 8.4e6 (+1.3e8 forced) samples |
+| rest | z +0.67 | z +0.99 |
+| Forced n1 = 0 vs unforced, E[f \| E0] | identical | z_diff −0.41; forced −3.105e-05 vs model −3.052e-05 |
+
+R = 4 (model): 13 trails of weight 46–50 with the 9.11 masks, all through the
+same 8 rotations. **Reading.** For these two trails the model holds term by
+term at the measured precision; the R = 3 total correlation is about −2^−20,
+consistent with 9.13. That f is constant on H is a sampled observation, not a
+proof. No security claim is made.
