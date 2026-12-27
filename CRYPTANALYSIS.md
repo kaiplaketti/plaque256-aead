@@ -19,7 +19,7 @@ software. See the status notice in [README.md](README.md).
 ## 1. Scope and test setup
 
 The standalone C harnesses in `cryptanalysis/` test the exact 512-bit
-`map119` round function and routing defined in [SPEC.md, section 2](SPEC.md#2-the-512-bit-map119-permutation).
+`map119` round function and routing defined in [SPEC.md, section 2](SPEC.md#2-the-512-bit-v2_c-countdown-permutation).
 Both programs use fixed SplitMix64 seeds, 16-byte aligned 32-bit words and
 OpenMP for parallel execution. No external cryptographic libraries or
 temporary file paths are required.

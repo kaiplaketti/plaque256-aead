@@ -1,4 +1,8 @@
-"""Check published RP2040 tables against the recorded CSVs."""
+"""Check published RP2040 tables against the recorded CSVs.
+
+The README tables moved to benchmarks/BENCHMARKS.md; SPEC.md and the v0.2.0
+paper are checked as before. The v0.4.0 table is checked against
+benchmarks/rp2040_v040.csv (the v0.3.0 table is not checked)."""
 
 import csv
 from pathlib import Path
@@ -55,14 +59,20 @@ def tables():
         )
 
 
-def board_rows():
+BOARDS = {  # release: (build, packet image bytes, peak stack bytes)
+    "v020": (("Compact", 3932, 160), ("Fast", 6524, 168)),
+    "v040": (("Compact", 3884, 168), ("Fast", 6404, 168)),
+}
+
+
+def board_rows(release="v020"):
     """Validate all 96 physical measurements before combining identical timings."""
-    with (ROOT / "benchmarks/rp2040_v020.csv").open(newline="", encoding="ascii") as f:
+    with (ROOT / f"benchmarks/rp2040_{release}.csv").open(newline="", encoding="ascii") as f:
         rows = list(csv.DictReader(f))
     if len(rows) != 96:
         raise ValueError("Expected 96 RP2040 records")
     index = {(r["variant"], r["profile"], r["func"], int(r["bytes"])): r for r in rows}
-    for build, code, peak in (("Compact", 3932, 160), ("Fast", 6524, 168)):
+    for build, code, peak in BOARDS[release]:
         for profile in ("normal", "extra_safe"):
             for n in (0, *SIZES):
                 for method in ("open", "work", "private"):
@@ -91,8 +101,8 @@ def board_rows():
                            f"{total-code:,}", f"{total:,}")
 
 
-def board_markdown():
-    for build, profile, n, method, cold, avg, warm, rate, stack, work, xip, ram in board_rows():
+def board_markdown(release="v020"):
+    for build, profile, n, method, cold, avg, warm, rate, stack, work, xip, ram in board_rows(release):
         yield line(build, profile, n, method, cold, avg, warm, rate, stack, work, xip, ram)
 
 
@@ -103,13 +113,13 @@ def board_tex():
 
 if __name__ == "__main__":
     expected = list(tables())
-    for name in ("README.md", "SPEC.md"):
+    for name in ("benchmarks/BENCHMARKS.md", "SPEC.md"):
         lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
         for row in expected:
             if lines.count(row) != 1:
                 raise ValueError(f"{name} expected exactly one row: {row}")
         print(f"{name}: 157/158 RP2040 tables match both CSVs")
-    for name, fmt in (("README.md", board_markdown), ("paper/plaque256_v0.2.0.tex", board_tex)):
+    for name, fmt in (("benchmarks/BENCHMARKS.md", board_markdown), ("paper/plaque256_v0.2.0.tex", board_tex)):
         lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
         start = next(i for i, x in enumerate(lines) if "BEGIN RP2040 V020" in x)
         end = next(i for i, x in enumerate(lines) if "END RP2040 V020" in x)
@@ -117,6 +127,13 @@ if __name__ == "__main__":
         if actual != list(fmt()):
             raise ValueError(f"{name}: v0.2.0 table mismatch")
         print(f"{name}: 96 RP2040 records verified")
+    lines = (ROOT / "benchmarks/BENCHMARKS.md").read_text(encoding="utf-8").splitlines()
+    start = next(i for i, x in enumerate(lines) if "BEGIN RP2040 V040" in x)
+    end = next(i for i, x in enumerate(lines) if "END RP2040 V040" in x)
+    actual = [x for x in lines[start:end] if x.startswith(("| Compact |", "| Fast |"))]
+    if actual != list(board_markdown("v040")):
+        raise ValueError("benchmarks/BENCHMARKS.md: v0.4.0 table mismatch")
+    print("benchmarks/BENCHMARKS.md: 96 v0.4.0 RP2040 records verified (48 table rows)")
 
 def check_sweep():
     base = load(168, ("implementation", "operation"), 103)
@@ -125,7 +142,7 @@ def check_sweep():
         rows = list(csv.DictReader(f))
     log = " ".join((folder / "rp2040_169.txt").read_text().split())
     tex = (ROOT / "paper/plaque256_v0.2.0.tex").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "benchmarks/BENCHMARKS.md").read_text(encoding="utf-8")
     data = {}
     shared = 0
     for row in rows:

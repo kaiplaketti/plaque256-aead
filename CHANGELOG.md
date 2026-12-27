@@ -28,7 +28,7 @@ interoperate with v0.3.0 or earlier. The C API and ABI are unchanged.
   checks PASS; made with the new `benchmarks/pico_csv.py`. Warm XIP
   `open_private` at 1,024 B normal: Compact 61,283 cycles (v0.3.0: 52,498),
   Fast 52,452 (39,607). See
-  [README](README.md#physical-pico-measurements--v040).
+  [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md#physical-pico-measurements--v040).
 - `examples/pico/build_image.py` recognises the four measured v0.4.0
   packet images (GOLDEN per build and profile).
 - `tests/test_pico.py` expects the v0.4.0 banner and stops at the serial
@@ -74,7 +74,7 @@ the same profile at both ends.
 - [benchmarks/rp2040_v030.csv](benchmarks/rp2040_v030.csv): 96 Raspberry
   Pi Pico records (Compact and Fast, normal and extra_safe), all VERIFY,
   goals and RESULT checks PASS. See
-  [README](README.md#physical-pico-measurements--v030).
+  [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md#physical-pico-measurements--v030).
 - `tests/test_pico.py` expects the v0.3.0 firmware banner.
 - SUPERCOP wrappers `plaque256v30normal` and `plaque256v30extrasafe`
   replace the v0.2.0 `plaque256v20*` wrappers: `CRYPTO_ABYTES 32` and
@@ -93,5 +93,5 @@ the same profile at both ends.
 - Added explicit profile initialization, 2,178 known-answer vectors and
   20 additional Python cases.
 - Added Cortex-M0 Compact and Fast builds, Cortex-M4 and RV32 backends.
-  [Performance estimates](README.md#cortex-m0-estimates) use emulated
+  [Performance estimates](benchmarks/BENCHMARKS.md#cortex-m0-estimates) use emulated
   instruction traces. The archived Pico results and paper cover v0.1.0.
