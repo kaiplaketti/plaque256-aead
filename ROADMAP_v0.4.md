@@ -32,15 +32,23 @@ tooling only, not changes to the permutation. Not a security certification.
 ## Open
 
 Plan agreed on 2026-12-27 (`PLAQUE256_v04_jatkosuunnitelma_v2.md`, outside
-the repository). Attacker model for A1/A2: rate value control only in
-nonce-misuse sealing and in opening (verification oracle); not in
-nonce-respecting sealing.
+the repository); A1 attacker model revised the same day in version 3, before
+any A1 result (reasons there and in `cryptanalysis/v04_duplex_lin/PREREG.md`
+1). Rate value control exists only in nonce-misuse sealing and in opening
+(verification oracle); not in nonce-respecting sealing.
 
-1. A1 (9.15): duplex linear trail model: the 6 first-round rotations of rows
-   0–1 and the 2 second-round n1 of rows 1–2 cost 0; R = 1..8; trails
-   measured with the forced/conditional sampler of 9.14.
-2. A2 (9.16): the same for the bit-level differential model of 9.6, with the
-   tag-XOR observation (tag1 ⊕ tag2 = capacity output difference).
+1. A1 (9.15, `cryptanalysis/v04_duplex_lin/`, preregistered): nonce-misuse
+   sealing, fixed unknown capacity, chosen rate. Round 1 is free (rows 0–1
+   are bijections of the chosen rate, rows 2–3 give constants); in round 2
+   the n1 line a' = a + L costs 0 in every row (L constant in rows 0, 3,
+   attacker-computed in rows 1, 2; assumption A2); regime 2 fixes Y0, Y1,
+   Y4, Y5 (2^128 inputs) so that round-2 rows 1, 2 are constant. Output mask
+   unrestricted (primary) and rate / capacity only (secondary); R = 2..8;
+   trails of model weight ≤ 14 measured on GPU with fixed random capacity
+   constants. Opening moves to A2.
+2. A2 (9.16): bit-level differential model of 9.6 for nonce-misuse sealing
+   and for opening with fresh nonces (forgery), with the tag-XOR
+   observation (tag1 ⊕ tag2 = capacity output difference).
 3. D: committing bounds (CMT-1 / CMT-4) against ePrint 2026/1160, by hand.
 4. C: exact constant additions (drop A2) and signed hulls; R = 4 trail
    measured by middle-start forced sampling (model E[f | H] ≈ 2^−6); proof
