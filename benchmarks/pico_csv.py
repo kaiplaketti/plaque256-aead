@@ -1,4 +1,4 @@
-"""Turn Pico serial logs into the RP2040 CSV and README tables (SPDX-License-Identifier: MIT).
+"""Turn Pico serial logs into the RP2040 CSV and the benchmarks/BENCHMARKS.md tables (SPDX-License-Identifier: MIT).
 
   python3 -B benchmarks/pico_csv.py LOGDIR OUT.csv [OLD.csv]
 
@@ -6,7 +6,7 @@ LOGDIR holds compact_normal.txt, compact_extra_safe.txt, fast_normal.txt and
 fast_extra_safe.txt from cryptanalysis/v04_m0/pico_measure.sh. Each image
 contributes its first complete run: six VERIFY PASS lines, goals PASS and
 '160 RESULT -> PASS'. The CSV has the columns of benchmarks/rp2040_v030.csv.
-Markdown for README.md goes to stdout; OLD.csv (optional) adds a warm XIP
+Markdown for benchmarks/BENCHMARKS.md goes to stdout; OLD.csv (optional) adds a warm XIP
 open_private comparison against an earlier release.
 """
 import csv

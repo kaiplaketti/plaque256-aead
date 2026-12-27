@@ -308,7 +308,7 @@ use the same packet format. Their exposed functions and buffer policies differ.
 ## Appendix B. Archived v0.1.0 release record
 
 The following record describes commit `6fa17c1` before the overlap checks.
-See [the buffer validation update](README.md#buffer-validation-update) for
+See [the buffer validation update](benchmarks/BENCHMARKS.md#buffer-validation-update) for
 the revised build sizes. The
 historical board tables in Appendix A are unchanged. The emulator checks
 instructions and stack watermarks, not clock cycles; physical board cycles

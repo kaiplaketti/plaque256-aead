@@ -1,4 +1,7 @@
-"""Check published RP2040 tables against the recorded CSVs."""
+"""Check published RP2040 tables against the recorded CSVs.
+
+The README tables moved to benchmarks/BENCHMARKS.md; SPEC.md and the v0.2.0
+paper are checked as before."""
 
 import csv
 from pathlib import Path
@@ -103,13 +106,13 @@ def board_tex():
 
 if __name__ == "__main__":
     expected = list(tables())
-    for name in ("README.md", "SPEC.md"):
+    for name in ("benchmarks/BENCHMARKS.md", "SPEC.md"):
         lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
         for row in expected:
             if lines.count(row) != 1:
                 raise ValueError(f"{name} expected exactly one row: {row}")
         print(f"{name}: 157/158 RP2040 tables match both CSVs")
-    for name, fmt in (("README.md", board_markdown), ("paper/plaque256_v0.2.0.tex", board_tex)):
+    for name, fmt in (("benchmarks/BENCHMARKS.md", board_markdown), ("paper/plaque256_v0.2.0.tex", board_tex)):
         lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
         start = next(i for i, x in enumerate(lines) if "BEGIN RP2040 V020" in x)
         end = next(i for i, x in enumerate(lines) if "END RP2040 V020" in x)
@@ -125,7 +128,7 @@ def check_sweep():
         rows = list(csv.DictReader(f))
     log = " ".join((folder / "rp2040_169.txt").read_text().split())
     tex = (ROOT / "paper/plaque256_v0.2.0.tex").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "benchmarks/BENCHMARKS.md").read_text(encoding="utf-8")
     data = {}
     shared = 0
     for row in rows:
