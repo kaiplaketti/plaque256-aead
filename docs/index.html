@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLAQUE-256 v0.4.0 — Interactive Technical Walkthrough</title>
+<style>
+  :root {
+    --bg: #080d18;
+    --bg-elev: #0f172a;
+    --card: #131d33;
+    --card-hi: #1a2744;
+    --border: rgba(148, 163, 184, 0.16);
+    --border-hi: rgba(56, 189, 248, 0.45);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --cyan: #38bdf8;
+    --cyan-bg: rgba(56, 189, 248, 0.12);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.13);
+    --emerald: #10b981;
+    --emerald-bg: rgba(16, 185, 129, 0.13);
+    --violet: #a78bfa;
+    --violet-bg: rgba(167, 139, 250, 0.14);
+    --rose: #f43f5e;
+    --rose-bg: rgba(244, 63, 94, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius: 14px;
+    --radius-sm: 9px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.55;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.08), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(167, 139, 250, 0.07), transparent 45%),
+      linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(8, 13, 24, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 14px;
+    color: #fff;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+  }
+
+  .brand-title {
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.02em;
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .ext-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .kat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 12px;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    background: var(--emerald-bg);
+    color: #6ee7b7;
+  }
+
+  .kat-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+
+  .nav-tabs {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 20px 10px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .nav-tab {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 13px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .nav-tab:hover {
+    color: var(--text);
+    background: rgba(148, 163, 184, 0.08);
+  }
+
+  .nav-tab.active {
+    color: #fff;
+    background: var(--cyan-bg);
+    border-color: var(--border-hi);
+  }
+
+  .nav-tab .num {
+    font-family: var(--mono);
+    font-size: 11px;
+    opacity: 0.75;
+  }
+
+  .progress-track {
+    height: 2px;
+    background: rgba(148, 163, 184, 0.1);
+    width: 100%;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    width: 14.28%;
+    transition: width 0.25s ease;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 26px 20px 96px;
+  }
+
+  .slide {
+    display: none;
+    animation: slideFade 0.28s ease;
+  }
+
+  .slide.active { display: block; }
+
+  @keyframes slideFade {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .slide-header { margin-bottom: 22px; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--cyan);
+    margin-bottom: 6px;
+  }
+
+  h1 {
+    font-size: clamp(24px, 3.2vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+
+  .lead {
+    color: var(--muted);
+    font-size: 15px;
+    max-width: 880px;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .grid-asym { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: start; }
+
+  @media (max-width: 980px) {
+    .grid-2, .grid-3, .grid-4, .grid-asym { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    min-width: 0;
+  }
+
+  @media (max-width: 640px) {
+    .card { padding: 14px; overflow-x: auto; }
+  }
+
+  .card h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--cyan);
+    margin: 14px 0 6px;
+  }
+
+  .stat-card {
+    background: linear-gradient(180deg, rgba(19, 29, 51, 0.95), rgba(15, 23, 42, 0.95));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-family: var(--mono);
+  }
+
+  .stat-value {
+    font-size: 26px;
+    font-weight: 800;
+    font-family: var(--mono);
+    margin: 4px 0 2px;
+    color: #fff;
+  }
+
+  .stat-desc {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .pill-cyan { background: var(--cyan-bg); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .pill-amber { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+  .pill-emerald { background: var(--emerald-bg); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+  .pill-violet { background: var(--violet-bg); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); }
+  .pill-rose { background: var(--rose-bg); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35); }
+
+  .code-box {
+    background: #070b14;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 13px 15px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    overflow-x: auto;
+    color: #cbd5e1;
+    white-space: pre;
+  }
+
+  .code-box .kw { color: var(--violet); }
+  .code-box .fn { color: var(--cyan); }
+  .code-box .num { color: var(--amber); }
+  .code-box .cm { color: var(--dim); }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .btn {
+    background: var(--card-hi);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.14);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #fff;
+  }
+
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+
+  .btn-active {
+    background: var(--cyan-bg);
+    border-color: var(--cyan);
+    color: #fff;
+  }
+
+  .btn-rose {
+    background: var(--rose-bg);
+    border-color: rgba(244, 63, 94, 0.45);
+    color: #fecdd3;
+  }
+
+  .state-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 640px) {
+    .state-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .word-cell {
+    background: #0a1020;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 11px;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .word-cell:hover {
+    transform: translateY(-2px);
+    border-color: var(--cyan);
+  }
+
+  .word-cell.selected {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+  }
+
+  .word-cell.dimmed { opacity: 0.42; }
+
+  .word-cell.rate { border-left: 3px solid var(--cyan); }
+  .word-cell.cap { border-left: 3px solid var(--amber); }
+  .word-cell.nonce { border-left: 3px solid var(--emerald); }
+  .word-cell.domain { border-left: 3px solid var(--violet); }
+  .word-cell.zero { border-left: 3px solid var(--dim); }
+
+  .word-cell.cycle-a { box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55); }
+  .word-cell.cycle-b { box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.55); }
+
+  .word-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .word-hex {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.03em;
+  }
+
+  .word-sub {
+    font-size: 11px;
+    color: var(--dim);
+    margin-top: 3px;
+    font-family: var(--mono);
+  }
+
+  .arena-wrap {
+    position: relative;
+    background: #070c17;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+
+  .matrix-stage { position: relative; }
+
+  .routing-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .rot-row-badges {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  @media (max-width: 820px) {
+    .rot-row-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .rot-badge {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .rot-badge strong { color: var(--violet); }
+
+  .diff-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14);
+    margin-top: 6px;
+    overflow: hidden;
+  }
+
+  .diff-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--amber), var(--rose));
+    transition: width 0.25s ease;
+  }
+
+  .bit-dots {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 2px;
+    margin-top: 6px;
+  }
+
+  .bit-dot {
+    height: 4px;
+    border-radius: 1px;
+    background: rgba(148, 163, 184, 0.18);
+  }
+
+  .bit-dot.flip {
+    background: var(--rose);
+    box-shadow: 0 0 4px rgba(244, 63, 94, 0.7);
+  }
+
+  .pipe-steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  @media (max-width: 900px) {
+    .pipe-steps { grid-template-columns: 1fr; }
+  }
+
+  .pipe-step {
+    background: #0b1222;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .pipe-step:hover, .pipe-step.active {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  .pipe-step .step-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    margin-bottom: 4px;
+  }
+
+  .pipe-step .step-name {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+
+  .pipe-step .step-info {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 115px 1fr;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .field-row label {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  input[type="text"], textarea, select {
+    width: 100%;
+    background: #070b14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+
+  input[type="text"]:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--cyan);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    background: rgba(15, 23, 42, 0.7);
+  }
+
+  td.mono { font-family: var(--mono); font-size: 12.5px; }
+
+  .bar-row { margin-bottom: 12px; }
+
+  .bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    margin-bottom: 4px;
+    gap: 8px;
+  }
+
+  .bar-meta span:last-child {
+    font-family: var(--mono);
+    color: var(--cyan);
+    white-space: nowrap;
+  }
+
+  .bar-bg {
+    height: 11px;
+    background: rgba(148, 163, 184, 0.12);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fg {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.5s ease;
+  }
+
+  .round-meter {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 6px;
+    margin: 14px 0;
+  }
+
+  @media (max-width: 820px) {
+    .round-meter { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+
+  .rm-cell {
+    border-radius: 8px;
+    padding: 9px 4px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+  }
+
+  .rm-weak { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+  .rm-border { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+  .rm-clean { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+  .rm-untested { background: rgba(148, 163, 184, 0.10); border-color: rgba(148, 163, 184, 0.35); color: #94a3b8; }
+  .rm-profile { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #fff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.25); }
+
+  footer.slide-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    background: rgba(8, 13, 24, 0.94);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    padding: 9px 20px;
+  }
+
+  .footer-inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .footer-mid {
+    text-align: center;
+    font-size: 12px;
+    color: var(--dim);
+    font-family: var(--mono);
+  }
+
+  .footer-ver {
+    font-size: 11px;
+    color: var(--dim);
+    opacity: 0.85;
+  }
+
+  .note-box {
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    font-size: 13px;
+    color: #fde68a;
+    margin-top: 14px;
+  }
+
+  .info-box {
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    font-size: 13px;
+    color: #bae6fd;
+    margin-top: 12px;
+  }
+
+  .mt-12 { margin-top: 12px; }
+  .mt-16 { margin-top: 16px; }
+  .mb-12 { margin-bottom: 12px; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-logo">P256</div>
+      <div>
+        <div class="brand-title">PLAQUE-256 v0.4.0 — Interactive Walkthrough</div>
+        <div class="brand-sub">PLAKETTI-256 · V04_Y2 · g2_best · Experimental AEAD</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="ext-links">
+        <a href="https://github.com/kaiplaketti/plaque256-aead" target="_blank" rel="noopener">GitHub</a>
+        <span>·</span>
+        <a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/SPEC.md" target="_blank" rel="noopener">SPEC.md</a>
+        <span>·</span>
+        <a href="https://eprint.iacr.org/2026/3621" target="_blank" rel="noopener">ePrint 2026/3621</a>
+      </div>
+      <div class="kat-badge" id="katStatus">
+        <span class="kat-dot"></span>
+        <span>Checking SPEC KATs...</span>
+      </div>
+    </div>
+  </div>
+  <nav class="nav-tabs" id="navTabs" aria-label="Walkthrough sections">
+    <button class="nav-tab active" data-slide="0"><span class="num">01</span>Overview</button>
+    <button class="nav-tab" data-slide="1"><span class="num">02</span>Keys &amp; 512-bit State</button>
+    <button class="nav-tab" data-slide="2"><span class="num">03</span>V04_Y2 &amp; Rotations</button>
+    <button class="nav-tab" data-slide="3"><span class="num">04</span>Live Animation &amp; Routing</button>
+    <button class="nav-tab" data-slide="4"><span class="num">05</span>Duplex AEAD Playground</button>
+    <button class="nav-tab" data-slide="5"><span class="num">06</span>Hardware Benchmarks</button>
+    <button class="nav-tab" data-slide="6"><span class="num">07</span>Cryptanalysis</button>
+  </nav>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+</header>
+
+<main>
+  <!-- ==================== SLIDE 1: OVERVIEW ==================== -->
+  <section class="slide active" id="overview">
+    <div class="slide-header">
+      <div class="eyebrow">01 / Architecture at a Glance</div>
+      <h1>PLAQUE-256 v0.4.0 (PLAKETTI-256)</h1>
+      <p class="lead">
+        A table-free 512-bit duplex AEAD built around an ADD/XOR permutation with data-selected rotations, targeting resource-constrained 32-bit microcontrollers (ARM Cortex-M0/M0+, Cortex-M4, and RISC-V RV32 / ESP32-C3).
+      </p>
+    </div>
+
+    <div class="grid-4">
+      <div class="stat-card">
+        <div class="stat-label">Key (K)</div>
+        <div class="stat-value" style="color:var(--amber)">256 bit</div>
+        <div class="stat-desc">32 bytes · loaded into capacity and bound at init, finalization, and tag</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Nonce (N)</div>
+        <div class="stat-value" style="color:var(--emerald)">96 bit</div>
+        <div class="stat-desc">12 bytes · public, must be unique per encryption under the same key</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Detached Tag</div>
+        <div class="stat-value" style="color:var(--cyan)">256 bit</div>
+        <div class="stat-desc">32 bytes · authentication tag computed as S[32:64] ⊕ K[0:32]</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Internal State (S)</div>
+        <div class="stat-value" style="color:var(--violet)">512 bit</div>
+        <div class="stat-desc">16 × 32-bit words · 256-bit rate + 256-bit capacity</div>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-16">
+      <div class="card">
+        <h2>Two Profiles — One C API</h2>
+        <table>
+          <thead>
+            <tr><th>Profile</th><th>Rounds</th><th>Domain Literal</th><th>Role</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="pill pill-cyan">normal</span></td>
+              <td class="mono">R = 8 (r = 7…0)</td>
+              <td class="mono">PLQ4-n08</td>
+              <td>Default profile for microcontroller throughput</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-violet">extra_safe</span></td>
+              <td class="mono">R = 12 (r = 11…0)</td>
+              <td class="mono">PLQ4-x12</td>
+              <td>+50% rounds with the same API and 48 B context</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="info-box">
+          <strong>Generic duplex size (ideal permutation only):</strong> a 256-bit capacity gives a generic inner-state collision bound of about 2<sup>128</sup> permutation calls, paired with a 256-bit key. This is a generic mode size, not a security proof for PLAQUE-256.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Key v0.4.0 Design Choices</h2>
+        <ul style="padding-left:18px; color:var(--text); font-size:14px; display:grid; gap:8px;">
+          <li><strong>Table-free:</strong> no lookup tables in RAM or Flash; state updates use only 32-bit register arithmetic and rotations.</li>
+          <li><strong>32-bit ARX + data-selected rotations:</strong> addition mod 2<sup>32</sup>, XOR, <code>REV32</code> byte reversal, and rotation indices derived from 8 de Bruijn constants and <code>phi = 0x9e3779b9</code>.</li>
+          <li><strong><code>V04_Y2</code> row update:</strong> replaces v0.3.0's linear <code>a</code> and <code>c</code> updates with nonlinear additions and <code>REV32(b)</code> coupling.</li>
+          <li><strong><code>g2_best</code> word routing:</strong> two 8-cycles exchange the rate and capacity halves across 4 rounds.</li>
+          <li><strong>Compact footprint:</strong> 48-byte context, ≤ 168 B peak stack on RP2040, and 2,178 shared KAT vectors across C99, Python, M0, M4, and RV32.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <strong>Research software, no security claims:</strong> PLAQUE-256 has no established security level, and independent cryptanalytic review remains open. The number 256 identifies the key length. Use a reviewed, standardized AEAD (such as AES-GCM, ChaCha20-Poly1305, or Ascon) for real secrets.
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 2: KEYS & 512-BIT STATE ==================== -->
+  <section class="slide" id="state">
+    <div class="slide-header">
+      <div class="eyebrow">02 / Initial State Layout, Key Binding &amp; Pre-mix</div>
+      <h1>How Key, Nonce, and Domain Map into the 512-Bit State</h1>
+      <p class="lead">
+        The state <code>S</code> is 64 bytes (16 little-endian 32-bit words arranged as a 4×4 matrix). Words <code>w0..w7</code> form the 256-bit <strong>rate</strong>; words <code>w8..w15</code> form the 256-bit <strong>capacity</strong> holding key <code>K</code>.
+      </p>
+    </div>
+
+    <div class="grid-asym">
+      <div class="card">
+        <div class="flex-between mb-12">
+          <h2 style="margin:0">512-Bit Initial State (click any word)</h2>
+          <div class="controls">
+            <button class="btn btn-active" id="btnMapNormal">normal (PLQ4-n08)</button>
+            <button class="btn" id="btnMapExtra">extra_safe (PLQ4-x12)</button>
+            <button class="btn" id="btnMapPremix">Toggle Pre-mix</button>
+          </div>
+        </div>
+
+        <div class="state-grid" id="initStateGrid"></div>
+
+        <div class="controls mt-12" style="font-size:12px; color:var(--muted)">
+          <span class="pill pill-violet">w0–w1 Domain (8 B)</span>
+          <span class="pill" style="background:rgba(100,116,139,0.2);color:#cbd5e1">w2–w3, w7 Zeros</span>
+          <span class="pill pill-emerald">w4–w6 Nonce (12 B)</span>
+          <span class="pill pill-amber">w8–w15 Key K / Capacity (32 B)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Selected Word Inspector</h2>
+        <div id="wordInspector">
+          <p style="color:var(--muted); font-size:13.5px;">Click any word <code>w0…w15</code> on the left to inspect its byte slice, role, pre-mix partner, and routing cycle.</p>
+        </div>
+
+        <h3>Initialization Pre-mix (applied once before step(0x71))</h3>
+        <div class="code-box"><span class="cm">// For every rate word k = 0..7:</span>
+<span class="fn">w[k]</span> = (<span class="fn">w[k]</span> + <span class="kw">ROR32</span>(<span class="fn">w[k + 8]</span>, <span class="num">13</span>)) mod 2^32</div>
+        <p style="font-size:13px; color:var(--muted); margin-top:8px;">
+          Pre-mix folds rotated key words <code>w8..w15</code> directly into the rate words <code>w0..w7</code> before the first round begins, so every row starts with key-dependent values.
+        </p>
+
+        <h3>Three-Point Key Binding (Key Feed-Forward)</h3>
+        <ol style="padding-left:18px; font-size:13px; color:var(--text); display:grid; gap:6px; margin-top:6px;">
+          <li><strong>Initialization:</strong> load <code>K</code> into <code>S[32:64]</code> → pre-mix → <code>step(0x71)</code> → <strong><code>S[32:64] ^= K</code></strong>.</li>
+          <li><strong>Finalization:</strong> before the final call, <strong><code>S[32:64] ^= K</code></strong> and XOR lengths <code>LE64(a) || LE64(n)</code> → <code>step(0x76)</code>.</li>
+          <li><strong>Tag output:</strong> <strong><code>tag = S[32:64] XOR K[0:32]</code></strong>.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: V04_Y2 & ROTATIONS ==================== -->
+  <section class="slide" id="round">
+    <div class="slide-header">
+      <div class="eyebrow">03 / Round Function V04_Y2</div>
+      <h1>Row Update, de Bruijn Constants, and Data-Selected Rotations</h1>
+      <p class="lead">
+        Each countdown round <code>r = R−1, …, 0</code> updates all four rows <code>j = 0..3</code> independently (<code>(a, b, c, d) = X[j, 0..3]</code>), then routes all 16 words simultaneously with <code>g2_best</code>.
+      </p>
+    </div>
+
+    <div class="grid-asym">
+      <div class="card">
+        <h2>Single-Row Dataflow: <code>(a, b, c, d) → (a', b', c', d')</code></h2>
+        <svg viewBox="0 0 680 330" style="width:100%; height:auto; display:block; background:#070c17; border-radius:10px; border:1px solid var(--border);">
+          <defs>
+            <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+            </marker>
+            <marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+            </marker>
+            <marker id="arrEm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+            </marker>
+          </defs>
+
+          <rect x="16" y="24" width="46" height="32" rx="7" fill="#132238" stroke="#38bdf8"/>
+          <text x="39" y="45" fill="#38bdf8" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">a</text>
+
+          <rect x="16" y="102" width="46" height="32" rx="7" fill="#132238" stroke="#10b981"/>
+          <text x="39" y="123" fill="#10b981" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">b</text>
+
+          <rect x="16" y="180" width="46" height="32" rx="7" fill="#132238" stroke="#f59e0b"/>
+          <text x="39" y="201" fill="#f59e0b" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">c</text>
+
+          <rect x="16" y="258" width="46" height="32" rx="7" fill="#132238" stroke="#a78bfa"/>
+          <text x="39" y="279" fill="#a78bfa" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">d</text>
+
+          <line x1="62" y1="40" x2="612" y2="40" stroke="rgba(56,189,248,0.35)" stroke-width="2" marker-end="url(#arrCyan)"/>
+          <line x1="62" y1="118" x2="612" y2="118" stroke="rgba(16,185,129,0.35)" stroke-width="2" marker-end="url(#arrEm)"/>
+          <line x1="62" y1="196" x2="612" y2="196" stroke="rgba(245,158,11,0.35)" stroke-width="2" marker-end="url(#arrAmber)"/>
+          <line x1="62" y1="274" x2="612" y2="274" stroke="rgba(167,139,250,0.35)" stroke-width="2" marker-end="url(#arrViolet)"/>
+
+          <path d="M 118 274 L 118 196 L 146 72" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <rect x="108" y="16" width="132" height="50" rx="9" fill="#0f233c" stroke="#38bdf8" stroke-width="1.6"/>
+          <text x="174" y="36" fill="#e2e8f0" font-family="monospace" font-size="11.5" font-weight="700" text-anchor="middle">1. a += L_a</text>
+          <text x="174" y="54" fill="#7dd3fc" font-family="monospace" font-size="10" text-anchor="middle">ROR(k+d+c, n1)</text>
+
+          <path d="M 258 40 L 280 94" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+          <path d="M 258 274 L 280 144" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <rect x="250" y="94" width="132" height="50" rx="9" fill="#0d2822" stroke="#10b981" stroke-width="1.6"/>
+          <text x="316" y="114" fill="#e2e8f0" font-family="monospace" font-size="11.5" font-weight="700" text-anchor="middle">2. b += L_b</text>
+          <text x="316" y="132" fill="#6ee7b7" font-family="monospace" font-size="10" text-anchor="middle">ROR(k+a+d, i(a))</text>
+
+          <path d="M 398 118 L 416 172" fill="none" stroke="#10b981" stroke-width="1.8"/>
+          <path d="M 398 40 L 416 172" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <rect x="386" y="172" width="136" height="50" rx="9" fill="#2c200d" stroke="#f59e0b" stroke-width="1.6"/>
+          <text x="454" y="192" fill="#e2e8f0" font-family="monospace" font-size="11.5" font-weight="700" text-anchor="middle">3. c += REV32(b)+a</text>
+          <text x="454" y="210" fill="#fcd34d" font-family="monospace" font-size="10" text-anchor="middle">byte-reverse + add</text>
+
+          <path d="M 522 196 L 542 250" fill="none" stroke="#f59e0b" stroke-width="1.8"/>
+          <path d="M 522 40 L 542 250" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <rect x="498" y="248" width="108" height="50" rx="9" fill="#1f1638" stroke="#a78bfa" stroke-width="1.6"/>
+          <text x="552" y="268" fill="#e2e8f0" font-family="monospace" font-size="11.5" font-weight="700" text-anchor="middle">4. d ^= L_d</text>
+          <text x="552" y="286" fill="#ddd6fe" font-family="monospace" font-size="10" text-anchor="middle">ROR(k+c+a,i(c))</text>
+
+          <rect x="618" y="24" width="46" height="32" rx="7" fill="#132238" stroke="#38bdf8"/>
+          <text x="641" y="45" fill="#fff" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">a'</text>
+
+          <rect x="618" y="102" width="46" height="32" rx="7" fill="#132238" stroke="#10b981"/>
+          <text x="641" y="123" fill="#fff" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">b'</text>
+
+          <rect x="618" y="180" width="46" height="32" rx="7" fill="#132238" stroke="#f59e0b"/>
+          <text x="641" y="201" fill="#fff" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">c'</text>
+
+          <rect x="618" y="258" width="46" height="32" rx="7" fill="#132238" stroke="#a78bfa"/>
+          <text x="641" y="279" fill="#fff" font-family="monospace" font-size="15" font-weight="700" text-anchor="middle">d'</text>
+        </svg>
+
+        <div class="info-box">
+          <strong>Invertibility (bijectivity):</strong> each row is exactly invertible from <code>(a', b', c', d')</code>: recover <code>d</code> first, then <code>c = c' − REV32(b') − a'</code>, then <code>b</code>, and finally <code>a = a' − L_a(c, d)</code>.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Exact Equations (SPEC.md §2)</h2>
+        <div class="code-box"><span class="cm">// Row and round constants:</span>
+rc   = <span class="num">65</span> + <span class="num">4</span>*r + j
+k    = T[r mod <span class="num">8</span>] + <span class="num">0x9e3779b9</span> * rc
+i(x) = ((<span class="num">0x9e3779b9</span> * (x XOR rc)) mod 2^32) &gt;&gt; <span class="num">27</span>
+
+<span class="cm">// V04_Y2 row update (evaluated in order):</span>
+s = d + c
+a = a + <span class="fn">ROR32</span>(k + s,     ((<span class="num">0x9e3779b9</span> * (s + rc)) &gt;&gt; <span class="num">27</span>))
+b = b + <span class="fn">ROR32</span>(k + a + d, <span class="fn">i</span>(a))
+c = c + <span class="fn">REV32</span>(b) + a
+d = d XOR <span class="fn">ROR32</span>(k + c + a, <span class="fn">i</span>(c))</div>
+
+        <h3>8 Order-5 de Bruijn Constants <code>T[0..7]</code></h3>
+        <div class="code-box" style="font-size:12px;">T[0]=<span class="num">0x077cb531</span>  T[1]=<span class="num">0xfb98b520</span>  T[2]=<span class="num">0xa360ae4f</span>  T[3]=<span class="num">0x65a9f710</span>
+T[4]=<span class="num">0x98f95da0</span>  T[5]=<span class="num">0x72df5310</span>  T[6]=<span class="num">0xef89aca0</span>  T[7]=<span class="num">0x05193adf</span></div>
+
+        <h3>Why <code>phi = 0x9e3779b9</code> Disrupts MSB Fixed-Rotation Trails</h3>
+        <p style="font-size:13px; color:var(--muted);">
+          Because <code>phi</code> is odd, flipping the MSB of <code>x</code> (<code>x ⊕ 0x80000000</code>) flips the MSB of <code>x · phi</code> with probability <strong>1</strong>, shifting the 5-bit rotation index by ±16 bits (section 9.6). This breaks classic weight-0 MSB fixed-rotation trails (0 / 2<sup>24</sup> hits).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4: LIVE ANIMATION ==================== -->
+  <section class="slide" id="animation">
+    <div class="slide-header">
+      <div class="eyebrow">04 / Live Simulator (Exact V04_Y2 + g2_best)</div>
+      <h1>Interactive Round, Routing, and Avalanche Animation</h1>
+      <p class="lead">
+        This simulator runs the <strong>exact PLAQUE-256 v0.4.0 permutation</strong> in your browser. Watch round constants and data-selected rotations mix all 16 words, trace either 8-cycle of <code>g2_best</code>, and observe how a <strong>1-bit input flip</strong> diffuses across the 512-bit state.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="flex-between mb-12">
+        <div class="controls">
+          <button class="btn btn-primary" id="btnPlay">▶ Play</button>
+          <button class="btn" id="btnStep">⏭ Step</button>
+          <button class="btn" id="btnReset">↺ Reset</button>
+          <select id="simProfile" style="width:auto">
+            <option value="8">normal (8 rounds, r=7…0)</option>
+            <option value="12">extra_safe (12 rounds, r=11…0)</option>
+          </select>
+          <select id="simInput" style="width:auto">
+            <option value="zero">Zero input (SPEC test vector)</option>
+            <option value="aead">Example AEAD initial state (pre-mix)</option>
+            <option value="random">Random initial state</option>
+          </select>
+        </div>
+        <div class="controls">
+          <select id="simArrowMode" style="width:auto" aria-label="Routing arrow filter">
+            <option value="all">Arrows: All (16)</option>
+            <option value="A">Arrows: Cycle A (8)</option>
+            <option value="B">Arrows: Cycle B (8)</option>
+            <option value="none">Arrows: Off</option>
+          </select>
+          <button class="btn btn-rose" id="btnToggleAvalanche">Avalanche (1-bit Δ)</button>
+        </div>
+      </div>
+
+      <div class="grid-4 mb-12">
+        <div class="stat-card" style="padding:11px 14px">
+          <div class="stat-label">Phase</div>
+          <div class="stat-value" id="simPhase" style="font-size:18px; color:var(--cyan)">Initial State</div>
+          <div class="stat-desc" id="simSubPhase">Round 0 / 8</div>
+        </div>
+        <div class="stat-card" style="padding:11px 14px">
+          <div class="stat-label">Countdown r &amp; T[r%8]</div>
+          <div class="stat-value" id="simRoundConst" style="font-size:17px; color:var(--violet)">r = —</div>
+          <div class="stat-desc" id="simTWord">T = —</div>
+        </div>
+        <div class="stat-card" style="padding:11px 14px">
+          <div class="stat-label">Routing (g2_best)</div>
+          <div class="stat-value" style="font-size:17px; color:var(--amber)">2 × 8-cycle</div>
+          <div class="stat-desc">Cycle A (cyan) · Cycle B (amber)</div>
+        </div>
+        <div class="stat-card" style="padding:11px 14px">
+          <div class="stat-label">Avalanche (Hamming Δ)</div>
+          <div class="stat-value" id="simHamming" style="font-size:18px; color:var(--rose)">1 / 512 bit</div>
+          <div class="stat-desc" id="simHammingPct">0.2% (ideal ~50%)</div>
+        </div>
+      </div>
+
+      <div class="arena-wrap">
+        <div class="matrix-stage" id="matrixStage">
+          <svg class="routing-svg" id="routingSvg"></svg>
+          <div class="state-grid" id="simStateGrid"></div>
+        </div>
+        <div class="rot-row-badges" id="rotRowBadges"></div>
+      </div>
+
+      <div class="flex-between mt-12" style="font-size:12.5px; color:var(--muted);">
+        <div id="simHint">
+          Tip: With <strong>Avalanche (1-bit Δ)</strong> on, click any word to move the 1-bit input flip (keeping the same base state). With Avalanche off, click any word to highlight its 8-cycle.
+        </div>
+        <div class="mono" style="font-family:var(--mono)" id="simKatMatch"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5: DUPLEX AEAD PLAYGROUND ==================== -->
+  <section class="slide" id="aead">
+    <div class="slide-header">
+      <div class="eyebrow">05 / Duplex AEAD Construction</div>
+      <h1>Full Encryption and Authentication Pipeline (Seal &amp; Open)</h1>
+      <p class="lead">
+        PLAQUE-256 absorbs associated data (AAD) and message bytes in 32-byte rate blocks, separating phases with domain bytes (<code>0x71, 0x73, 0x74, 0x75, 0x76</code>) XORed into <code>S[60]</code> before each permutation call.
+      </p>
+    </div>
+
+    <div class="pipe-steps" id="pipeSteps">
+      <div class="pipe-step active" data-pstep="0">
+        <div class="step-tag">STEP 1 · 0x71</div>
+        <div class="step-name">Initialization</div>
+        <div class="step-info">Load domain, N, K → pre-mix → step(0x71) → S[32:64] ^= K</div>
+      </div>
+      <div class="pipe-step" data-pstep="1">
+        <div class="step-tag">STEP 2 · 0x73 / 0x74</div>
+        <div class="step-name">Associated Data</div>
+        <div class="step-info">XOR 32 B blocks into rate → step(0x73) → pad 0x01 → step(0x74)</div>
+      </div>
+      <div class="pipe-step" data-pstep="2">
+        <div class="step-tag">STEP 3 · 0x75</div>
+        <div class="step-name">Message (M ↔ C)</div>
+        <div class="step-info">C[j] = S[p] ⊕ M[j], S[p] = C[j] → every 32 B: step(0x75)</div>
+      </div>
+      <div class="pipe-step" data-pstep="3">
+        <div class="step-tag">STEP 4 · 0x76</div>
+        <div class="step-name">Finalization</div>
+        <div class="step-info">S[p] ^= 0x01, S[32:64] ^= K, XOR LE64(a)||LE64(n) → step(0x76)</div>
+      </div>
+      <div class="pipe-step" data-pstep="4">
+        <div class="step-tag">STEP 5 · TAG</div>
+        <div class="step-name">256-Bit Tag</div>
+        <div class="step-info">tag = S[32:64] ⊕ K[0:32]. Open returns M only on exact match.</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2 id="pipeDetailTitle">Step 1: Initialization (Init · domain 0x71)</h2>
+        <div class="code-box" id="pipeDetailCode"></div>
+        <p id="pipeDetailText" style="font-size:13.5px; color:var(--muted); margin-top:10px;"></p>
+        <div class="info-box">
+          <strong>Permutation call count:</strong> <code>3 + floor(a / 32) + floor(n / 32)</code> for <code>a</code> bytes of AAD and <code>n</code> bytes of message.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between mb-12">
+          <h2 style="margin:0">Live PLAQUE-256 v0.4.0 Playground</h2>
+          <div class="controls">
+            <select id="aeadEncoding" style="width:auto" aria-label="AAD and message encoding">
+              <option value="utf8">AAD/M: UTF-8 text</option>
+              <option value="hex">AAD/M: Hex bytes</option>
+            </select>
+            <button class="btn" id="btnLoadKat1" title="Load Count = 1 from v0.4.0 KAT">Load KAT #1</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>Profile</label>
+          <select id="aeadProfile">
+            <option value="8">normal (8 rounds, PLQ4-n08)</option>
+            <option value="12">extra_safe (12 rounds, PLQ4-x12)</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label>Key (64 hex)</label>
+          <input type="text" id="aeadKey" value="000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f">
+        </div>
+        <div class="field-row">
+          <label>Nonce (24 hex)</label>
+          <input type="text" id="aeadNonce" value="000102030405060708090a0b">
+        </div>
+        <div class="field-row">
+          <label id="lblAad">AAD (UTF-8)</label>
+          <input type="text" id="aeadAad" value="sensor-node-01">
+        </div>
+        <div class="field-row">
+          <label id="lblMsg">Message (M)</label>
+          <input type="text" id="aeadMsg" value="T1=58.4C T2=41.2C VBAT=3.94V">
+        </div>
+        <div class="controls mb-12">
+          <button class="btn btn-primary" id="btnRunAead">Seal &amp; Compute Tag</button>
+          <button class="btn" id="btnVerifyAead">Verify Open</button>
+          <button class="btn btn-rose" id="btnTamperAead">Test 1-bit Forgery</button>
+        </div>
+        <div class="code-box" id="aeadOutput" style="font-size:12px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6: HARDWARE BENCHMARKS ==================== -->
+  <section class="slide" id="benchmarks">
+    <div class="slide-header">
+      <div class="eyebrow">06 / Physical Hardware Measurements &amp; C API</div>
+      <h1>RP2040 (Cortex-M0+) and ESP32-C3 (RV32IMC) Performance</h1>
+      <p class="lead">
+        Physical cycle measurements on an original Raspberry Pi Pico (125 MHz, GCC 13.2.1) and an ESP32-C3 SuperMini (160 MHz, code in flash), with 16 B AAD and a 32 B tag. Full tables are in <a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/benchmarks/BENCHMARKS.md" target="_blank" rel="noopener">benchmarks/BENCHMARKS.md</a>.
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>ESP32-C3 SuperMini (RV32IMC @ 160 MHz, v0.4.0)</h2>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          Hand-tuned <code>src/plaque256_rv32_c3.S</code> (6,412 B <code>.text</code>, 0 B <code>.data</code>/<code>.rodata</code>) is <strong>1.74× faster on <code>map119</code></strong> and <strong>1.69× faster on 1,024 B <code>seal</code></strong> than portable C99 <code>-Os</code>.
+        </p>
+
+        <div class="bar-row">
+          <div class="bar-meta"><span>Fast <code>plaque256_rv32_c3.S</code> (map119, R=8)</span><span>1,356 cyc</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:57.6%; background:linear-gradient(90deg,var(--cyan),var(--emerald))"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>Compact <code>plaque256_rv32.S</code> (map119, R=8)</span><span>1,580 cyc</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:67.1%; background:var(--violet)"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>C99 portable <code>-Os</code> (map119, R=8)</span><span>2,353 cyc</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:100%; background:var(--amber)"></div></div>
+        </div>
+
+        <h3>1,024 B Packet Seal (ESP32-C3 @ 160 MHz)</h3>
+        <table>
+          <thead><tr><th>Backend</th><th>normal seal</th><th>extra_safe seal</th></tr></thead>
+          <tbody>
+            <tr><td>Fast <code>plaque256_rv32_c3.S</code></td><td class="mono">50,682 cyc (3.23 MB/s)</td><td class="mono">73,392 cyc (2.23 MB/s)</td></tr>
+            <tr><td>Compact <code>plaque256_rv32.S</code></td><td class="mono">58,522 cyc</td><td class="mono">85,012 cyc</td></tr>
+            <tr><td>C99 <code>-Os</code></td><td class="mono">85,577 cyc</td><td class="mono">126,312 cyc</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Raspberry Pi Pico RP2040 (Cortex-M0+ @ 125 MHz, v0.4.0)</h2>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          Warm XIP cache favours <strong>Fast</strong> (6,404 B image) on every length; cold XIP favours <strong>Compact</strong> (3,884 B image) on every path and length. Peak stack: 168 B.
+        </p>
+
+        <div class="bar-row">
+          <div class="bar-meta"><span>Fast normal · 1,024 B open_private (warm XIP)</span><span>52,452 cyc · 2.44 MB/s</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:59%; background:var(--cyan)"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>Compact normal · 1,024 B open_private (warm XIP)</span><span>61,283 cyc · 2.09 MB/s</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:69%; background:var(--emerald)"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>Fast extra_safe · 1,024 B open_private (warm XIP)</span><span>78,071 cyc · 1.64 MB/s</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:88%; background:var(--violet)"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>Compact extra_safe · 1,024 B open_private (warm XIP)</span><span>88,723 cyc · 1.44 MB/s</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:100%; background:var(--amber)"></div></div>
+        </div>
+
+        <h3>Four Safe Opening Paths (Buffer Ownership)</h3>
+        <table>
+          <thead><tr><th>Function</th><th>Extra RAM</th><th>Behavior</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">open</td><td class="mono">0 B</td><td>Verifies tag first, then writes plaintext (two passes)</td></tr>
+            <tr><td class="mono">open_work</td><td class="mono">n B</td><td>Stages into private scratch buffer, copies only on success</td></tr>
+            <tr><td class="mono">open_private</td><td class="mono">0 B</td><td>Writes directly to exclusive private destination; wipes on fail</td></tr>
+            <tr><td class="mono">open_take</td><td class="mono">n B</td><td>Returns pointer to verified work buffer, or NULL on failure</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: CRYPTANALYSIS ==================== -->
+  <section class="slide" id="cryptanalysis">
+    <div class="slide-header">
+      <div class="eyebrow">07 / Reduced-Round Cryptanalysis (through Section 9.14)</div>
+      <h1>Cryptanalysis Status for PLAQUE-256 v0.4.0 (V04_Y2)</h1>
+      <p class="lead">
+        Pre-registered experiments on the locked <code>V04_Y2</code> permutation are logged with commands, limits, and raw outputs in <a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/CRYPTANALYSIS.md" target="_blank" rel="noopener">CRYPTANALYSIS.md</a>. Trail weights are model estimates, not proven security bounds.
+      </p>
+    </div>
+
+    <div class="card mb-12">
+      <h2>Round Meter: Observed Results, Model Estimates, and Profile Rounds (R = 1…12)</h2>
+      <div class="round-meter">
+        <div class="rm-cell rm-weak">R=1<br><span style="font-size:9.5px;font-weight:400">obs: parity</span></div>
+        <div class="rm-cell rm-weak">R=2<br><span style="font-size:9.5px;font-weight:400">obs: LIN</span></div>
+        <div class="rm-cell rm-weak">R=3<br><span style="font-size:9.5px;font-weight:400">obs: PR</span></div>
+        <div class="rm-cell rm-border">R=4<br><span style="font-size:9.5px;font-weight:400">P⁻¹ PR / ID</span></div>
+        <div class="rm-cell rm-border">R=5<br><span style="font-size:9.5px;font-weight:400">180 ID*</span></div>
+        <div class="rm-cell rm-clean">R=6<br><span style="font-size:9.5px;font-weight:400">0 found</span></div>
+        <div class="rm-cell rm-clean">R=7<br><span style="font-size:9.5px;font-weight:400">0 found</span></div>
+        <div class="rm-cell rm-profile">R=8<br><span style="font-size:9.5px;font-weight:400">normal</span></div>
+        <div class="rm-cell rm-untested">R=9<br><span style="font-size:9.5px;font-weight:400">not tested</span></div>
+        <div class="rm-cell rm-untested">R=10<br><span style="font-size:9.5px;font-weight:400">not tested</span></div>
+        <div class="rm-cell rm-untested">R=11<br><span style="font-size:9.5px;font-weight:400">not tested</span></div>
+        <div class="rm-cell rm-profile">R=12<br><span style="font-size:9.5px;font-weight:400">extra_safe</span></div>
+      </div>
+      <div class="controls mt-12" style="font-size:12px; color:var(--muted)">
+        <span class="pill pill-rose">Red: observed forward distinguisher</span>
+        <span class="pill pill-amber">Amber: inverse P⁻¹ or bare-permutation ID*</span>
+        <span class="pill pill-emerald">Green: no distinguisher found in tested suites</span>
+        <span class="pill" style="background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.35);color:#94a3b8">Grey: not tested</span>
+        <span class="pill pill-cyan">Blue: specification profiles</span>
+      </div>
+      <p style="font-size:12.5px; color:var(--muted); margin-top:10px;">
+        * Notes: At R=3, the 9.13 linear calibration measured |z| = 3.07 &lt; 4 (below the pre-registered confirmation threshold; R=3 PractRand fails). At R=4, the PractRand failure (9.12) is on the inverse permutation P<sup>−1</sup>, which the duplex AEAD does not call. At R=5, the 180 word-level impossible differentials (9.5) apply to the bare permutation and vanish at the AEAD interface (0 pairs at R=6–8).
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Key Takeaways (Sections 9.5–9.14)</h2>
+        <ul style="padding-left:18px; font-size:13.5px; color:var(--text); display:grid; gap:8px;">
+          <li><strong>Impossible differentials (9.5–9.6):</strong> 180 word-level pairs at R=5 on the bare permutation, 0 at R=6–8, and 0 at the AEAD interface; MSB fixed-rotation trails give 0 / 2<sup>24</sup> hits due to odd <code>phi</code>.</li>
+          <li><strong>Statistical &amp; GPU tests (9.7–9.10, 9.12):</strong> forward PractRand passes at R=4 (256 GiB), R=5 (128 GiB), and 8-round AEAD (64 GiB); GPU multi-bit LIN (R=4–6) and DL (R=4–5) find 0 hits; inverse P<sup>−1</sup> fails PractRand at R=4 (12/12 variants, intra-block effect) and passes at R=5–6 (64 GiB).</li>
+          <li><strong>SAT linear trail model &amp; calibration (9.11, 9.13–9.14):</strong> model minima under assumptions A1/A2 are R=1: 0, R=2: 5, R=3: 20, R=4: 46, R=5: 72, R=6: ≥84, R=7: ≥73, R=8: ≥63 (solver bounds); 9.14 validates the rotation-hit factor P(H)/32<sup>−k</sup> ≈ 1.000 and conditional sign E[f|H] = −1 on R=2–3.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Full Logs &amp; Ongoing Work</h2>
+        <p style="font-size:13.5px; color:var(--muted); margin-bottom:12px;">
+          To avoid duplicating fast-moving experiment tables, detailed per-section tables, pre-registrations, and raw logs live directly in the repository:
+        </p>
+        <ul style="padding-left:18px; font-size:13.5px; display:grid; gap:8px;">
+          <li><a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/CRYPTANALYSIS.md" target="_blank" rel="noopener">CRYPTANALYSIS.md</a> — complete experiment record (sections 1–9.14).</li>
+          <li><a href="https://github.com/kaiplaketti/plaque256-aead/blob/main/ROADMAP_v0.4.md" target="_blank" rel="noopener">ROADMAP_v0.4.md</a> — active v0.4.0 work (duplex nonce-misuse linear &amp; differential models, committing analysis, exact signed correlations).</li>
+          <li><a href="https://eprint.iacr.org/2026/3621" target="_blank" rel="noopener">IACR ePrint 2026/3621</a> — specification and baseline analysis tagged at <code>v0.4.0</code>.</li>
+        </ul>
+        <div class="note-box">
+          Independent review remains open. None of the experiments above constitutes a security proof.
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="slide-footer">
+  <div class="footer-inner">
+    <button class="btn" id="btnPrev">← Previous</button>
+    <div class="footer-mid">
+      <div id="slideCounter">Slide 1 / 7 · Arrow keys ← / → switch slides</div>
+      <div class="footer-ver">v0.4.0 · verified against 2,178 KAT vectors · CRYPTANALYSIS through 9.14</div>
+    </div>
+    <button class="btn btn-primary" id="btnNext">Next →</button>
+  </div>
+</footer>
+
+<script>
+/* ============================================================================
+   1. EXACT PLAQUE-256 v0.4.0 (V04_Y2) JAVASCRIPT ENGINE (SPEC.md §2–§3)
+   ============================================================================ */
+const T_CONST = new Uint32Array([
+  0x077cb531, 0xfb98b520, 0xa360ae4f, 0x65a9f710,
+  0x98f95da0, 0x72df5310, 0xef89aca0, 0x05193adf
+]);
+const PHI = 0x9e3779b9;
+const ORDER = [7, 2, 8, 13, 11, 14, 4, 1, 15, 10, 0, 5, 3, 6, 12, 9];
+
+const CYCLE_A = new Set([0, 7, 1, 2, 8, 15, 9, 10]);
+const CYCLE_B = new Set([3, 13, 6, 4, 11, 5, 14, 12]);
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function ror32(x, n) {
+  n &= 31;
+  return n === 0 ? (x >>> 0) : (((x >>> n) | (x << (32 - n))) >>> 0);
+}
+
+function rev32(x) {
+  x >>>= 0;
+  return (((x & 0xff) << 24) | ((x & 0xff00) << 8) | ((x >>> 8) & 0xff00) | (x >>> 24)) >>> 0;
+}
+
+function rotIdx(x, rc) {
+  return (Math.imul((x ^ rc) >>> 0, PHI) >>> 27) & 31;
+}
+
+function premixWords(w) {
+  const out = new Uint32Array(w);
+  for (let k = 0; k < 8; k++) {
+    out[k] = (out[k] + ror32(out[k + 8], 13)) >>> 0;
+  }
+  return out;
+}
+
+function rowUpdateStep(w, r) {
+  const y = new Uint32Array(16);
+  const rots = [];
+  for (let j = 0; j < 4; j++) {
+    const base = 4 * j;
+    let a = w[base], b = w[base + 1], c = w[base + 2], d = w[base + 3];
+    const rc = (65 + 4 * r + j) >>> 0;
+    const k = (T_CONST[r & 7] + Math.imul(PHI, rc)) >>> 0;
+
+    const s = (d + c) >>> 0;
+    const rotA = (Math.imul((s + rc) >>> 0, PHI) >>> 27) & 31;
+    const La = ror32((k + s) >>> 0, rotA);
+    a = (a + La) >>> 0;
+
+    const rotB = rotIdx(a, rc);
+    const Lb = ror32((k + a + d) >>> 0, rotB);
+    b = (b + Lb) >>> 0;
+
+    c = (c + rev32(b) + a) >>> 0;
+
+    const rotD = rotIdx(c, rc);
+    const Ld = ror32((k + c + a) >>> 0, rotD);
+    d = (d ^ Ld) >>> 0;
+
+    y[base] = a; y[base + 1] = b; y[base + 2] = c; y[base + 3] = d;
+    rots.push({ j, rc, rotA, rotB, rotD });
+  }
+  return { words: y, rots };
+}
+
+function routeWords(y) {
+  const next = new Uint32Array(16);
+  for (let i = 0; i < 16; i++) next[i] = y[ORDER[i]];
+  return next;
+}
+
+function permuteWords(wIn, rounds) {
+  let w = new Uint32Array(wIn);
+  for (let r = rounds - 1; r >= 0; r--) {
+    w = routeWords(rowUpdateStep(w, r).words);
+  }
+  return w;
+}
+
+function wordsToBytes(w) {
+  const b = new Uint8Array(64);
+  for (let i = 0; i < 16; i++) {
+    const v = w[i];
+    b[4 * i] = v & 0xff;
+    b[4 * i + 1] = (v >>> 8) & 0xff;
+    b[4 * i + 2] = (v >>> 16) & 0xff;
+    b[4 * i + 3] = (v >>> 24) & 0xff;
+  }
+  return b;
+}
+
+function bytesToWords(b) {
+  const w = new Uint32Array(16);
+  for (let i = 0; i < 16; i++) {
+    w[i] = (b[4 * i] | (b[4 * i + 1] << 8) | (b[4 * i + 2] << 16) | (b[4 * i + 3] << 24)) >>> 0;
+  }
+  return w;
+}
+
+function toHex(bytes) {
+  return Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBytes(hex, expectedLen) {
+  const clean = hex.replace(/\s+/g, "");
+  if (!/^[0-9a-fA-F]*$/.test(clean) || (clean.length % 2) !== 0) return null;
+  if (expectedLen !== null && expectedLen !== undefined && clean.length !== expectedLen * 2) return null;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(2 * i, 2 * i + 2), 16);
+  }
+  return out;
+}
+
+function hex32(v) {
+  return (v >>> 0).toString(16).padStart(8, "0");
+}
+
+function popcount32(x) {
+  x >>>= 0;
+  x = x - ((x >>> 1) & 0x55555555);
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+/* Duplex AEAD (SPEC.md §3) */
+function plaqueStep(S, domainByte, rounds) {
+  S[60] ^= domainByte;
+  const w = permuteWords(bytesToWords(S), rounds);
+  S.set(wordsToBytes(w));
+}
+
+function plaqueSeal(key, nonce, aad, msg, rounds) {
+  const S = new Uint8Array(64);
+  const domStr = rounds === 12 ? "PLQ4-x12" : "PLQ4-n08";
+  for (let i = 0; i < 8; i++) S[i] = domStr.charCodeAt(i);
+  S.set(nonce, 16);
+  S.set(key, 32);
+
+  S.set(wordsToBytes(premixWords(bytesToWords(S))));
+  plaqueStep(S, 0x71, rounds);
+  for (let i = 0; i < 32; i++) S[32 + i] ^= key[i];
+
+  let p = 0;
+  for (let i = 0; i < aad.length; i++) {
+    S[p] ^= aad[i];
+    p++;
+    if (p === 32) {
+      plaqueStep(S, 0x73, rounds);
+      p = 0;
+    }
+  }
+  S[p] ^= 0x01;
+  plaqueStep(S, 0x74, rounds);
+
+  const ct = new Uint8Array(msg.length);
+  p = 0;
+  for (let i = 0; i < msg.length; i++) {
+    ct[i] = S[p] ^ msg[i];
+    S[p] = ct[i];
+    p++;
+    if (p === 32) {
+      plaqueStep(S, 0x75, rounds);
+      p = 0;
+    }
+  }
+
+  S[p] ^= 0x01;
+  for (let i = 0; i < 32; i++) S[32 + i] ^= key[i];
+  const aLen = aad.length, nLen = msg.length;
+  for (let i = 0; i < 4; i++) {
+    S[32 + i] ^= (aLen >>> (8 * i)) & 0xff;
+    S[40 + i] ^= (nLen >>> (8 * i)) & 0xff;
+  }
+  plaqueStep(S, 0x76, rounds);
+
+  const tag = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) tag[i] = S[32 + i] ^ key[i];
+  const permCalls = 3 + Math.floor(aLen / 32) + Math.floor(nLen / 32);
+  return { ct, tag, permCalls };
+}
+
+function plaqueOpen(key, nonce, aad, ct, tagIn, rounds) {
+  const S = new Uint8Array(64);
+  const domStr = rounds === 12 ? "PLQ4-x12" : "PLQ4-n08";
+  for (let i = 0; i < 8; i++) S[i] = domStr.charCodeAt(i);
+  S.set(nonce, 16);
+  S.set(key, 32);
+
+  S.set(wordsToBytes(premixWords(bytesToWords(S))));
+  plaqueStep(S, 0x71, rounds);
+  for (let i = 0; i < 32; i++) S[32 + i] ^= key[i];
+
+  let p = 0;
+  for (let i = 0; i < aad.length; i++) {
+    S[p] ^= aad[i];
+    p++;
+    if (p === 32) { plaqueStep(S, 0x73, rounds); p = 0; }
+  }
+  S[p] ^= 0x01;
+  plaqueStep(S, 0x74, rounds);
+
+  const pt = new Uint8Array(ct.length);
+  p = 0;
+  for (let i = 0; i < ct.length; i++) {
+    pt[i] = S[p] ^ ct[i];
+    S[p] = ct[i];
+    p++;
+    if (p === 32) { plaqueStep(S, 0x75, rounds); p = 0; }
+  }
+
+  S[p] ^= 0x01;
+  for (let i = 0; i < 32; i++) S[32 + i] ^= key[i];
+  const aLen = aad.length, nLen = ct.length;
+  for (let i = 0; i < 4; i++) {
+    S[32 + i] ^= (aLen >>> (8 * i)) & 0xff;
+    S[40 + i] ^= (nLen >>> (8 * i)) & 0xff;
+  }
+  plaqueStep(S, 0x76, rounds);
+
+  let diff = 0;
+  for (let i = 0; i < 32; i++) diff |= (S[32 + i] ^ key[i] ^ tagIn[i]);
+  return diff === 0 ? { ok: true, pt } : { ok: false, pt: null };
+}
+
+/* Automatic SPEC.md zero-input KAT verification on load */
+const SPEC_KAT_8 =
+  "550d873385d326581ba1244f692dec82d96f5ef35177d8a382cbd879530951c6" +
+  "ada87a260119ab5a9ad9648fbc573ad00ee83af5b9bce7aaeefd6d1a1585c353";
+const SPEC_KAT_12 =
+  "e9f8a6b58191595e7c09fe1811be615c83cf07304753b9a855b64da28fbc7abb" +
+  "97560e1d0553fc6cd0210d5ae020d712abd8179ef6055b99f2ababe8191a2af2";
+
+function verifySpecKats() {
+  const z = new Uint32Array(16);
+  const out8 = toHex(wordsToBytes(permuteWords(z, 8)));
+  const out12 = toHex(wordsToBytes(permuteWords(z, 12)));
+  const ok = (out8 === SPEC_KAT_8) && (out12 === SPEC_KAT_12);
+  const badge = document.getElementById("katStatus");
+  if (ok) {
+    badge.innerHTML = `<span class="kat-dot"></span><span>SPEC v0.4.0 KAT PASS (8r &amp; 12r)</span>`;
+  } else {
+    badge.style.borderColor = "rgba(244,63,94,0.6)";
+    badge.style.color = "#fda4af";
+    badge.innerHTML = `<span>KAT MISMATCH</span>`;
+  }
+}
+
+/* ============================================================================
+   2. SLIDE NAVIGATION & NAMED HASH ANCHORS
+   ============================================================================ */
+const SLIDE_IDS = ["overview", "state", "round", "animation", "aead", "benchmarks", "cryptanalysis"];
+let currentSlide = 0;
+const totalSlides = SLIDE_IDS.length;
+
+function goToSlide(idx, updateHash = true) {
+  currentSlide = Math.max(0, Math.min(totalSlides - 1, idx));
+  document.querySelectorAll(".slide").forEach((s, i) => s.classList.toggle("active", i === currentSlide));
+  document.querySelectorAll(".nav-tab").forEach((t, i) => t.classList.toggle("active", i === currentSlide));
+  document.getElementById("progressFill").style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
+  document.getElementById("slideCounter").textContent = `Slide ${currentSlide + 1} / ${totalSlides} · Arrow keys ← / → switch slides`;
+  document.getElementById("btnPrev").disabled = currentSlide === 0;
+  document.getElementById("btnNext").disabled = currentSlide === totalSlides - 1;
+  if (updateHash && location.hash !== `#${SLIDE_IDS[currentSlide]}`) {
+    history.replaceState(null, "", `#${SLIDE_IDS[currentSlide]}`);
+  }
+  if (currentSlide === 3) {
+    requestAnimationFrame(drawRoutingArrows);
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function slideIndexFromHash() {
+  const h = (location.hash || "").replace(/^#/, "").toLowerCase();
+  const idx = SLIDE_IDS.indexOf(h);
+  return idx >= 0 ? idx : 0;
+}
+
+window.addEventListener("hashchange", () => {
+  goToSlide(slideIndexFromHash(), false);
+});
+
+document.querySelectorAll(".nav-tab").forEach(btn => {
+  btn.addEventListener("click", () => goToSlide(Number(btn.dataset.slide)));
+});
+document.getElementById("btnPrev").addEventListener("click", () => goToSlide(currentSlide - 1));
+document.getElementById("btnNext").addEventListener("click", () => goToSlide(currentSlide + 1));
+
+document.addEventListener("keydown", e => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (e.key === "ArrowRight") goToSlide(currentSlide + 1);
+  if (e.key === "ArrowLeft") goToSlide(currentSlide - 1);
+});
+
+/* ============================================================================
+   3. SLIDE 2: INTERACTIVE 512-BIT INITIAL STATE MAP
+   ============================================================================ */
+let mapProfile = 8;
+let mapPremix = false;
+let selectedInitWord = 8;
+
+const WORD_META = [
+  { role: "Domain 0–3", cls: "domain", desc: "First 4 ASCII bytes of the domain literal ('PLQ4'). Separates v0.4.0 packets from earlier formats." },
+  { role: "Domain 4–7", cls: "domain", desc: "Profile selector ('-n08' for normal or '-x12' for extra_safe). Prevents cross-profile collisions." },
+  { role: "Zeros 0–3", cls: "zero", desc: "Fixed 4 zero bytes (S[8..11]). Pre-mix folds ROR32(K[2], 13) into this word." },
+  { role: "Zeros 4–7", cls: "zero", desc: "Fixed 4 zero bytes (S[12..15]). Pre-mix folds ROR32(K[3], 13) into this word." },
+  { role: "Nonce 0–3", cls: "nonce", desc: "Bytes N[0..3] of the 96-bit public nonce (S[16..19]). Must be unique per encryption." },
+  { role: "Nonce 4–7", cls: "nonce", desc: "Bytes N[4..7] of the 96-bit public nonce (S[20..23])." },
+  { role: "Nonce 8–11", cls: "nonce", desc: "Bytes N[8..11] of the 96-bit public nonce (S[24..27])." },
+  { role: "Zeros 8–11", cls: "zero", desc: "Fixed 4 zero bytes (S[28..31]), completing the 256-bit rate. Pre-mix adds ROR32(K[7], 13)." },
+  { role: "Key K[0]", cls: "cap", desc: "Capacity (S[32..35]): key bytes 0..3. Feeds w0 during initialization pre-mix." },
+  { role: "Key K[1]", cls: "cap", desc: "Capacity (S[36..39]): key bytes 4..7. Feeds w1 during initialization pre-mix." },
+  { role: "Key K[2]", cls: "cap", desc: "Capacity (S[40..43]): key bytes 8..11. Feeds w2 during initialization pre-mix." },
+  { role: "Key K[3]", cls: "cap", desc: "Capacity (S[44..47]): key bytes 12..15. Feeds w3 during initialization pre-mix." },
+  { role: "Key K[4]", cls: "cap", desc: "Capacity (S[48..51]): key bytes 16..19. Feeds w4 during initialization pre-mix." },
+  { role: "Key K[5]", cls: "cap", desc: "Capacity (S[52..55]): key bytes 20..23. Feeds w5 during initialization pre-mix." },
+  { role: "Key K[6]", cls: "cap", desc: "Capacity (S[56..59]): key bytes 24..27. Feeds w6 during initialization pre-mix." },
+  { role: "Key K[7]", cls: "cap", desc: "Capacity (S[60..63]): key bytes 28..31. Byte S[60] also receives domain markers 0x71..0x76." }
+];
+
+function buildExampleInitWords(rounds, applyPremix) {
+  const S = new Uint8Array(64);
+  const dom = rounds === 12 ? "PLQ4-x12" : "PLQ4-n08";
+  for (let i = 0; i < 8; i++) S[i] = dom.charCodeAt(i);
+  for (let i = 0; i < 12; i++) S[16 + i] = i;
+  for (let i = 0; i < 32; i++) S[32 + i] = 0xa0 + i;
+  let w = bytesToWords(S);
+  if (applyPremix) w = premixWords(w);
+  return w;
+}
+
+function renderInitMap() {
+  const words = buildExampleInitWords(mapProfile, mapPremix);
+  const grid = document.getElementById("initStateGrid");
+  grid.innerHTML = "";
+  for (let i = 0; i < 16; i++) {
+    const m = WORD_META[i];
+    const div = document.createElement("div");
+    div.className = `word-cell ${m.cls} ${i === selectedInitWord ? "selected" : ""}`;
+    div.innerHTML = `
+      <div class="word-top"><span>w${i} (r${Math.floor(i/4)},c${i%4})</span><span>${i < 8 ? "RATE" : "CAP"}</span></div>
+      <div class="word-hex">0x${hex32(words[i])}</div>
+      <div class="word-sub">${m.role} · S[${4*i}..${4*i+3}]</div>
+    `;
+    div.addEventListener("click", () => {
+      selectedInitWord = i;
+      renderInitMap();
+    });
+    grid.appendChild(div);
+  }
+
+  const m = WORD_META[selectedInitWord];
+  const partner = selectedInitWord < 8 ? selectedInitWord + 8 : selectedInitWord - 8;
+  document.getElementById("wordInspector").innerHTML = `
+    <div class="flex-between">
+      <strong style="font-family:var(--mono); font-size:16px; color:#fff">w${selectedInitWord} · ${m.role}</strong>
+      <span class="pill ${selectedInitWord < 8 ? "pill-cyan" : "pill-amber"}">${selectedInitWord < 8 ? "Rate (public)" : "Capacity (secret)"}</span>
+    </div>
+    <p style="font-size:13.5px; color:var(--text); margin-top:8px;">${m.desc}</p>
+    <div class="code-box mt-12" style="font-size:12px;">Byte range:  S[${4*selectedInitWord}..${4*selectedInitWord+3}]  |  Matrix: X[${Math.floor(selectedInitWord/4)}, ${selectedInitWord%4}]
+Value:       0x${hex32(words[selectedInitWord])} ${mapPremix ? "(after pre-mix)" : "(before pre-mix)"}
+Pre-mix:     ${selectedInitWord < 8 ? `w${selectedInitWord} += ROR32(w${partner}, 13)` : `feeds w${partner} via ROR32(·, 13)`}
+g2_best:     ${CYCLE_A.has(selectedInitWord) ? "Cycle A (cyan, 8 words)" : "Cycle B (amber, 8 words)"}</div>
+  `;
+}
+
+document.getElementById("btnMapNormal").addEventListener("click", () => {
+  mapProfile = 8;
+  document.getElementById("btnMapNormal").classList.add("btn-active");
+  document.getElementById("btnMapExtra").classList.remove("btn-active");
+  renderInitMap();
+});
+document.getElementById("btnMapExtra").addEventListener("click", () => {
+  mapProfile = 12;
+  document.getElementById("btnMapExtra").classList.add("btn-active");
+  document.getElementById("btnMapNormal").classList.remove("btn-active");
+  renderInitMap();
+});
+document.getElementById("btnMapPremix").addEventListener("click", e => {
+  mapPremix = !mapPremix;
+  e.currentTarget.classList.toggle("btn-active", mapPremix);
+  renderInitMap();
+});
+
+/* ============================================================================
+   4. SLIDE 4: LIVE ANIMATION & AVALANCHE SIMULATOR
+   ============================================================================ */
+let simRounds = 8;
+let simArrowMode = "all";
+let simAvalanche = true;
+let simTimer = null;
+let simFlipWord = 0;
+let simFlipBit = 0;
+let simBaseWords = null;
+let simSteps = [];
+let simIdx = 0;
+
+function makeSimBaseWords(mode) {
+  if (mode === "zero") return new Uint32Array(16);
+  if (mode === "aead") return buildExampleInitWords(simRounds, true);
+  const w = new Uint32Array(16);
+  for (let i = 0; i < 16; i++) w[i] = (Math.random() * 0x100000000) >>> 0;
+  return w;
+}
+
+function buildSimTimeline(regenerateBase = true) {
+  stopSim();
+  simRounds = Number(document.getElementById("simProfile").value);
+  const mode = document.getElementById("simInput").value;
+  if (regenerateBase || !simBaseWords) {
+    simBaseWords = makeSimBaseWords(mode);
+  }
+  let wA = new Uint32Array(simBaseWords);
+  let wB = new Uint32Array(simBaseWords);
+  wB[simFlipWord] = (wB[simFlipWord] ^ (1 << simFlipBit)) >>> 0;
+
+  simSteps = [{
+    phase: "Initial State",
+    sub: `Round 0 / ${simRounds} (before countdown r = ${simRounds - 1})`,
+    r: null,
+    isRoute: false,
+    wordsA: new Uint32Array(wA),
+    wordsB: new Uint32Array(wB),
+    rots: null
+  }];
+
+  for (let k = 0; k < simRounds; k++) {
+    const r = simRounds - 1 - k;
+    const resA = rowUpdateStep(wA, r);
+    const resB = rowUpdateStep(wB, r);
+    simSteps.push({
+      phase: `Round ${k + 1}: V04_Y2 Row Update`,
+      sub: `Countdown r = ${r} · 4 rows updated (before routing)`,
+      r,
+      isRoute: false,
+      wordsA: resA.words,
+      wordsB: resB.words,
+      rots: resA.rots
+    });
+    wA = routeWords(resA.words);
+    wB = routeWords(resB.words);
+    simSteps.push({
+      phase: `Round ${k + 1}: g2_best Routing`,
+      sub: `Countdown r = ${r} · all 16 words routed`,
+      r,
+      isRoute: true,
+      wordsA: new Uint32Array(wA),
+      wordsB: new Uint32Array(wB),
+      rots: resA.rots
+    });
+  }
+  simIdx = 0;
+  renderSimFrame();
+}
+
+function renderSimFrame() {
+  const st = simSteps[simIdx];
+  document.getElementById("simPhase").textContent = st.phase;
+  document.getElementById("simSubPhase").textContent = st.sub;
+  if (st.r !== null) {
+    document.getElementById("simRoundConst").textContent = `r = ${st.r} (mod 8 = ${st.r & 7})`;
+    document.getElementById("simTWord").textContent = `T[${st.r & 7}] = 0x${hex32(T_CONST[st.r & 7])}`;
+  } else {
+    document.getElementById("simRoundConst").textContent = "r = —";
+    document.getElementById("simTWord").textContent = "T = —";
+  }
+
+  let totalHamming = 0;
+  const grid = document.getElementById("simStateGrid");
+  grid.innerHTML = "";
+
+  for (let i = 0; i < 16; i++) {
+    const val = st.wordsA[i];
+    const diff = (st.wordsA[i] ^ st.wordsB[i]) >>> 0;
+    const h = popcount32(diff);
+    totalHamming += h;
+
+    const isA = CYCLE_A.has(i);
+    const dimmed = (simArrowMode === "A" && !isA) || (simArrowMode === "B" && isA);
+    const div = document.createElement("div");
+    div.className = `word-cell ${i < 8 ? "rate" : "cap"} ${isA ? "cycle-a" : "cycle-b"} ${dimmed ? "dimmed" : ""}`;
+    div.dataset.idx = i;
+
+    let extraHtml = "";
+    if (simAvalanche) {
+      let dots = "";
+      for (let b = 31; b >= 0; b--) {
+        dots += `<span class="bit-dot ${(diff >>> b) & 1 ? "flip" : ""}"></span>`;
+      }
+      extraHtml = `
+        <div class="diff-bar"><div class="diff-bar-fill" style="width:${(h / 32) * 100}%"></div></div>
+        <div class="bit-dots">${dots}</div>
+        <div class="word-sub" style="color:${h > 0 ? "#fda4af" : "var(--dim)"}">Δ = ${h} / 32 bit</div>
+      `;
+    } else {
+      extraHtml = `<div class="word-sub">← prev w${ORDER[i]} (${isA ? "Cycle A" : "Cycle B"})</div>`;
+    }
+
+    div.innerHTML = `
+      <div class="word-top">
+        <span>w${i} [${Math.floor(i/4)},${i%4}]</span>
+        <span style="color:${isA ? "var(--cyan)" : "var(--amber)"}">${isA ? "A" : "B"}</span>
+      </div>
+      <div class="word-hex">0x${hex32(val)}</div>
+      ${extraHtml}
+    `;
+
+    div.addEventListener("click", () => {
+      if (simAvalanche) {
+        simFlipWord = i;
+        simFlipBit = (simFlipBit + 1) & 31;
+        buildSimTimeline(false);
+      } else {
+        const targetMode = isA ? "A" : "B";
+        simArrowMode = (simArrowMode === targetMode) ? "all" : targetMode;
+        document.getElementById("simArrowMode").value = simArrowMode;
+        renderSimFrame();
+      }
+    });
+    grid.appendChild(div);
+  }
+
+  document.getElementById("simHamming").textContent = `${totalHamming} / 512 bit`;
+  document.getElementById("simHammingPct").textContent = `${((totalHamming / 512) * 100).toFixed(1)}% (ideal ~50%)`;
+
+  const rotBox = document.getElementById("rotRowBadges");
+  if (st.rots) {
+    rotBox.innerHTML = st.rots.map(rt => `
+      <div class="rot-badge">
+        Row ${rt.j} (rc=${rt.rc}): <strong>a≫${rt.rotA}</strong> · <strong>b≫${rt.rotB}</strong> · <strong>d≫${rt.rotD}</strong>
+      </div>
+    `).join("");
+  } else {
+    rotBox.innerHTML = [0,1,2,3].map(j => `
+      <div class="rot-badge" style="color:var(--dim)">Row ${j}: waiting for round…</div>
+    `).join("");
+  }
+
+  const katEl = document.getElementById("simKatMatch");
+  if (simIdx === simSteps.length - 1 && document.getElementById("simInput").value === "zero") {
+    const outHex = toHex(wordsToBytes(st.wordsA));
+    const expected = simRounds === 12 ? SPEC_KAT_12 : SPEC_KAT_8;
+    katEl.innerHTML = outHex === expected
+      ? `<span class="pill pill-emerald">SPEC.md zero vector match (100%)</span>`
+      : `<span class="pill pill-rose">SPEC vector mismatch</span>`;
+  } else {
+    katEl.innerHTML = simAvalanche ? `<span style="color:var(--muted)">1-bit Δ: w${simFlipWord} bit ${simFlipBit}</span>` : "";
+  }
+
+  requestAnimationFrame(drawRoutingArrows);
+}
+
+function drawRoutingArrows() {
+  const svg = document.getElementById("routingSvg");
+  const stage = document.getElementById("matrixStage");
+  if (!svg || !stage) return;
+  svg.innerHTML = "";
+  const st = simSteps[simIdx];
+  if (simArrowMode === "none" || !st) return;
+
+  const rect = stage.getBoundingClientRect();
+  if (rect.width === 0) return;
+  svg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
+
+  const cells = Array.from(document.querySelectorAll("#simStateGrid .word-cell"));
+  if (cells.length !== 16) return;
+
+  const centers = cells.map(el => {
+    const r = el.getBoundingClientRect();
+    return {
+      x: r.left - rect.left + r.width / 2,
+      y: r.top - rect.top + r.height / 2
+    };
+  });
+
+  const singleCycle = (simArrowMode === "A" || simArrowMode === "B");
+  const opacity = st.isRoute ? (singleCycle ? 0.88 : 0.72) : (singleCycle ? 0.42 : 0.2);
+  const defs = `
+    <defs>
+      <marker id="mA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M0 1 L10 5 L0 9 z" fill="#38bdf8"/>
+      </marker>
+      <marker id="mB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M0 1 L10 5 L0 9 z" fill="#f59e0b"/>
+      </marker>
+    </defs>
+  `;
+  let paths = "";
+  for (let dst = 0; dst < 16; dst++) {
+    const isA = CYCLE_A.has(dst);
+    if (simArrowMode === "A" && !isA) continue;
+    if (simArrowMode === "B" && isA) continue;
+    const src = ORDER[dst];
+    const p1 = centers[src];
+    const p2 = centers[dst];
+    const mx = (p1.x + p2.x) / 2 + (p1.y - p2.y) * 0.14;
+    const my = (p1.y + p2.y) / 2 + (p2.x - p1.x) * 0.14;
+    const col = isA ? "#38bdf8" : "#f59e0b";
+    paths += `<path d="M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}"
+      fill="none" stroke="${col}" stroke-width="${st.isRoute || singleCycle ? 2.2 : 1.2}" stroke-opacity="${opacity}"
+      marker-end="url(#${isA ? "mA" : "mB"})"/>`;
+  }
+  svg.innerHTML = defs + paths;
+}
+
+function stopSim() {
+  if (simTimer) {
+    clearInterval(simTimer);
+    simTimer = null;
+  }
+  document.getElementById("btnPlay").textContent = "▶ Play";
+}
+
+document.getElementById("btnPlay").addEventListener("click", () => {
+  if (simTimer) {
+    stopSim();
+    return;
+  }
+  if (simIdx >= simSteps.length - 1) simIdx = 0;
+  document.getElementById("btnPlay").textContent = "⏸ Pause";
+  simTimer = setInterval(() => {
+    if (simIdx < simSteps.length - 1) {
+      simIdx++;
+      renderSimFrame();
+    } else {
+      stopSim();
+    }
+  }, 850);
+});
+
+document.getElementById("btnStep").addEventListener("click", () => {
+  stopSim();
+  simIdx = (simIdx + 1) % simSteps.length;
+  renderSimFrame();
+});
+
+document.getElementById("btnReset").addEventListener("click", () => buildSimTimeline(true));
+document.getElementById("simProfile").addEventListener("change", () => buildSimTimeline(true));
+document.getElementById("simInput").addEventListener("change", () => buildSimTimeline(true));
+
+document.getElementById("simArrowMode").addEventListener("change", e => {
+  simArrowMode = e.target.value;
+  renderSimFrame();
+});
+
+document.getElementById("btnToggleAvalanche").addEventListener("click", e => {
+  simAvalanche = !simAvalanche;
+  e.currentTarget.classList.toggle("btn-rose", simAvalanche);
+  renderSimFrame();
+});
+
+window.addEventListener("resize", () => {
+  if (currentSlide === 3) drawRoutingArrows();
+});
+
+/* ============================================================================
+   5. SLIDE 5: DUPLEX AEAD PIPELINE & LIVE PLAYGROUND
+   ============================================================================ */
+const PIPE_DETAILS = [
+  {
+    title: "Step 1: Initialization (Init · domain 0x71)",
+    code: `S = ASCII("PLQ4-n08" | "PLQ4-x12") || zeros(8) || N || zeros(4) || K
+pre-mix: w[k] += ROR32(w[k+8], 13)   (k = 0..7)
+step(0x71)                           // S[60] ^= 0x71; S = map119(S)
+S[32:64] ^= K                        // key feed-forward`,
+    text: "Initialization binds the profile domain literal, 96-bit nonce, and 256-bit key in a single permutation call, followed by XORing K back into the capacity."
+  },
+  {
+    title: "Step 2: Associated Data (AAD · 0x73 / 0x74)",
+    code: `p = 0
+for byte u in A:
+    S[p] ^= u; p += 1
+    if p == 32: step(0x73); p = 0    // full 32 B AAD block
+S[p] ^= 0x01                         // mandatory 0x01 padding
+step(0x74)                           // AAD → message domain boundary`,
+    text: "AAD is authenticated without encryption. Domain byte 0x74 separates the AAD phase from message processing even when AAD is empty."
+  },
+  {
+    title: "Step 3: Message Encryption / Decryption (0x75)",
+    code: `p = 0
+for j in 0 .. n-1:
+    sealing: C[j] = S[p] XOR M[j]; S[p] = C[j]
+    opening: M[j] = S[p] XOR C[j]; S[p] = C[j]
+    p += 1
+    if p == 32: step(0x75); p = 0`,
+    text: "Overwrite duplex mode: each ciphertext byte replaces the rate byte directly. On opening, the original ciphertext byte is retained for the state update even during in-place execution."
+  },
+  {
+    title: "Step 4: Finalization (Final · 0x76)",
+    code: `S[p] ^= 0x01                         // mandatory 0x01 padding
+S[32:64] ^= K                        // bind key into capacity
+S[32:40] ^= LE64(a)                  // AAD length in bytes
+S[40:48] ^= LE64(n)                  // message length in bytes
+step(0x76)`,
+    text: "Exact 64-bit little-endian byte lengths of both AAD and message, together with the key, are XORed into the capacity before the final permutation call."
+  },
+  {
+    title: "Step 5: 256-Bit Authentication Tag",
+    code: `tag = S[32:64] XOR K[0:32]           // 32 bytes (256 bits)
+
+// On open:
+if constant_time_equal(recomputed_tag, supplied_tag):
+    return 0 (OK)
+else:
+    wipe(dst, n); return -1 (FAIL)`,
+    text: "The 32-byte detached tag is computed from the capacity masked with K. Open is intended to reject modified AAD, ciphertext, or tag and clear the destination buffer (0 accepted in the 72,897-packet v0.4.0 forgery sweep per corpus)."
+  }
+];
+
+function renderPipeDetail(idx) {
+  document.querySelectorAll(".pipe-step").forEach((el, i) => el.classList.toggle("active", i === idx));
+  const d = PIPE_DETAILS[idx];
+  document.getElementById("pipeDetailTitle").textContent = d.title;
+  document.getElementById("pipeDetailCode").textContent = d.code;
+  document.getElementById("pipeDetailText").textContent = d.text;
+}
+
+document.querySelectorAll(".pipe-step").forEach(el => {
+  el.addEventListener("click", () => renderPipeDetail(Number(el.dataset.pstep)));
+});
+
+let lastAeadResult = null;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function updateEncodingLabels() {
+  const isHex = document.getElementById("aeadEncoding").value === "hex";
+  document.getElementById("lblAad").textContent = isHex ? "AAD (hex)" : "AAD (UTF-8)";
+  document.getElementById("lblMsg").textContent = isHex ? "Message (hex)" : "Message (M)";
+}
+
+document.getElementById("aeadEncoding").addEventListener("change", () => {
+  updateEncodingLabels();
+  lastAeadResult = null;
+});
+
+document.getElementById("btnLoadKat1").addEventListener("click", () => {
+  document.getElementById("aeadEncoding").value = "hex";
+  updateEncodingLabels();
+  document.getElementById("aeadKey").value = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+  document.getElementById("aeadNonce").value = "000102030405060708090a0b";
+  document.getElementById("aeadAad").value = "";
+  document.getElementById("aeadMsg").value = "";
+  runAeadSeal();
+});
+
+function runAeadSeal() {
+  const rounds = Number(document.getElementById("aeadProfile").value);
+  const key = hexToBytes(document.getElementById("aeadKey").value, 32);
+  const nonce = hexToBytes(document.getElementById("aeadNonce").value, 12);
+  const out = document.getElementById("aeadOutput");
+  if (!key || !nonce) {
+    lastAeadResult = null;
+    out.textContent = "Error: Key must be 64 hex chars (32 B) and Nonce must be 24 hex chars (12 B).";
+    return;
+  }
+  const isHex = document.getElementById("aeadEncoding").value === "hex";
+  let aad, msg;
+  if (isHex) {
+    aad = hexToBytes(document.getElementById("aeadAad").value, null);
+    msg = hexToBytes(document.getElementById("aeadMsg").value, null);
+    if (!aad || !msg) {
+      lastAeadResult = null;
+      out.textContent = "Error: In hex mode, AAD and Message must contain an even number of hex characters.";
+      return;
+    }
+  } else {
+    aad = enc.encode(document.getElementById("aeadAad").value);
+    msg = enc.encode(document.getElementById("aeadMsg").value);
+  }
+  const res = plaqueSeal(key, nonce, aad, msg, rounds);
+  lastAeadResult = { key, nonce, aad, ct: res.ct, tag: res.tag, rounds, isHex };
+  out.innerHTML =
+`<span class="cm">// Profile: ${rounds === 12 ? "extra_safe (PLQ4-x12)" : "normal (PLQ4-n08)"} · Permutation calls: ${res.permCalls}</span>
+<span class="fn">CT (${res.ct.length} B):</span>  ${toHex(res.ct) || "(empty)"}
+<span class="kw">TAG (32 B):</span> ${toHex(res.tag)}`;
+}
+
+document.getElementById("btnRunAead").addEventListener("click", runAeadSeal);
+
+document.getElementById("btnVerifyAead").addEventListener("click", () => {
+  if (!lastAeadResult) runAeadSeal();
+  const r = lastAeadResult;
+  if (!r) return;
+  const openRes = plaqueOpen(r.key, r.nonce, r.aad, r.ct, r.tag, r.rounds);
+  if (openRes.ok) {
+    const ptDisplay = r.isHex ? (toHex(openRes.pt) || "(empty)") : escapeHtml(dec.decode(openRes.pt));
+    document.getElementById("aeadOutput").innerHTML +=
+      `\n<span style="color:var(--emerald)">OPEN OK:</span> ${r.isHex ? ptDisplay : `"${ptDisplay}"`}`;
+  } else {
+    document.getElementById("aeadOutput").innerHTML +=
+      `\n<span style="color:var(--rose)">OPEN FAIL (-1):</span> tag mismatch`;
+  }
+});
+
+document.getElementById("btnTamperAead").addEventListener("click", () => {
+  if (!lastAeadResult) runAeadSeal();
+  const r = lastAeadResult;
+  if (!r) return;
+  const badTag = new Uint8Array(r.tag);
+  badTag[0] ^= 0x01;
+  const openRes = plaqueOpen(r.key, r.nonce, r.aad, r.ct, badTag, r.rounds);
+  document.getElementById("aeadOutput").innerHTML +=
+    `\n<span style="color:var(--rose)">1-BIT FORGERY (tag[0]^=1):</span> ${openRes.ok ? "ACCEPTED?!" : "REJECTED (-1, destination wiped)"}`;
+});
+
+/* Init */
+verifySpecKats();
+renderInitMap();
+buildSimTimeline(true);
+renderPipeDetail(0);
+runAeadSeal();
+goToSlide(slideIndexFromHash(), false);
+</script>
+</body>
+</html>

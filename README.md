@@ -13,7 +13,7 @@ from v0.3.0.
 > security level. The number 256 identifies the key length. Use a reviewed,
 > standardized AEAD for real secrets.
 
-Documents: [Paper: ePrint 2026/3621](https://eprint.iacr.org/2026/3621) · [Specification](SPEC.md) · [Cryptanalysis](CRYPTANALYSIS.md) · [Roadmap](ROADMAP_v0.4.md) · [Benchmarks](benchmarks/BENCHMARKS.md) · [Release notes](CHANGELOG.md)
+Documents: [Paper: ePrint 2026/3621](https://eprint.iacr.org/2026/3621) · [Specification](SPEC.md) · [Interactive walkthrough](https://kaiplaketti.github.io/plaque256-aead/) · [Cryptanalysis](CRYPTANALYSIS.md) · [Roadmap](ROADMAP_v0.4.md) · [Benchmarks](benchmarks/BENCHMARKS.md) · [Release notes](CHANGELOG.md)
 
 Code: [C API](include/plaque256.h) · [Python model](ref/plaque256_ref.py) · [Pico example](examples/pico/main.c) · [ESP32-C3 MQTT example](examples/esp32c3_mqtt/README.md) · [License](LICENSE)
 
