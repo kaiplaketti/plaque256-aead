@@ -14,6 +14,7 @@ t = x[d] >> 5, which puts (c, d) of the E0 row uniformly on {n1 = 0}.
   python decomp.py selftest
   python decomp.py speed
   python decomp.py run R LOG2N SEED FORCE   (FORCE 0 | 1)
+  python decomp.py combine LOG... [forced=LOG]   (sum counters of unforced halves; z_diff)
 """
 import math, os, sys, time
 import numpy as np, cupy as cp
@@ -273,8 +274,9 @@ def report(R, F, lg, seed, c):
         cm = (2 * c[m] - N) / N; print(f"  null pair {m - 1}: agree {c[m]} corr {cm:+.6e} z {cm * sq:+.3f}")
     NH, aH = c[5], c[6]
     pexp = (1 / 32) ** (k - 1 if F else k)
-    pH = NH / N; zP = (NH - N * pexp) / math.sqrt(N * pexp * (1 - pexp))
-    print(f"  {'P(H | E0)' if F else 'P(H)'} = {NH}/N = {pH:.6e}, model {pexp:.6e}, ratio {pH / pexp:.5f}, z {zP:+.3f}")
+    pH = NH / N
+    zs = f"z {(NH - N * pexp) / math.sqrt(N * pexp * (1 - pexp)):+.3f}" if pexp < 1 else "z n/a (H = E0 is forced)"
+    print(f"  {'P(H | E0)' if F else 'P(H)'} = {NH}/N = {pH:.6e}, model {pexp:.6e}, ratio {pH / pexp:.5f}, {zs}")
     if NH:
         eH = (2 * aH - NH) / NH; mism = min(aH, NH - aH)
         print(f"  E[f | H] = {eH:+.6e} (N_H {NH}, agree_H {aH}, minority count {mism})")
@@ -285,6 +287,9 @@ def report(R, F, lg, seed, c):
     if F:
         eE0 = (2 * c[0] - N) / N
         print(f"  E[f | E0] (forced) = {eE0:+.6e}, SE {1 / sq:.3e}")
+        if NH:   # added after the locked run (post hoc): part of E[f|E0] outside H
+            rE = eE0 - pH * (2 * aH - NH) / NH
+            print(f"  (post hoc) rest within E0 = E[f|E0] - P(H|E0) E[f|H] = {rE:+.6e}, z {rE * sq:+.3f}")
     else:
         rest = ((2 * c[0] - N) - (2 * aH - NH)) / N
         print(f"  rest = corr - P(H) E[f|H] = {rest:+.6e}, z {rest * sq:+.3f}")
@@ -303,9 +308,36 @@ def run(R, lg, seed, F):
     print(f"# {time.time() - t0:.0f} s", flush=True)
     report(R, F, lg, seed, c)
 
+def parse(path):
+    for ln in open(path):
+        if ln.startswith('RESULT '):
+            f = ln.split(); R = int(f[1][2:]); F = int(f[2][6:]); lg = int(f[3][4:])
+            return R, F, lg, [int(v) for v in ln.split('[')[1].split(']')[0].split(',')]
+    raise SystemExit(f'no RESULT line in {path}')
+
+def combine(unforced, forced=None):
+    """PREREG.md 2: halves combined by summing the counters; PREREG.md 5: z_diff
+    (added after the locked run; reads the counters of the run logs)."""
+    rs = [parse(p) for p in unforced]
+    R, F, lg = rs[0][0], rs[0][1], rs[0][2]
+    assert F == 0 and all(r[0] == R and r[1] == 0 and r[2] == lg for r in rs)
+    c = [sum(r[3][q] for r in rs) for q in range(NC)]; N = len(rs) << lg
+    print(f"# combined from {', '.join(unforced)}")
+    report(R, 0, int(math.log2(N)), 0, c)
+    if forced:
+        Rf, Ff, lgf, cf = parse(forced); assert Rf == R and Ff == 1
+        Nf = 1 << lgf; eU = (2 * c[11] - c[7]) / c[7]; eF = (2 * cf[0] - Nf) / Nf
+        zd = (eU - eF) / math.sqrt(1 / c[7] + 1 / Nf)
+        print(f"Z_DIFF R={R}: E[f|E0] unforced {eU:+.6e} (N_E0 {c[7]}), forced {eF:+.6e} (N {Nf}), z_diff {zd:+.3f}")
+        print(f"# forced run re-reported from its counters ({forced})")
+        report(Rf, 1, lgf, 0, cf)
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a == ['selftest']: sys.exit(0 if selftest() else 1)
     elif a == ['speed']: speed()
     elif len(a) == 5 and a[0] == 'run': run(int(a[1]), int(a[2]), int(a[3], 0), int(a[4]))
+    elif len(a) >= 2 and a[0] == 'combine':
+        fl = [x for x in a[1:] if x.startswith('forced=')]
+        combine([x for x in a[1:] if not x.startswith('forced=')], fl[0][7:] if fl else None)
     else: print(__doc__); sys.exit(2)
