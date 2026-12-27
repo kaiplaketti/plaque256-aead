@@ -28,19 +28,29 @@ tooling only, not changes to the permutation. Not a security certification.
 - `v04_lin_decomp` (CRYPTANALYSIS.md 9.14): decomposition of the 9.11 R = 2, 3
   trail correlations by rotation events: P(H) = 32^−k, E[f | H] = −1 and
   rest ≈ 0 at the measured precision; model hull of the R = 4 trail: 13 trails.
+- `v04_duplex_lin` (CRYPTANALYSIS.md 9.15, phase A1): nonce-misuse sealing
+  model (free round 1, free step-1 n1 lines under A2). Model minimum, output
+  on any word, R = 2–6: D1 0, 0, 12, 36, 64; D2 0, 0, 10, 25, 50; lower
+  bounds at R = 7, 8 (D2 R = 7: 75). One-sided (rate or capacity) minima are
+  higher. Measured: 7 / 7 regime-2 trails and the regime-1 weight-0 bit-0
+  trails consistent; D1 R=4 detected at about 2^−14 (model 2^−12); one
+  full-word A2 trail not detected. KNOWN_L logging error fixed after the run
+  (`65c1a09`), three trails re-measured.
 
 ## Open
 
 Plan agreed on 2026-12-27 (`PLAQUE256_v04_jatkosuunnitelma_v2.md`, outside
-the repository). Attacker model for A1/A2: rate value control only in
-nonce-misuse sealing and in opening (verification oracle); not in
-nonce-respecting sealing.
+the repository); A1 attacker model revised the same day in version 3, before
+any A1 result (reasons there and in `cryptanalysis/v04_duplex_lin/PREREG.md`
+1). Rate value control exists only in nonce-misuse sealing and in opening
+(verification oracle); not in nonce-respecting sealing.
 
-1. A1 (9.15): duplex linear trail model: the 6 first-round rotations of rows
-   0–1 and the 2 second-round n1 of rows 1–2 cost 0; R = 1..8; trails
-   measured with the forced/conditional sampler of 9.14.
-2. A2 (9.16): the same for the bit-level differential model of 9.6, with the
-   tag-XOR observation (tag1 ⊕ tag2 = capacity output difference).
+1. A1 (9.15): done, see above. Follow-ups for C: exact step-1 constant
+   additions (the D1 R=2 rate trail needs A2 on full words; D1 R=4 measured
+   about 2 below its model weight).
+2. A2 (9.16): bit-level differential model of 9.6 for nonce-misuse sealing
+   and for opening with fresh nonces (forgery), with the tag-XOR
+   observation (tag1 ⊕ tag2 = capacity output difference).
 3. D: committing bounds (CMT-1 / CMT-4) against ePrint 2026/1160, by hand.
 4. C: exact constant additions (drop A2) and signed hulls; R = 4 trail
    measured by middle-start forced sampling (model E[f | H] ≈ 2^−6); proof
