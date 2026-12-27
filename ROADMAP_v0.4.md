@@ -22,11 +22,14 @@ tooling only, not changes to the permutation. Not a security certification.
 - `v04_invpr` (CRYPTANALYSIS.md 9.12): the `inv` R = 4 PractRand FAIL of 9.7
   reproduces with two new random bases and counters in w0, w4, w8, w12
   (12 / 12 FAIL, same test); not seen in any single output word to 4 GiB.
+- `v04_lin_r3_calib` (CRYPTANALYSIS.md 9.13): the 9.11 R = 3 minimum trail
+  (W = 20) measured at N = 2^44: corr −7.32e-07, z −3.07, below the
+  preregistered threshold 4.0 (about 50 % power at 2^−20).
 
 ## Open
 
-1. Linear trails, follow-up of 9.11: R = 6–8 with longer solver limits;
-   check of the model (A1, A2) against the permutation at R = 3; hulls.
+1. Linear trails, follow-up of 9.11 / 9.13: R = 6–8 with longer solver
+   limits; the R = 3 mask pair with a larger N (2^46) for a decision; hulls.
 2. `inv` R = 4, follow-up of 9.12: which word pairs of one block carry the
    `mod3n(5)` deviation; the same layouts at R = 5.
 3. SUPERCOP / eBAEAD: submission of `plaque256v40normal` and
