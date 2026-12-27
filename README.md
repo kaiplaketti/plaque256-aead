@@ -131,9 +131,17 @@ v0.1.0–v0.3.0 results are in [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.
 [CRYPTANALYSIS.md](CRYPTANALYSIS.md) records each experiment with its
 commands, logs and limitations: cube, differential, boomerang, PractRand,
 SAT/SMT trail searches and GPU correlation measurements on reduced rounds
-(v0.4.0: sections 9.1–9.14). Trail weights are model estimates, not proven
+(v0.4.0: sections 9.1–9.15). Trail weights are model estimates, not proven
 bounds; none of this is a security proof, and independent review remains
 open. Planned work: [ROADMAP_v0.4.md](ROADMAP_v0.4.md).
+
+Side-channel scope: the permutation uses no table lookups, the branches in
+the assembly `map119` depend only on the public round count, and `map119`
+has identical Unicorn PC and memory-address traces on M0 and M4 (section
+9.4). The C library has not been audited for secret-dependent branches.
+On-device timing tests are pending. Nothing is masked: there is no
+protection against power or EM analysis. The browser demo in the
+walkthrough is not constant-time.
 
 ## Examples and build systems
 
