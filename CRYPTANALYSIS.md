@@ -918,3 +918,29 @@ the counter word (preregistered classification (b)). It is not seen in any
 single output word to 4 GiB; within these tests it appears only in the full
 64-byte output. It is a property of 4 inverse rounds on low-entropy counter
 inputs; R = 5 and 6 did not FAIL to 64 GiB in 9.7. No security claim is made.
+
+### 9.13 R = 3 calibration of the 9.11 linear-trail model `v04_lin_r3_calib` (AJETTU)
+
+Preregistration `cryptanalysis/v04_lin_r3_calib/PREREG.md` and GPU code
+(commit `445fc45`, before the locked run); results
+`cryptanalysis/v04_lin_r3_calib/REPORT.md`; log `logs/run.txt` (not in git,
+sha256 `3fd79963…f44d`).
+
+**Errors and limitations (first).** One mask pair (the 9.11 R = 3 minimum
+trail, W = 20), no hull. N = 2^44 (2^45 did not fit the time limit), so a
+correlation of exactly 2^−20 has expected |z| = 4.00, at the threshold: the
+measurement has about 50 % power at the model size. Self-tests PASS (GPU
+permutation bit-exact against C99 and Python at R = 1–5, 8; R = 2 positive
+control 2^−4.9998; null control z −0.44).
+
+| Part | N | corr | z |
+|---|---|---|---|
+| Half A, seed `0x7630346300000001` | 2^43 | −9.448349e-07 | −2.802 |
+| Half B, seed `0x7630346300000002` | 2^43 | −5.188765e-07 | −1.539 |
+| Combined | 2^44 | −7.318557e-07 (95 % [−1.199e-06, −2.646e-07]) | −3.070 |
+
+**Reading.** |z| = 3.07 < 4.0: below the preregistered detection limit
+(class 1), so the model is not confirmed at R = 3. Both halves are negative;
+the point estimate is 0.77 · 2^−20 and the interval contains −2^−20; no
+correlation much larger than 2^−20 (hull gain) is seen for this mask pair.
+No security claim is made.
