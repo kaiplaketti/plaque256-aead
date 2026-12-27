@@ -12,6 +12,15 @@ corr = (2 agree - N) / N, z = corr sqrt(N).
 
   python duplexmeas.py selftest        M1-M4, exit 1 on any FAIL
   python duplexmeas.py run LOGDIR      selftest, then PREREG.md 4 for every search log
+  python duplexmeas.py remeasure LOG..  selftest, then PREREG.md 4 for the named search logs
+                                       (post-run fix 2026-12-27, REPORT.md section 1)
+
+Post-run fix 2026-12-27: duplexlin.py did not request the KNOWN_L words from the
+solver, so every logged KNOWN_L was 00000000. The model sets the mask of the
+step-1 row-j word a equal to the mask of a' = a + L_j (row_n1free), so in regime 1
+the L_j mask equals the STATE 0 mask of t[4j] (j = 1, 2). parse() now takes the L
+masks from STATE 0 in regime 1 and prints the logged and the derived values when
+they differ. Rules, seeds and sample sizes are unchanged.
 """
 import glob, math, os, re, sys, time
 import numpy as np, cupy as cp
@@ -164,11 +173,18 @@ def parse(path):
     lm = [0, 0]
     for j, v in re.findall(r'row(\d) ([0-9a-f]{8})', kl[1] if kl else ''):
         lm[int(j) - 1] = int(v, 16)
-    return rg, R, out, W, hexw(t[1]), hexw(t[2]), lm
+    am = hexw(t[1])
+    if rg == 1:                                  # post-run fix: L_j mask = STATE 0 mask of t[4j]
+        derived = [am[4], am[8]]
+        if derived != lm:
+            print(f"NOTE {os.path.basename(path)}: logged KNOWN_L {lm[0]:08x} {lm[1]:08x}, "
+                  f"from STATE 0 {derived[0]:08x} {derived[1]:08x}; using STATE 0", flush=True)
+        lm = derived
+    return rg, R, out, W, am, hexw(t[2]), lm
 
-def run(logdir):
+def run(logdir, paths=None):
     if not selftest(): print('selftest FAIL, measurement not started'); sys.exit(1)
-    for path in sorted(glob.glob(os.path.join(logdir, 'search_D*_R*_*.txt'))):
+    for path in paths or sorted(glob.glob(os.path.join(logdir, 'search_D*_R*_*.txt'))):
         p = parse(path)
         if p is None:
             print(f"SKIP {os.path.basename(path)}: no exact minimum", flush=True); continue
@@ -196,4 +212,5 @@ if __name__ == '__main__':
     a = sys.argv[1:]
     if a == ['selftest']: sys.exit(0 if selftest() else 1)
     elif len(a) == 2 and a[0] == 'run': run(a[1])
+    elif len(a) >= 2 and a[0] == 'remeasure': run(None, a[1:])
     else: print(__doc__); sys.exit(2)

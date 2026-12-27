@@ -126,7 +126,8 @@ def search(regime, R, out, job_s=JOB_S):
     cl = cnf.cl + tot.cnf.clauses
     want = sorted(set(abs(l) for st in states for wd in st for l in wd) |
                   set(abs(l) for l in cnf.wlits) | set(a for a, _ in cnf.rots) |
-                  set(x for _, sel in cnf.rots for x in sel))
+                  set(x for _, sel in cnf.rots for x in sel) |
+                  set(abs(l) for _, wd in cnf.knownL for l in wd))   # post-run fix 2026-12-27: KNOWN_L words
     tag = f"D{regime} R={R} OUT={out}"
     print(f"# duplexlin {tag}: {R - 1} model steps, {cnf.nv} vars, {len(cnf.cl)} model clauses + "
           f"{len(tot.cnf.clauses)} totalizer, {len(cnf.wlits)} weight literals, {len(cnf.rots)} rotations, "
